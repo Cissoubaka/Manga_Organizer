@@ -1,302 +1,107 @@
-# 📚 Manga Organizer
+# Manga Organizer
 
-> **Gestionnaire complet de collection de mangas avec recherche intégrée, importation automatique et synchronisation aMule**
+Application web pour gérer une collection de mangas numériques : inventaire des bibliothèques, métadonnées, import des nouveaux fichiers et suivi des volumes manquants.
 
-Manga Organizer est une application web Flask permettant de gérer efficacement les collections de mangas numériques avec support pour :
-- 📖 Gestion multi-bibliothèques
-- 📇 Métadonnées des séries via l'API [MangaBaka](https://mangabaka.org) (statut, volumes, couvertures, auteurs)
-- 📥 Intégration aMule/eMule pour les téléchargements
-- 🎨 Interface web intuitive
-- 🔐 Chiffrement des données sensibles
-- 🐳 Support Docker
-- Support Prowlarr
-- Support qBittorrent
-- ajout de nouvelle série
-- recherche globale de série sur l'index
-- monitoring des volumes manquants/nouveaux à tester
+## Fonctionnalités
 
----
+**Bibliothèques**
+- Plusieurs bibliothèques, chacune pointant vers un dossier du disque
+- Scan des séries et des volumes : numéros, volumes manquants, nombre de pages
+- Filtres et recherche dans les séries, tags, marquage des one-shots
+- Renommage des fichiers d'une série selon un modèle, avec aperçu avant application
+- Déplacement de séries d'une bibliothèque à une autre
 
-## 🚀 Démarrage rapide
+**Métadonnées ([MangaBaka](https://mangabaka.org))**
+- Couverture, statut, nombre de volumes, éditeur, auteurs, années de publication
+- Enrichissement d'une bibliothèque entière en tâche de fond, ou série par série
+- Recherche de nouvelles séries et création de leur dossier (page « Découvrir »)
 
-### Avec Docker
+**Import**
+- Import des fichiers d'un dossier vers la bonne série, manuel ou programmé
+- Reconnaissance du titre et du numéro de volume dans le nom du fichier
+- Création automatique des séries inconnues (optionnelle)
+- Gestion des doublons et des remplacements, historique des imports avec annulation
+
+**Volumes manquants et nouveautés**
+- Détection des volumes manquants et des nouveaux volumes parus
+- Recherche sur les indexeurs [Prowlarr](https://prowlarr.com)
+- Envoi des téléchargements vers qBittorrent ou aMule/eMule, manuel ou automatique
+
+**Administration**
+- Comptes utilisateurs avec rôle administrateur
+- Journal d'audit : tableau de bord, alertes, exports CSV, JSON et PDF
+- Identifiants des services tiers chiffrés sur le disque
+
+## Formats pris en charge
+
+`.cbz`, `.cbr`, `.zip`, `.rar` (RAR4 et RAR5), `.pdf`, `.epub`
+
+## Installation avec Docker
+
+Image publiée : `cissoubaka/manga-organizer` (amd64 et arm64).
 
 ```bash
-# 1. Cloner le projet
 git clone https://github.com/Cissoubaka/Manga_Organizer.git
 cd Manga_Organizer
-
-# 2. Configurer l'environnement
+cp docker-compose.example.yml docker-compose.yml
 cp .env.example .env
-# Éditer .env et personnaliser SECRET_KEY et AMULE_HOST
-
-# 3. Démarrer l'application
-docker-compose up -d --build
-
-# 4. Accéder à l'application
-# http://localhost:5000
 ```
 
-### Avec l'image Docker Hub
+Dans `docker-compose.yml`, ajoutez la ligne `image: cissoubaka/manga-organizer:latest` (ou `build: .` pour construire l'image localement) et remplacez `/path/to/library/` par le dossier contenant vos mangas. Puis :
 
 ```bash
-# 1. Cloner le projet (pour les fichiers de configuration)
+docker compose up -d
+docker compose logs -f manga-organizer   # logs
+```
+
+L'application est accessible sur http://localhost:5000.
+
+Toutes les données (base, couvertures, configuration, utilisateurs) sont dans le volume `./data` : c'est le seul dossier à sauvegarder.
+
+## Installation sans Docker
+
+Prérequis : Python 3.10 ou plus récent, `unrar` pour les archives RAR, `amule-utils` pour l'intégration aMule (optionnel).
+
+```bash
 git clone https://github.com/Cissoubaka/Manga_Organizer.git
 cd Manga_Organizer
-
-# 2. Configurer l'environnement
-cp .env.example .env
-# Éditer .env si nécessaire
-
-# 3. Télécharger et démarrer l'image publiée
-docker pull cissoubaka/manga-organizer:latest
-
-# 4. Exécuter le conteneur
-docker run -d \
-  --name manga-organizer \
-  -p 5000:5000 \
-  -v ./data:/app/data \
-  -v /path/to/library:/library \
-  -e FLASK_ENV=production \
-  -e SECRET_KEY=your-secret-key \
-  -e AMULE_HOST=host.docker.internal \
-  cissoubaka/manga-organizer:latest
-
-# 5. Accéder à l'application
-# http://localhost:5000
-```
-
-Ou avec `docker compose` en modifiant le `docker-compose.example.yml` :
-
-```yaml
-services:
-  manga-organizer:
-    image: cissoubaka/manga-organizer:latest  # Utiliser l'image du Hub
-    # Si vous voulez construire localement, remplacez par : build: .
-    container_name: manga-organizer
-    # ... reste de la configuration
-```
-#### Commandes essentielles
-
-```bash
-# Démarrer
-docker-compose up -d 
-
-# Voir les logs
-docker-compose logs -f manga-organizer
-
-# Arrêter
-docker-compose down
-
-```
-### Installation locale (sans Docker)
-
-```bash
-# 1. Cloner le projet
-git clone https://github.com/Cissoubaka/Manga_Organizer.git
-cd Manga_Organizer
-
-# 2. Créer un environnement virtuel Python
 python3 -m venv venv
-source venv/bin/activate  # Linux/Mac
-# ou
-venv\Scripts\activate  # Windows
-
-# 3. Installer les dépendances
+source venv/bin/activate
 pip install -r requirements.txt
-
-# 4. Installez les dépendances système
-# Linux (Debian/Ubuntu):
-sudo apt install amule-utils unrar
-
-# 5. Démarrer l'application
-python app.py
-
-# Application accessible à http://localhost:5000
+cp .env.example .env
+python run.py
 ```
 
----
+## Premier démarrage
 
-## 📋 Prérequis
+Un compte `admin` / `admin123` est créé au premier lancement. **Changez ce mot de passe dès la première connexion** (page Utilisateurs).
 
-### Docker (recommandé)
-- Docker >= 20.10
-- Docker Compose >= 1.29
+En cas de mot de passe perdu : `python reset_admin_password.py` (dans le conteneur : `docker exec -it manga-organizer python3 reset_admin_password.py`).
 
-### Installation locale
-- Python >= 3.9
-- `amule-utils` (pour intégration aMule)
-- `unrar` (pour décompression archives RAR)
-- Accès à un serveur aMule (optionnel)
-- Accès à un serveur prowlarr (optionnel)
-- Accès à un client qBittorrent (optionnel)
+## Configuration
 
+Les variables d'environnement sont décrites dans [`.env.example`](.env.example) :
 
----
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `SECRET_KEY` | Clé des sessions ; générée et conservée dans `data/` si vide | (vide) |
+| `PORT` | Port d'écoute | `5000` |
+| `TRUST_PROXY` | Nombre de reverse proxys devant l'application | `0` |
+| `SESSION_COOKIE_SECURE` | `true` si l'application est servie en HTTPS | `false` |
+| `AMULE_HOST` | Adresse de la machine qui exécute aMule | `host.docker.internal` |
 
-## 🔧 Configuration
+Les services externes se configurent dans l'application, page **Configuration** :
 
-### Variables d'environnement (.env)
+- **Prowlarr** : URL, clé API, indexeurs à utiliser
+- **qBittorrent** : URL, port, identifiants
+- **aMule / eMule** : hôte, port EC (4712 par défaut), mot de passe EC. Côté aMule, activez le serveur EC et les connexions externes.
 
-```bash
-# Clé secrète Flask - MODIFIER EN PRODUCTION
-SECRET_KEY=your-secure-secret-key-here
+L'import programmé et la surveillance des volumes se configurent sur les pages **Import** et **Surveillance**.
 
-# Mode Flask
-FLASK_ENV=production
+## Technologies
 
-# Configuration aMule - IP de la machine exécutant aMule
-# Laissez vide pour host.docker.internal (même machine que Docker)
-# Mettez l'IP sinon (ex: 192.168.1.234)
-AMULE_HOST=192.168.1.234
-```
+Flask, SQLite, APScheduler, Waitress, JavaScript sans framework.
 
-### Configuration aMule/eMule
+## Données MangaBaka
 
-1. **Accédez à l'application** → `Settings` → `aMule / eMule Configuration`
-
-2. **Paramètres à configurer** :
-   - ✅ **Enable** : Cocher pour activer l'intégration
-   - **Type** : Choisir aMule (Linux/Mac) ou eMule (Windows)
-   - **Host** : Adresse IP du serveur aMule (défaut: 127.0.0.1)
-   - **Port** : Port EC d'aMule (défaut: 4712)
-   - **Password** : Mot de passe EC d'aMule si configuré
-
-3. **Configuration aMule côté serveur** :
-   ```
-   aMule → Préférences → Connexion EC
-   - Activer le serveur EC
-   - Port EC: 4712
-   - Mot de passe: (optionnel)
-   - Accepter connexions externes: OUI
-   ```
-
-4. **Test de connexion** :
-   Cliquez sur le bouton "Test Connection" pour vérifier
-
-### Métadonnées MangaBaka
-
-Les infos des séries (statut, nombre de volumes, éditeur, auteurs, couverture) viennent de l'API publique [MangaBaka](https://mangabaka.org/developers/api). Aucune clé API n'est nécessaire.
-
-- **Bibliothèque** → bouton « Enrichir la bibliothèque » pour toutes les séries pas encore enrichies
-- **Page MangaBaka** → enrichissement série par série, avec choix manuel du bon résultat
-- **Découvrir** → recherche d'une nouvelle série sur MangaBaka, puis création du dossier
-
-L'API limite la recherche à 30 requêtes par minute : l'application espace automatiquement ses appels.
-
-Données MangaBaka sous licence [CC BY-NC-SA 4.0](https://mangabaka.org/about/data-license) (usage personnel et non commercial, avec attribution).
-
-### Configuration Prowlarr
-
-1. **Accédez à** → `Settings` → `Prowlarr Configuration`
-
-2. **Paramètres** :
-   - **URL** : Adresse de Prowlarr (ex: http://192.168.1.100:9696)
-   - **API Key** : Votre clé API Prowlarr
-   - **Indexers** : Sélectionner les indexeurs à utiliser
-
-### Configuration Qbittorrent
-
-1. **Accédez à** → `Settings` → `Qbittorrent Configuration`
-
-2. **Paramètres** :
-   - **URL** : Adresse de Qbittorrent (ex: http://192.168.1.100:9696)
-   - **Port** : configurer votre port
-   - **login/mdp** : Votre login /mdp de connection à Qbittorrent
-
-
----
-
-
-### 📥 Import Automatique de Fichiers
-
-Configurez un import automatique pour que les fichiers soient importés dans vos bibliothèques selon une fréquence à choisir.
-
-#### Configuration de l'Import Automatique
-
-1. **Accédez à** → `Import` → Section "Configuration de l'Import Automatique" (en haut)
-
-2. **Paramètres disponibles** :
-   - **Activer l'import automatique** : Active/désactive le processus automatique
-   - **Autoriser auto-assignation** : Les fichiers seront automatiquement assignés à une série existante s'ils sont reconnaissables
-   - **Créer automatiquement les séries** : Crée une nouvelle série si elle n'existe pas
-   - **Chemin du répertoire d'import automatique** : Dossier où placer les fichiers à importer automatiquement
-   - **Fréquence d'import** : Tous les X minutes/heures/jours
-
-#### Logique d'Auto-Assignation
-
-Les fichiers sont auto-assignés si :
-- ✅ Le nom du fichier contient un titre de série reconnaissable
-- ✅ Le numéro de volume peut être extrait du nom du fichier
-- ✅ Une série existante correspond au titre extrait
-
-Exemple de noms de fichiers auto-assignables :
-```
-"Demon Slayer Vol 01.cbz"
-"Attack on Titan - Volume 15.zip"
-"Death Note 05.rar"
-"One Punch Man_12.epub"
-```
-
-#### Utilisation
-
-1. **Configurer** :
-   - Définir le chemin du dossier d'import automatique
-   - Choisir la fréquence (ex: toutes les heures)
-   - Activer l'auto-assignation si vous le souhaitez
-   - Cliquer sur "Enregistrer la configuration"
-
-2. **Tester** :
-   - Placer des fichiers dans le dossier d'import
-   - Cliquer sur "Tester l'import automatique" pour vérifier
-   - Les fichiers seront analysés et les auto-assignables seront identifiés
-
-3. **Autoriser l'auto-exécution** :
-   - Cocher "Activer l'import automatique"
-   - L'application scanning automiquement le dossier et importe les fichiers selon la fréquence définie
-
-#### Ce Qui Happen à l'Import
-
-- ✅ Fichiers importés → Déplacés vers le dossier de la série
-- 🔄 Fichiers remplacés → Ancien fichier archivé dans `_old_files/`
-- ⏭️ Doublons ignorés → Déplacés vers `_doublons/`
-- ❌ Fichiers non-assignables → Restent dans le dossier source
-
----
-
-### Technologies utilisées
-
-- **Back-end** : Flask 3.1.2
-- **Base de données** : SQLite3
-- **Front-end** : HTML5, CSS3, JavaScript Vanilla
-- **Images** : Pillow 12.1.0
-- **Web scraping** : BeautifulSoup 4.12.2
-- **Compression** : rarfile 4.1, PyPDF2 3.0.1
-- **Chiffrement** : cryptography 41.0.4
-- **Conteneurisation** : Docker
-
-
-## 📊 Formats de fichiers supportés
-
-### Archives
-- ✅ `.rar` (RAR4, RAR5)
-- ✅ `.zip`
-- ✅ `.7z`
-- ✅ `.cbz`
-- ✅ `.cbr`
-
-### Images
-- ✅ `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`
-
-### E-books
-- ✅ `.epub` (format standard)
-- ✅ `.pdf` (via PyPDF2)
-
-### Format dossier recommandé
-
-```
-Mangas/
-├── "Manga Title Vol 01.zip"
-├── "Manga Title Vol 02.rar"
-└── ...
-```
+Les métadonnées viennent de l'API publique MangaBaka (sans clé API), sous licence [CC BY-NC-SA 4.0](https://mangabaka.org/about/data-license) : usage personnel et non commercial, avec attribution.

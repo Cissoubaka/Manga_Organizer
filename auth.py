@@ -2,7 +2,7 @@
 Module d'authentification pour l'application
 Implémente une authentification basique avec Flask-Login
 """
-from flask import Blueprint, request, jsonify, render_template
+from flask import Blueprint, request, jsonify, render_template, redirect, url_for
 from flask_login import LoginManager, UserMixin, login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
 from functools import wraps
@@ -23,16 +23,28 @@ auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 # 🔒 Stockage simple des utilisateurs dans un fichier JSON
 USERS_FILE = data_path('users.json')
 
+# Mot de passe du compte admin créé au premier démarrage : public (README),
+# donc à changer obligatoirement à la première connexion
+DEFAULT_ADMIN_PASSWORD = 'admin123'
+
+# Routes accessibles tant que le mot de passe n'a pas été changé
+PASSWORD_CHANGE_ALLOWED_ENDPOINTS = {
+    'auth.change_password_page', 'auth.change_password', 'auth.logout',
+    'auth.get_current_user', 'auth.login_page', 'auth.login', 'static',
+}
+
 
 class User(UserMixin):
     """Modèle d'utilisateur pour Flask-Login"""
     
-    def __init__(self, id, username, password_hash=None, is_admin=False, session_version=0):
+    def __init__(self, id, username, password_hash=None, is_admin=False, session_version=0,
+                 must_change_password=False):
         self.id = id
         self.username = username
         self.password_hash = password_hash
         self.is_admin = bool(is_admin)
         self.session_version = int(session_version or 0)
+        self.must_change_password = bool(must_change_password)
     
     def set_password(self, password):
         """Hache le mot de passe"""
@@ -52,7 +64,8 @@ class User(UserMixin):
 def _user_from_data(user_id, user_data):
     return User(user_id, user_data['username'], user_data.get('password_hash'),
                 is_admin=user_data.get('is_admin', False),
-                session_version=user_data.get('session_version', 0))
+                session_version=user_data.get('session_version', 0),
+                must_change_password=user_data.get('must_change_password', False))
 
 
 def _load_users():
@@ -92,10 +105,22 @@ def _create_default_user():
         users = _load_users()
         # L'admin principal (id 1) était admin de fait avant l'introduction de
         # is_admin : garantir le flag pour ne jamais perdre l'accès admin.
+        changed = False
         if '1' in users and not users['1'].get('is_admin'):
             users['1']['is_admin'] = True
-            _save_users(users)
+            changed = True
             print("✓ Flag is_admin restauré pour l'admin principal (id 1)")
+        # Comptes encore sur le mot de passe par défaut (installations
+        # antérieures au changement obligatoire) : l'imposer aussi
+        for user_data in users.values():
+            if (not user_data.get('must_change_password')
+                    and check_password_hash(user_data.get('password_hash', ''), DEFAULT_ADMIN_PASSWORD)):
+                user_data['must_change_password'] = True
+                changed = True
+                print(f"⚠️ {user_data.get('username')} utilise le mot de passe par défaut : "
+                      "changement obligatoire à la prochaine connexion")
+        if changed:
+            _save_users(users)
         return users
     
     print("⚠️ Aucun utilisateur trouvé. Création de l'utilisateur admin par défaut...")
@@ -104,8 +129,9 @@ def _create_default_user():
     admin_user = {
         'id': '1',
         'username': 'admin',
-        'password_hash': generate_password_hash('admin123'),  # À CHANGER!
-        'is_admin': True
+        'password_hash': generate_password_hash(DEFAULT_ADMIN_PASSWORD),
+        'is_admin': True,
+        'must_change_password': True,
     }
     
     users = {'1': admin_user}
@@ -115,8 +141,8 @@ def _create_default_user():
     
     print("✓ Utilisateur admin créé:")
     print("  → Username: admin")
-    print("  → Password: admin123")
-    print("  → ⚠️ À CHANGER APRÈS PREMIÈRE CONNEXION!")
+    print(f"  → Password: {DEFAULT_ADMIN_PASSWORD}")
+    print("  → Changement de mot de passe demandé à la première connexion")
     
     return users
 
@@ -176,10 +202,32 @@ def admin_required_for(*methods):
     return decorator
 
 
+def enforce_password_change():
+    """before_request : tant que l'utilisateur connecté doit changer son mot
+    de passe, seules la page de changement et la déconnexion sont accessibles"""
+    if not current_user.is_authenticated or not getattr(current_user, 'must_change_password', False):
+        return None
+    if request.endpoint in PASSWORD_CHANGE_ALLOWED_ENDPOINTS:
+        return None
+    if request.method == 'GET' and not request.path.startswith('/api/'):
+        return redirect(url_for('auth.change_password_page'))
+    return jsonify({'success': False, 'password_change_required': True,
+                    'error': 'Changez votre mot de passe avant de continuer'}), 403
+
+
 @auth_bp.route('/login', methods=['GET'])
 def login_page():
     """Affiche la page de connexion"""
-    return render_template('auth.html')
+    return render_template('auth.html', mode='login')
+
+
+@auth_bp.route('/change-password', methods=['GET'])
+@login_required
+def change_password_page():
+    """Page de changement du mot de passe (obligatoire après réinitialisation)"""
+    return render_template('auth.html', mode='change',
+                           required=current_user.must_change_password,
+                           username=current_user.username)
 
 
 @auth_bp.route('/login', methods=['POST'])
@@ -241,10 +289,11 @@ def login():
             'user': {
                 'id': user.id,
                 'username': user.username,
-                'is_admin': user_data.get('is_admin', False)
+                'is_admin': user_data.get('is_admin', False),
+                'must_change_password': user.must_change_password,
             }
         })
-    
+
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 
@@ -298,10 +347,15 @@ def change_password():
         
         # Vérifier l'ancien mot de passe
         if not check_password_hash(user_data.get('password_hash', ''), old_password):
-            return jsonify({'success': False, 'error': 'Ancien password incorrect'}), 401
+            return jsonify({'success': False, 'error': 'Ancien mot de passe incorrect'}), 401
+        if new_password == old_password:
+            return jsonify({'success': False, 'error': "Le nouveau mot de passe doit être différent de l'ancien"}), 400
+        if new_password == DEFAULT_ADMIN_PASSWORD:
+            return jsonify({'success': False, 'error': 'Ce mot de passe par défaut est public : choisissez-en un autre'}), 400
         
         # Changer le mot de passe et invalider les autres sessions
         user_data['password_hash'] = generate_password_hash(new_password)
+        user_data.pop('must_change_password', None)
         user_data['session_version'] = int(user_data.get('session_version', 0) or 0) + 1
         users[current_user.id] = user_data
         
@@ -632,8 +686,10 @@ def reset_user_password(user_id):
         user_data = users[user_id]
         username = user_data.get('username')
         
-        # Changer le mot de passe et déconnecter l'utilisateur partout
+        # Changer le mot de passe et déconnecter l'utilisateur partout ;
+        # il devra choisir le sien à la prochaine connexion
         user_data['password_hash'] = generate_password_hash(new_password)
+        user_data['must_change_password'] = True
         user_data['session_version'] = int(user_data.get('session_version', 0) or 0) + 1
         users[user_id] = user_data
         if not _save_users(users):

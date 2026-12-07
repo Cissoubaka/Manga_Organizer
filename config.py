@@ -222,6 +222,9 @@ class Config:
         ('mangabaka_year_start', 'INTEGER'),
         ('mangabaka_year_end', 'INTEGER'),
         ('mangabaka_updated_at', 'TIMESTAMP'),
+        # Dernière recherche par titre sans résultat : l'enrichissement de la
+        # bibliothèque ne la retente qu'après NOT_FOUND_RETRY_DAYS
+        ('mangabaka_not_found_at', 'TIMESTAMP'),
         ('tags', 'TEXT'),  # JSON array de tags
         ('is_oneshot', 'INTEGER DEFAULT 0')  # 1 = one-shot (pas de volumes)
     ]

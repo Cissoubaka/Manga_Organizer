@@ -14,6 +14,8 @@ Application web pour gérer une collection de mangas numériques : inventaire de
 **Métadonnées ([MangaBaka](https://mangabaka.org))**
 - Couverture, statut, nombre de volumes, éditeur, auteurs, années de publication
 - Enrichissement d'une bibliothèque entière en tâche de fond, ou série par série
+- Association directe par lien MangaBaka pour les séries que la recherche ne trouve pas
+- Mise à jour automatique chaque nuit des séries en cours (statut, nombre de volumes)
 - Recherche de nouvelles séries et création de leur dossier (page « Découvrir »)
 
 **Import**
@@ -34,7 +36,7 @@ Application web pour gérer une collection de mangas numériques : inventaire de
 
 ## Formats pris en charge
 
-`.cbz`, `.cbr`, `.zip`, `.rar` (RAR4 et RAR5), `.pdf`, `.epub`
+`.cbz`, `.cbr`, `.cb7`, `.zip`, `.rar` (RAR4 et RAR5), `.7z`, `.pdf`, `.epub`
 
 ## Installation avec Docker
 
@@ -60,7 +62,7 @@ Toutes les données (base, couvertures, configuration, utilisateurs) sont dans l
 
 ## Installation sans Docker
 
-Prérequis : Python 3.10 ou plus récent, `unrar` pour les archives RAR, `amule-utils` pour l'intégration aMule (optionnel).
+Prérequis : Python 3.10 ou plus récent, `unrar` pour les archives RAR, `p7zip-full` pour les archives 7z, `amule-utils` pour l'intégration aMule (optionnel).
 
 ```bash
 git clone https://github.com/Cissoubaka/Manga_Organizer.git
@@ -74,9 +76,9 @@ python run.py
 
 ## Premier démarrage
 
-Un compte `admin` / `admin123` est créé au premier lancement. **Changez ce mot de passe dès la première connexion** (page Utilisateurs).
+Un compte `admin` / `admin123` est créé au premier lancement. Un nouveau mot de passe est demandé dès la première connexion ; l'application reste inaccessible tant qu'il n'est pas changé.
 
-En cas de mot de passe perdu : `python reset_admin_password.py` (dans le conteneur : `docker exec -it manga-organizer python3 reset_admin_password.py`).
+Mot de passe administrateur perdu : arrêtez l'application, supprimez `data/users.json` puis relancez-la. Le compte `admin` / `admin123` est recréé (les autres comptes sont perdus, pas les bibliothèques).
 
 ## Configuration
 
@@ -97,6 +99,24 @@ Les services externes se configurent dans l'application, page **Configuration** 
 - **aMule / eMule** : hôte, port EC (4712 par défaut), mot de passe EC. Côté aMule, activez le serveur EC et les connexions externes.
 
 L'import programmé et la surveillance des volumes se configurent sur les pages **Import** et **Surveillance**.
+
+## Développement
+
+Tests (aucun appel réseau, données dans un dossier temporaire) :
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+GitHub Actions lance les tests à chaque push. Pour publier une version sur Docker Hub, poussez un tag de version : les tests sont relancés, puis l'image amd64/arm64 est publiée avec ce tag et `latest`.
+
+```bash
+git tag 0.3.0
+git push origin 0.3.0
+```
+
+Prérequis : les secrets `DOCKERHUB_USERNAME` et `DOCKERHUB_TOKEN` dans les paramètres du dépôt GitHub.
 
 ## Technologies
 

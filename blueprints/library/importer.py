@@ -16,10 +16,9 @@ from flask import current_app
 
 import database
 from security_utils import is_within, is_safe_component
-from .scanner import LibraryScanner
+from .scanner import LibraryScanner, SUPPORTED_EXTENSIONS
 
 
-SUPPORTED_EXTENSIONS = {'.cbz', '.cbr', '.zip', '.rar', '.pdf', '.epub'}
 OLD_FILES_DIR = '_old_files'
 DOUBLONS_DIR = '_doublons'
 UNDO_DIR_PREFIX = '_undo_'

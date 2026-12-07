@@ -4,10 +4,10 @@ Flask-WTF==1.2.1
 Flask-Login==0.6.3
 Flask-Limiter==4.1.1
 Pillow==12.1.0
-PyPDF2==3.0.1
+pypdf==7.3.0
 rarfile==4.1
 ebooklib==0.18
-requests==2.32.4
+requests==2.34.2
 cryptography==43.0.3
 APScheduler==3.10.4
 WTForms==3.1.1

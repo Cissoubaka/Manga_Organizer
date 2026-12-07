@@ -11,7 +11,8 @@ from flask_login import login_required
 
 from . import mangabaka_bp
 import tasks
-from .client import MangaBakaClient, MangaBakaError, enrich_many, enrich_series as enrich_series_in_db
+from .client import (MangaBakaClient, MangaBakaError, enrich_many, refresh_ongoing,
+                     series_to_refresh, enrich_series as enrich_series_in_db)
 
 logger = logging.getLogger(__name__)
 
@@ -223,3 +224,22 @@ def batch_enrich():
         return jsonify({'success': False, 'busy': True, 'error': str(e), 'task': tasks.status()}), 409
 
     return jsonify({'success': True, 'started': True, 'total': len(series)}), 202
+
+
+@mangabaka_bp.route('/refresh', methods=['GET', 'POST'])
+@login_required
+def refresh():
+    """Mise à jour des séries en cours (faite aussi chaque nuit).
+
+    GET : nombre de séries à mettre à jour. POST : lance la mise à jour en
+    tâche de fond (202), suivie via GET /api/tasks/status.
+    """
+    db_path = current_app.config['DATABASE']
+    if request.method == 'GET':
+        return jsonify({'success': True, 'pending': len(series_to_refresh(db_path))})
+    try:
+        tasks.run_in_background('refresh', 'Mise à jour MangaBaka des séries en cours',
+                                refresh_ongoing, db_path)
+    except tasks.TaskBusy as e:
+        return jsonify({'success': False, 'busy': True, 'error': str(e), 'task': tasks.status()}), 409
+    return jsonify({'success': True, 'started': True}), 202

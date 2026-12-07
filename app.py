@@ -108,8 +108,10 @@ def create_app(config_name='default'):
     print("✓ En-têtes de sécurité HTTP activés")
 
     # 🔐 SÉCURITÉ: INITIALISER Flask-Login AVANT les blueprints
-    from auth import login_manager, auth_bp, _create_default_user
+    from auth import login_manager, auth_bp, _create_default_user, enforce_password_change
     login_manager.init_app(app)
+    # Mot de passe par défaut ou réinitialisé : changement obligatoire
+    app.before_request(enforce_password_change)
 
     @login_manager.unauthorized_handler
     def unauthorized():
@@ -189,6 +191,9 @@ def create_app(config_name='default'):
             missing_volume_scheduler.apply_config(load_monitor_config())
         except ValueError as e:
             print(f"⚠️ Surveillance des volumes non programmée : {e}")
+
+    from blueprints.mangabaka.scheduler import refresh_scheduler
+    refresh_scheduler.start(app.config['DATABASE'])
 
     return app
 

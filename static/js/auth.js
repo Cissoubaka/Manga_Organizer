@@ -221,6 +221,8 @@ function showUserMenu(user) {
             <span style="color: #666; font-size: 14px;">
                 👤 ${escapeHtml(user.username)}
             </span>
+            <a href="/auth/change-password?next=${encodeURIComponent(window.location.pathname)}"
+               style="color: #666; font-size: 14px;">Mot de passe</a>
             <button id="logout-btn" style="
                 background: #ef4444;
                 color: white;

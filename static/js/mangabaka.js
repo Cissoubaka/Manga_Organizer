@@ -67,8 +67,10 @@ const MangaBakaAPI = {
                     value: searchValue
                 })
             });
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            return await response.json();
+            // Le serveur renvoie un message d'erreur explicite : le transmettre
+            const data = await response.json().catch(() => null);
+            if (!data) throw new Error(`HTTP ${response.status}`);
+            return data;
         } catch (error) {
             console.error('Series enrichment error:', error);
             return { success: false, error: error.message };

@@ -133,7 +133,8 @@ function seriesCoverHtml(s) {
                     <span class="series-card-cover-empty">🖼️ Image introuvable</span>
                 </div>`;
     }
-    const label = s.mangabaka_url ? '🖼️ Pas d\'image' : '✨ Non enrichie';
+    const label = s.mangabaka_url ? '🖼️ Pas d\'image'
+        : s.mangabaka_not_found ? '🔍 Introuvable sur MangaBaka' : '✨ Non enrichie';
     return `<div class="series-card-cover missing"><span class="series-card-cover-empty">${label}</span></div>`;
 }
 
@@ -401,20 +402,43 @@ async function enrichAllSeries() {
         return;
     }
 
-    try {
+    const startEnrich = async (retryNotFound) => {
         const response = await fetch(`/api/library/${libraryId}/enrich`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' }
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ retry_not_found: retryNotFound })
         });
-        const data = await response.json();
+        return response.json();
+    };
+
+    try {
+        let data = await startEnrich(false);
 
         if (!data.success) {
             alert('❌ Erreur: ' + (data.error || 'Erreur inconnue'));
             return;
         }
+        // Les séries introuvables lors d'un passage récent sont ignorées :
+        // ne les retenter que sur demande
+        if (!data.started && data.skipped_not_found) {
+            if (!confirm(`Toutes les séries restantes (${data.skipped_not_found}) ont déjà été cherchées sans succès `
+                + `ces 30 derniers jours.\n\nLes rechercher à nouveau quand même ?\n\n`
+                + `💡 Pour une série précise, collez son lien MangaBaka dans sa fiche.`)) {
+                return;
+            }
+            data = await startEnrich(true);
+            if (!data.success) {
+                alert('❌ Erreur: ' + (data.error || 'Erreur inconnue'));
+                return;
+            }
+        }
         if (!data.started) {
             alert('ℹ️ ' + (data.message || 'Aucune série à enrichir'));
             return;
+        }
+        if (data.skipped_not_found) {
+            showMessage(`${data.skipped_not_found} série(s) introuvable(s) récemment ignorée(s) `
+                + `(nouvel essai automatique après 30 jours)`, 'info', 6000);
         }
     } catch (error) {
         alert('❌ Erreur de connexion: ' + error.message);
@@ -444,7 +468,7 @@ const LIBRARY_TASKS = {
             let msg = `✅ Enrichissement terminé!\n${r.enriched_count} séries enrichies\n${r.failed_count} non trouvées`;
             const notFound = r.not_found || [];
             if (notFound.length) {
-                msg += `\n\nNon trouvées (à enrichir manuellement) :\n- ${notFound.slice(0, 20).join('\n- ')}`;
+                msg += `\n\nNon trouvées (collez leur lien MangaBaka dans leur fiche) :\n- ${notFound.slice(0, 20).join('\n- ')}`;
                 if (notFound.length > 20) msg += `\n… et ${notFound.length - 20} autres (filtre « Séries non enrichies »)`;
             }
             const errors = r.errors || [];
@@ -605,6 +629,7 @@ async function viewSeries(seriesId) {
                             </button>
                         </div>
                     </div>
+                    ${mangabakaLinkFormHtml(seriesId, 'Mauvaise série ? Collez le bon lien MangaBaka')}
                 </div>
             `;
         } else {
@@ -628,6 +653,7 @@ async function viewSeries(seriesId) {
                             ${data.is_oneshot ? '✅ One-shot (pas de volumes)' : '⭕ Marquer comme one-shot'}
                         </button>
                     </p>
+                    ${mangabakaLinkFormHtml(seriesId, 'Ou collez le lien de la série sur MangaBaka')}
                 </div>
             `;
         }
@@ -784,6 +810,50 @@ async function enrichSeriesFromModal(seriesId, seriesTitle, evt) {
         btn.textContent = '❌ Erreur';
         btn.disabled = false;
         console.error('Erreur enrichissement:', error);
+    }
+}
+
+// Champ « lien MangaBaka » de la fiche : associe la série à une fiche précise,
+// pour les titres que la recherche ne trouve pas ou pour corriger une erreur
+function mangabakaLinkFormHtml(seriesId, label) {
+    return `
+        <form onsubmit="linkSeriesToMangaBaka(event, ${seriesId})"
+              style="display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin-top: 12px;">
+            <label for="mb-link-${seriesId}" style="font-size: 0.9em;">${escapeHtml(label)} :</label>
+            <input type="text" id="mb-link-${seriesId}" required
+                   placeholder="https://mangabaka.org/manga/12345 ou 12345"
+                   style="flex: 1; min-width: 240px; max-width: 420px; padding: 6px 10px; border: 1px solid #d1d5db; border-radius: 6px; color: #111;">
+            <button type="submit" class="btn" style="white-space: nowrap;">🔗 Associer</button>
+        </form>
+    `;
+}
+
+async function linkSeriesToMangaBaka(evt, seriesId) {
+    evt.preventDefault();
+    const input = document.getElementById(`mb-link-${seriesId}`);
+    const btn = evt.target.querySelector('button[type="submit"]');
+    const value = input.value.trim();
+    if (!value) return;
+
+    btn.disabled = true;
+    btn.textContent = '⏳ Association...';
+    try {
+        const response = await fetch(`/api/mangabaka/enrich/${seriesId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ search_by: 'url', value })
+        });
+        const result = await response.json();
+        if (!result.success) {
+            throw new Error(result.error || `Erreur ${response.status}`);
+        }
+        showMessage(`✅ ${result.message}`, 'success');
+        loadLibraryData({ quiet: true });
+        viewSeries(seriesId);
+    } catch (error) {
+        showMessage(`❌ ${error.message}`, 'error', 6000);
+        btn.disabled = false;
+        btn.textContent = '🔗 Associer';
     }
 }
 

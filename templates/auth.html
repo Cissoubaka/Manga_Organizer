@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Connexion - Manga Organizer</title>
+    <title>{{ "Mot de passe" if mode == "change" else "Connexion" }} - Manga Organizer</title>
     <style>
         * {
             margin: 0;
@@ -134,14 +134,17 @@
             to { transform: rotate(360deg); }
         }
 
-        .demo-credentials {
-            background: #f5f5f5;
-            padding: 12px;
-            border-radius: 4px;
-            margin-top: 20px;
-            font-size: 12px;
-            color: #666;
+        .secondary-link {
+            display: block;
+            margin-top: 15px;
             text-align: center;
+            font-size: 13px;
+            color: #666;
+            background: none;
+            border: none;
+            width: 100%;
+            cursor: pointer;
+            text-decoration: underline;
         }
     </style>
     <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
@@ -150,11 +153,38 @@
     <div class="login-container">
         <div class="login-header">
             <h1>🔐 Manga Organizer</h1>
-            <p>Connexion à votre compte</p>
+            <p>{{ "Changement du mot de passe" if mode == "change" else "Connexion à votre compte" }}</p>
         </div>
 
         <div id="error-message" class="error-message"></div>
 
+{% if mode == 'change' %}
+        <div class="info-message">
+            {% if required %}
+            Bonjour {{ username }}, choisissez un nouveau mot de passe pour continuer :
+            le mot de passe actuel est un mot de passe par défaut ou a été réinitialisé.
+            {% else %}
+            Choisissez un nouveau mot de passe pour {{ username }}.
+            {% endif %}
+        </div>
+
+        <form id="change-form">
+            <div class="form-group">
+                <label for="old-password">Mot de passe actuel</label>
+                <input type="password" id="old-password" required autocomplete="current-password">
+            </div>
+            <div class="form-group">
+                <label for="new-password">Nouveau mot de passe (8 caractères minimum)</label>
+                <input type="password" id="new-password" required minlength="8" autocomplete="new-password">
+            </div>
+            <div class="form-group">
+                <label for="confirm-password">Confirmer le nouveau mot de passe</label>
+                <input type="password" id="confirm-password" required minlength="8" autocomplete="new-password">
+            </div>
+            <button type="submit" id="submit-btn" class="login-button">Changer le mot de passe</button>
+        </form>
+        <button type="button" id="logout-link" class="secondary-link">Se déconnecter</button>
+{% else %}
         <div class="info-message">
             🔒 Authentification requise pour accéder à l'application
         </div>
@@ -162,62 +192,34 @@
         <form id="login-form">
             <div class="form-group">
                 <label for="username">Nom d'utilisateur</label>
-                <input 
-                    type="text" 
-                    id="username" 
-                    name="username" 
-                    placeholder="admin"
-                    required
-                    autocomplete="username"
-                >
+                <input type="text" id="username" name="username" required autocomplete="username">
             </div>
-
             <div class="form-group">
                 <label for="password">Mot de passe</label>
-                <input 
-                    type="password" 
-                    id="password" 
-                    name="password"
-                    placeholder="••••••••"
-                    required
-                    autocomplete="current-password"
-                >
+                <input type="password" id="password" name="password" placeholder="••••••••"
+                       required autocomplete="current-password">
             </div>
-
-            <button type="submit" id="login-btn" class="login-button">
-                Connexion
-            </button>
+            <button type="submit" id="submit-btn" class="login-button">Connexion</button>
         </form>
-
-        <div class="demo-credentials">
-            <strong>Identifiants de démo:</strong><br>
-            Login: <code>admin</code><br>
-            Password: <code>admin123</code>
-        </div>
+{% endif %}
     </div>
 
     <script>
-        const form = document.getElementById('login-form')
-        const usernameInput = document.getElementById('username')
-        const passwordInput = document.getElementById('password')
-        const loginBtn = document.getElementById('login-btn')
         const errorDiv = document.getElementById('error-message')
+        const submitBtn = document.getElementById('submit-btn')
 
-        // Afficher un message d'erreur
         function showError(message) {
             errorDiv.textContent = message
             errorDiv.classList.add('show')
         }
 
-        // Masquer le message d'erreur
         function hideError() {
             errorDiv.classList.remove('show')
         }
 
-        // Récupérer le paramètre 'next' de l'URL
+        // Page de retour après connexion : chemin relatif de ce site uniquement
+        // (ni URL absolue, redirection ouverte, ni javascript:)
         function getNextUrl() {
-            // N'accepte qu'un chemin relatif de ce site : ni URL absolue
-            // (redirection ouverte), ni javascript: (exécution de code)
             const next = new URLSearchParams(window.location.search).get('next') || '/'
             if (!next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) {
                 return '/'
@@ -225,61 +227,87 @@
             return next
         }
 
-        // Gérer la soumission du formulaire
-        form.addEventListener('submit', async (e) => {
-            e.preventDefault()
+        // Envoie une requête JSON et désactive le bouton pendant l'attente
+        async function submitJson(url, payload, busyText) {
             hideError()
+            submitBtn.disabled = true
+            const originalText = submitBtn.textContent
+            submitBtn.innerHTML = `<span class="loading">⏳</span> ${busyText}`
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                })
+                const data = await response.json()
+                if (!data.success) {
+                    showError(data.error || 'Erreur')
+                }
+                return data
+            } catch (error) {
+                showError('Erreur serveur : ' + error.message)
+                return { success: false }
+            } finally {
+                submitBtn.disabled = false
+                submitBtn.textContent = originalText
+            }
+        }
 
-            const username = usernameInput.value.trim()
-            const password = passwordInput.value
+{% if mode == 'change' %}
+        const oldInput = document.getElementById('old-password')
+        const newInput = document.getElementById('new-password')
+        const confirmInput = document.getElementById('confirm-password')
 
-            if (!username || !password) {
-                showError('Veuillez entrer vos identifiants')
+        document.getElementById('change-form').addEventListener('submit', async (e) => {
+            e.preventDefault()
+            if (newInput.value !== confirmInput.value) {
+                showError('Les deux nouveaux mots de passe ne correspondent pas')
+                confirmInput.focus()
                 return
             }
-
-            // Désactiver le bouton pendant la requête
-            loginBtn.disabled = true
-            const originalText = loginBtn.textContent
-            loginBtn.innerHTML = '<span class="loading">⏳</span> Connexion...'
-
-            try {
-                const response = await fetch('/auth/login', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        username: username,
-                        password: password
-                    })
-                })
-
-                const data = await response.json()
-
-                if (data.success) {
-                    // Login réussi - redirection
-                    console.log('✓ Connexion réussie:', data.user.username)
-                    const nextUrl = getNextUrl()
-                    window.location.href = nextUrl
-                } else {
-                    // Erreur de login
-                    showError(data.error || 'Erreur de connexion')
-                    loginBtn.disabled = false
-                    loginBtn.textContent = originalText
-                    passwordInput.value = ''
-                    passwordInput.focus()
-                }
-            } catch (error) {
-                console.error('Erreur:', error)
-                showError('Erreur serveur: ' + error.message)
-                loginBtn.disabled = false
-                loginBtn.textContent = originalText
+            const data = await submitJson('/auth/change-password', {
+                old_password: oldInput.value,
+                new_password: newInput.value
+            }, 'Enregistrement...')
+            if (data.success) {
+                window.location.href = getNextUrl()
             }
         })
 
-        // Focus sur username au chargement
+        document.getElementById('logout-link').addEventListener('click', async () => {
+            await fetch('/auth/logout', { method: 'POST' })
+            window.location.href = '/auth/login'
+        })
+
+        oldInput.focus()
+{% else %}
+        const usernameInput = document.getElementById('username')
+        const passwordInput = document.getElementById('password')
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault()
+            const username = usernameInput.value.trim()
+            if (!username || !passwordInput.value) {
+                showError('Veuillez entrer vos identifiants')
+                return
+            }
+            const data = await submitJson('/auth/login', {
+                username: username,
+                password: passwordInput.value
+            }, 'Connexion...')
+            if (data.success) {
+                const next = getNextUrl()
+                window.location.href = data.user.must_change_password
+                    ? '/auth/change-password?next=' + encodeURIComponent(next)
+                    : next
+            } else {
+                passwordInput.value = ''
+                passwordInput.focus()
+            }
+        })
+
         usernameInput.focus()
+{% endif %}
     </script>
 </body>
 </html>

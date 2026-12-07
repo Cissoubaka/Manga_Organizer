@@ -165,7 +165,7 @@
             <a href="/import" class="nav-link">📥 Import</a>
             <a href="/discover" class="nav-link">🎯 Découvrir</a>
             <a href="/search" class="nav-link">🔍 Recherche</a>
-            <a href="/transfer" class="nav-link">↔️ Transfer</a>
+            <a href="/transfer" class="nav-link">↔️ Transfert</a>
             <a href="/mangabaka" class="nav-link active">🌊 MangaBaka</a>
             <a href="/missing-monitor" class="nav-link">📊 Surveillance</a>
             <a href="/settings" class="nav-link">⚙️ Configuration</a>
@@ -221,6 +221,17 @@
                     </div>
                     <button class="btn" onclick="searchWithCustomTitle()" style="width: 100%;">
                         ✏️ Rechercher
+                    </button>
+
+                    <hr style="margin: 15px 0; border: none; border-top: 1px solid #e5e7eb;">
+
+                    <h3 style="font-size: 0.95em; color: #666; margin-bottom: 10px;">Ou associer directement une fiche MangaBaka :</h3>
+                    <div class="form-group">
+                        <label for="mangabaka-link">Lien ou ID MangaBaka :</label>
+                        <input type="text" id="mangabaka-link" placeholder="https://mangabaka.org/manga/12345 ou 12345" style="width: 100%; padding: 10px; border: 1px solid #e5e7eb; border-radius: 6px;">
+                    </div>
+                    <button class="btn" onclick="linkSeriesByUrl()" style="width: 100%;">
+                        🔗 Associer
                     </button>
                     
                     <div id="search-results" class="results-container" style="display: none; margin-top: 15px;"></div>
@@ -278,6 +289,17 @@
                 </button>
 
                 <div id="library-result" style="margin-top: 20px;"></div>
+            </div>
+
+            <div style="background: white; padding: 20px; border-radius: 8px; margin-top: 20px;">
+                <h2>Mettre à jour les séries en cours</h2>
+                <p>Statut, nombre de volumes et couverture des séries enrichies qui ne sont pas terminées.
+                   Cette mise à jour est faite automatiquement chaque nuit pour les infos de plus de 7 jours.</p>
+                <p id="refresh-pending" style="color: #666;"></p>
+                <button class="btn" onclick="refreshOngoing()" style="width: 100%;">
+                    🔄 Mettre à jour maintenant
+                </button>
+                <div id="refresh-result" style="margin-top: 20px;"></div>
             </div>
         </div>
 
@@ -342,6 +364,7 @@
                 loadLibrariesForBatch();
             } else if (tabName === 'library') {
                 loadLibrariesForLibrary();
+                loadRefreshPending();
             } else if (tabName === 'single') {
                 loadLibrariesForSingle();
             }
@@ -488,6 +511,36 @@
                 resultsDiv.innerHTML = html;
             } catch (error) {
                 resultsDiv.innerHTML = `<p>❌ Erreur: ${escapeText(error.message)}</p>`;
+            }
+        }
+
+        // Association directe par lien ou ID : pour les séries que la
+        // recherche par titre ne trouve pas
+        async function linkSeriesByUrl() {
+            const value = document.getElementById('mangabaka-link').value.trim();
+            const seriesId = document.getElementById('series-select').value;
+            if (!seriesId) {
+                alert('Veuillez sélectionner une série');
+                return;
+            }
+            if (!value) {
+                alert('Veuillez coller un lien ou un ID MangaBaka');
+                return;
+            }
+
+            const resultDiv = document.getElementById('enrich-result');
+            document.getElementById('search-results').style.display = 'none';
+            resultDiv.innerHTML = '<p>⏳ Récupération de la fiche MangaBaka...</p>';
+            try {
+                const response = await fetch(`/api/mangabaka/info?url=${encodeURIComponent(value)}`);
+                const data = await response.json();
+                if (!data.success) {
+                    throw new Error(data.error || `Erreur ${response.status}`);
+                }
+                currentMangaBakaResults = [data.info];
+                await selectSearchResultForEnrichment(seriesId, 0);
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="enrichment-result error">❌ Erreur: ${escapeText(error.message)}</div>`;
             }
         }
 
@@ -747,6 +800,55 @@
             }
         }
 
+        async function loadRefreshPending() {
+            try {
+                const data = await (await fetch('/api/mangabaka/refresh')).json();
+                document.getElementById('refresh-pending').textContent = data.pending
+                    ? `${data.pending} série(s) en cours à mettre à jour.`
+                    : 'Toutes les séries en cours sont à jour.';
+            } catch (error) {
+                // information facultative
+            }
+        }
+
+        async function refreshOngoing() {
+            const resultDiv = document.getElementById('refresh-result');
+            resultDiv.innerHTML = '<p>⏳ Démarrage...</p>';
+            try {
+                const response = await fetch('/api/mangabaka/refresh', { method: 'POST' });
+                const start = await response.json();
+                if (!start.success) {
+                    resultDiv.innerHTML = `<div class="enrichment-result error">❌ ${escapeText(start.error)}</div>`;
+                    return;
+                }
+                const state = await MangaBakaAPI.waitForTask(st => {
+                    if (st.total) {
+                        resultDiv.innerHTML = `<p>⏳ ${st.done}/${st.total}${st.message ? ` — ${escapeText(st.message)}` : ''}</p>`;
+                    }
+                });
+                if (state.error) {
+                    resultDiv.innerHTML = `<div class="enrichment-result error">❌ ${escapeText(state.error)}</div>`;
+                    return;
+                }
+                const r = state.result || {};
+                const fmt = (pair) => pair[0] === pair[1] ? escapeText(pair[1] ?? '—')
+                    : `${escapeText(pair[0] ?? '—')} → <strong>${escapeText(pair[1] ?? '—')}</strong>`;
+                const rows = (r.changes || []).map(c => `<tr><td>${escapeText(c.title)}</td>`
+                    + `<td>${fmt(c.status)}</td><td>${fmt(c.total_volumes)}</td></tr>`).join('');
+                resultDiv.innerHTML = `
+                    <div style="background: #d4edda; padding: 15px; border-radius: 6px; border: 1px solid #c3e6cb; color: #155724;">
+                        <p>✅ ${r.refreshed_count || 0}/${r.total || 0} série(s) mises à jour,
+                           ${(r.changes || []).length} changement(s)${(r.errors || []).length ? `, ${r.errors.length} erreur(s)` : ''}</p>
+                        ${rows ? `<table style="width: 100%; margin-top: 10px; border-collapse: collapse;">
+                            <tr><th style="text-align: left;">Série</th><th style="text-align: left;">Statut</th><th style="text-align: left;">Volumes</th></tr>
+                            ${rows}</table>` : ''}
+                    </div>`;
+                loadRefreshPending();
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="enrichment-result error">❌ ${escapeText(error.message)}</div>`;
+            }
+        }
+
         async function enrichLibrary() {
             const libraryId = document.getElementById('library-select').value;
             const autoScan = document.getElementById('auto-scan').checked;
@@ -778,12 +880,19 @@
                 const seriesResponse = await fetch(`/api/library/${libraryId}/series`);
                 if (!seriesResponse.ok) throw new Error(`HTTP ${seriesResponse.status}`);
                 const series = await seriesResponse.json();
-                const ids = series.filter(s => !s.mangabaka_url).map(s => s.id);
+                // Les séries introuvables récemment ne sont pas recherchées à
+                // nouveau (nouvel essai automatique après 30 jours)
+                const notEnriched = series.filter(s => !s.mangabaka_url);
+                const ids = notEnriched.filter(s => !s.mangabaka_not_found).map(s => s.id);
+                const skipped = notEnriched.length - ids.length;
+                const skippedHtml = skipped
+                    ? `<p>🔍 ${skipped} série(s) introuvable(s) lors d'un passage récent, ignorée(s) : associez-les avec leur lien MangaBaka (onglet « Enrichir une série » ou fiche de la série)</p>`
+                    : '';
 
                 if (ids.length === 0) {
                     resultDiv.innerHTML = okBox(`<h3>✅ Opération terminée!</h3>
                         ${scanned !== null ? `<p>📂 ${scanned} séries détectées</p>` : ''}
-                        <p>📚 Toutes les séries sont déjà enrichies</p>`);
+                        <p>📚 Aucune série à rechercher</p>${skippedHtml}`);
                     return;
                 }
 
@@ -795,7 +904,7 @@
                 resultDiv.innerHTML = okBox(`<h3>✅ Enrichissement terminé!</h3>
                     ${scanned !== null ? `<p>📂 ${scanned} séries détectées</p>` : ''}
                     <p>📚 ${results.enriched_count || 0}/${results.total || ids.length} séries enrichies</p>
-                    ${results.failed_count ? `<p>❌ ${results.failed_count} non trouvées</p>` : ''}`);
+                    ${results.failed_count ? `<p>❌ ${results.failed_count} non trouvées</p>` : ''}${skippedHtml}`);
             } catch (error) {
                 resultDiv.innerHTML = errBox(error.message);
             }

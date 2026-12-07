@@ -4,11 +4,13 @@ Scanner pour analyser les bibliothèques de mangas
 import database
 import os
 import re
+import shutil
+import subprocess
 from zipfile import ZipFile
 import rarfile
 import ebooklib
 from ebooklib import epub
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 from collections import defaultdict
 import json
 from flask import current_app
@@ -17,7 +19,23 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+# Formats de volumes reconnus (scan et import)
+SUPPORTED_EXTENSIONS = {'.cbz', '.cbr', '.cb7', '.zip', '.rar', '.7z', '.pdf', '.epub'}
+
 IMAGE_EXTENSIONS = ('.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif')
+
+# Outil 7-Zip en ligne de commande (paquet p7zip-full / 7zip)
+SEVEN_ZIP = next((shutil.which(name) for name in ('7z', '7za', '7zz') if shutil.which(name)), None)
+
+
+def list_7z(filepath):
+    """Noms des fichiers d'une archive 7z (via l'outil 7z, comme unrar pour le RAR)"""
+    if not SEVEN_ZIP:
+        raise RuntimeError("outil 7z introuvable : installez p7zip-full pour lire les .cb7/.7z")
+    output = subprocess.run([SEVEN_ZIP, 'l', '-slt', '-ba', '--', filepath],
+                            capture_output=True, text=True, timeout=120, check=True).stdout
+    # Une entrée par bloc « Path = ... » ; les dossiers sont ignorés par count_images
+    return [line[len('Path = '):] for line in output.splitlines() if line.startswith('Path = ')]
 
 
 def count_images(names):
@@ -212,6 +230,9 @@ class LibraryScanner:
                 with rarfile.RarFile(filepath) as rar_file:
                     return count_images(rar_file.namelist())
 
+            elif format_type in ['cb7', '7z']:
+                return count_images(list_7z(filepath))
+
             elif format_type == 'pdf':
                 with open(filepath, 'rb') as f:
                     pdf = PdfReader(f)
@@ -275,7 +296,7 @@ class LibraryScanner:
             raise Exception(f"Le chemin n'est pas un répertoire: '{library_path}'")
 
         # Extensions supportées
-        supported_extensions = {'.cbz', '.cbr', '.zip', '.rar', '.pdf', '.epub'}
+        supported_extensions = SUPPORTED_EXTENSIONS
 
         # Structure pour grouper les fichiers par série
         # Clé = nom du sous-répertoire (= nom de la série)
@@ -546,7 +567,7 @@ class LibraryScanner:
         print(f"\n📂 Scan de la série: {series_title}")
         
         # Extensions supportées
-        supported_extensions = {'.cbz', '.cbr', '.zip', '.rar', '.pdf', '.epub'}
+        supported_extensions = SUPPORTED_EXTENSIONS
         
         # Lister les fichiers dans le répertoire de la série
         volumes_data = []

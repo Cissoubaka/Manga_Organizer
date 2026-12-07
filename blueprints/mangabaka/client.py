@@ -432,7 +432,8 @@ def save_series_info(db_path, series_id, info, cover_path=None):
                 mangabaka_mangaka = ?,
                 mangabaka_year_start = ?,
                 mangabaka_year_end = ?,
-                mangabaka_updated_at = CURRENT_TIMESTAMP
+                mangabaka_updated_at = CURRENT_TIMESTAMP,
+                mangabaka_not_found_at = NULL
             WHERE id = ?
         ''', (
             info.get('id'), info.get('url'), cover_path, info.get('total_volumes'),
@@ -441,6 +442,22 @@ def save_series_info(db_path, series_id, info, cover_path=None):
         ))
         conn.commit()
         return cursor.rowcount > 0
+    finally:
+        conn.close()
+
+
+# Délai avant que l'enrichissement d'une bibliothèque retente une série
+# introuvable (MangaBaka ajoute des séries, la recherche s'améliore)
+NOT_FOUND_RETRY_DAYS = 30
+
+
+def mark_not_found(db_path, series_id):
+    """Note qu'une recherche par titre n'a rien donné pour cette série"""
+    conn = database.connect(db_path, timeout=30.0)
+    try:
+        conn.execute('UPDATE series SET mangabaka_not_found_at = CURRENT_TIMESTAMP WHERE id = ?',
+                     (series_id,))
+        conn.commit()
     finally:
         conn.close()
 
@@ -473,6 +490,7 @@ def enrich_many(db_path, series):
                 enriched += 1
             else:
                 not_found.append(title)
+                mark_not_found(db_path, series_id)
         except Exception as e:
             logger.error(f"Erreur enrichissement {title}: {e}")
             errors.append({'title': title, 'error': str(e)})
@@ -483,5 +501,76 @@ def enrich_many(db_path, series):
         'enriched_count': enriched,
         'failed_count': len(not_found) + len(errors),
         'not_found': not_found[:50],
+        'errors': errors[:50],
+    }
+
+
+# Séries qui n'évoluent plus : inutile de les remettre à jour
+FINISHED_STATUSES = ('Terminé', 'Abandonné')
+# Âge minimal des infos d'une série en cours avant mise à jour
+REFRESH_AFTER_DAYS = 7
+# Erreurs d'affilée au-delà desquelles on considère MangaBaka injoignable
+MAX_CONSECUTIVE_ERRORS = 5
+
+
+def series_to_refresh(db_path, max_age_days=REFRESH_AFTER_DAYS):
+    """Séries enrichies, pas terminées, dont les infos ont plus de max_age_days"""
+    conn = database.connect(db_path, timeout=30.0)
+    try:
+        return conn.execute(f'''
+            SELECT id, title, mangabaka_id, mangabaka_status, mangabaka_total_volumes
+            FROM series
+            WHERE mangabaka_id IS NOT NULL
+              AND COALESCE(mangabaka_status, '') NOT IN ({','.join('?' * len(FINISHED_STATUSES))})
+              AND (mangabaka_updated_at IS NULL OR mangabaka_updated_at < datetime('now', ?))
+            ORDER BY mangabaka_updated_at
+        ''', (*FINISHED_STATUSES, f'-{int(max_age_days)} days')).fetchall()
+    finally:
+        conn.close()
+
+
+def refresh_ongoing(db_path, max_age_days=REFRESH_AFTER_DAYS):
+    """Remet à jour les séries en cours (statut, nombre de volumes, couverture...).
+
+    Passe par l'id MangaBaka déjà connu (pas de recherche par titre). Prévu
+    pour tourner en tâche de fond ; retourne un résumé avec les changements.
+    """
+    import tasks
+
+    rows = series_to_refresh(db_path, max_age_days)
+    client = MangaBakaClient()
+    total = len(rows)
+    refreshed, changes, errors = 0, [], []
+    consecutive_errors = 0
+    tasks.progress(done=0, total=total)
+
+    for index, (series_id, title, mangabaka_id, old_status, old_total) in enumerate(rows, start=1):
+        tasks.progress(message=title)
+        try:
+            info = client.get_series(mangabaka_id)
+            consecutive_errors = 0
+            if info and enrich_series(db_path, series_id, info, client):
+                refreshed += 1
+                if (info.get('status'), info.get('total_volumes')) != (old_status, old_total):
+                    changes.append({'title': title,
+                                    'status': [old_status, info.get('status')],
+                                    'total_volumes': [old_total, info.get('total_volumes')]})
+            else:
+                errors.append({'title': title, 'error': 'Série introuvable sur MangaBaka'})
+        except Exception as e:
+            consecutive_errors += 1
+            logger.error(f"Erreur mise à jour {title}: {e}")
+            errors.append({'title': title, 'error': str(e)})
+            if consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
+                errors.append({'title': '', 'error': 'Arrêt : MangaBaka ne répond plus'})
+                break
+        tasks.progress(done=index)
+
+    if changes:
+        logger.info(f"Mise à jour MangaBaka : {len(changes)} série(s) modifiée(s)")
+    return {
+        'total': total,
+        'refreshed_count': refreshed,
+        'changes': changes[:100],
         'errors': errors[:50],
     }

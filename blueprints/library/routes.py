@@ -16,6 +16,7 @@ import os
 import shutil
 
 import tasks
+from blueprints.mangabaka.client import NOT_FOUND_RETRY_DAYS
 
 
 def busy_response(error):
@@ -277,26 +278,38 @@ def scan_series(series_id):
 @library_bp.route('/api/library/<int:library_id>/enrich', methods=['POST'])
 @login_required
 def enrich_library(library_id):
-    """Enrichit toutes les séries sans infos MangaBaka d'une bibliothèque"""
+    """Enrichit toutes les séries sans infos MangaBaka d'une bibliothèque.
+
+    Les séries introuvables lors d'un passage de moins de NOT_FOUND_RETRY_DAYS
+    jours sont ignorées (inutile de les rechercher à chaque fois), sauf avec
+    le body {"retry_not_found": true}.
+    """
     try:
+        retry_not_found = bool((request.get_json(silent=True) or {}).get('retry_not_found'))
         conn = get_db_connection()
         cursor = conn.cursor()
         
-        # Récupérer toutes les séries sans infos MangaBaka
+        # Séries sans infos MangaBaka, en distinguant les introuvables récentes
         cursor.execute('''
-            SELECT id, title FROM series
+            SELECT id, title,
+                   mangabaka_not_found_at IS NOT NULL
+                   AND mangabaka_not_found_at >= datetime('now', ?) AS recently_not_found
+            FROM series
             WHERE library_id = ? AND mangabaka_id IS NULL
             ORDER BY title
-        ''', (library_id,))
-        
-        series_list = cursor.fetchall()
+        ''', (f'-{NOT_FOUND_RETRY_DAYS} days', library_id))
+        rows = cursor.fetchall()
         conn.close()
+
+        series_list = [row for row in rows if retry_not_found or not row['recently_not_found']]
+        skipped = len(rows) - len(series_list)
         
         if not series_list:
             return jsonify({
                 'success': True,
                 'message': 'Aucune série à enrichir',
-                'enriched_count': 0
+                'enriched_count': 0,
+                'skipped_not_found': skipped,
             })
         
         from blueprints.mangabaka.client import enrich_many
@@ -314,6 +327,7 @@ def enrich_library(library_id):
             'success': True,
             'started': True,
             'total': len(series_list),
+            'skipped_not_found': skipped,
             'message': f'Enrichissement lancé pour {len(series_list)} séries'
         }), 202
 
@@ -360,11 +374,12 @@ def get_library_series(library_id):
         # Récupérer toutes les séries avec les données MangaBaka
         cursor.execute('''
             SELECT id, title, path, total_volumes, missing_volumes, has_parts, last_scanned,
-                   mangabaka_status, mangabaka_total_volumes, mangabaka_url, mangabaka_cover_path
+                   mangabaka_status, mangabaka_total_volumes, mangabaka_url, mangabaka_cover_path,
+                   mangabaka_not_found_at >= datetime('now', ?)
             FROM series
             WHERE library_id = ?
             ORDER BY title
-        ''', (library_id,))
+        ''', (f'-{NOT_FOUND_RETRY_DAYS} days', library_id))
 
         series_list = []
         for row in cursor.fetchall():
@@ -381,7 +396,9 @@ def get_library_series(library_id):
                 'mangabaka_status': row[7],
                 'mangabaka_total_volumes': row[8],
                 'mangabaka_url': row[9],
-                'mangabaka_cover_path': row[10]
+                'mangabaka_cover_path': row[10],
+                # Introuvable lors d'un enrichissement récent (non retentée en lot)
+                'mangabaka_not_found': bool(row[11]),
             })
 
         conn.close()

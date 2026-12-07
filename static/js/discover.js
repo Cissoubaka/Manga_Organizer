@@ -4,16 +4,17 @@
 
 // État global
 let currentState = {
+    searchResults: [],
     selectedSeries: null,
     selectedLibrary: null,
     libraries: []
 };
 
 // ============================================
-// ÉTAPE 1: Recherche sur Nautiljon
+// ÉTAPE 1: Recherche sur MangaBaka
 // ============================================
 
-async function searchNautiljon() {
+async function searchMangaBaka() {
     const seriesName = document.getElementById('seriesNameInput').value.trim();
     
     if (!seriesName) {
@@ -23,10 +24,10 @@ async function searchNautiljon() {
 
     showLoading('step-1', true);
     hideError('step-1');
-    hideElement('nautiljon-results');
+    hideElement('mangabaka-results');
 
     try {
-        const response = await fetch(`/api/nautiljon/search?q=${encodeURIComponent(seriesName)}`);
+        const response = await fetch(`/api/mangabaka/search?q=${encodeURIComponent(seriesName)}`);
         const data = await response.json();
 
         if (!data.success) {
@@ -41,8 +42,9 @@ async function searchNautiljon() {
             return;
         }
 
-        displayNautiljonResults(results);
-        showElement('nautiljon-results');
+        currentState.searchResults = results;
+        displayMangaBakaResults(results);
+        showElement('mangabaka-results');
 
     } catch (error) {
         console.error('Erreur:', error);
@@ -52,21 +54,34 @@ async function searchNautiljon() {
     }
 }
 
-function displayNautiljonResults(results) {
+function displayMangaBakaResults(results) {
     const resultsList = document.getElementById('results-list');
     const resultsCount = document.getElementById('results-count');
     
     resultsList.innerHTML = '';
     resultsCount.textContent = results.length;
 
-    results.forEach(result => {
+    results.forEach((result, index) => {
+        const meta = [];
+        if (result.total_volumes) meta.push(`📚 ${result.total_volumes} vol.`);
+        if (result.status) meta.push(escapeHtml(result.status));
+        if (result.year_start) meta.push(`📅 ${result.year_start}${result.year_end ? ' - ' + result.year_end : ''}`);
+        if (result.editor) meta.push(`🏢 ${escapeHtml(result.editor)}`);
+        if (result.type && result.type !== 'manga') meta.push(escapeHtml(result.type));
+
         const div = document.createElement('div');
         div.className = 'result-item';
         div.innerHTML = `
-            <p class="result-title">${escapeHtml(result.title)}</p>
-            <p class="result-url">${escapeHtml(result.url)}</p>
+            <div style="display: flex; gap: 12px; align-items: flex-start;">
+                ${result.cover_url ? `<img src="${escapeHtml(result.cover_url)}" alt="" loading="lazy" style="width: 60px; border-radius: 4px; flex-shrink: 0;">` : ''}
+                <div style="flex: 1; min-width: 0;">
+                    <p class="result-title">${escapeHtml(result.title)}</p>
+                    ${result.mangaka ? `<p class="result-url">✍️ ${escapeHtml(result.mangaka)}</p>` : ''}
+                    <p class="result-url">${meta.join(' · ')}</p>
+                </div>
+            </div>
             <div class="result-actions">
-                <button class="btn-select" onclick="selectSeries('${escapeAttr(result.url)}', '${escapeAttr(result.title)}')">
+                <button class="btn-select" onclick="selectSeries(${index})">
                     ✓ Sélectionner
                 </button>
             </div>
@@ -75,10 +90,19 @@ function displayNautiljonResults(results) {
     });
 }
 
-function selectSeries(url, title) {
+// Un titre devient un nom de dossier : retirer les caractères interdits
+function toFolderName(title) {
+    return (title || '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function selectSeries(index) {
+    const result = currentState.searchResults[index];
+    if (!result) return;
+
     currentState.selectedSeries = {
-        title: title,
-        url: url
+        title: toFolderName(result.title),
+        url: result.url,
+        mangabakaId: result.id
     };
 
     // Afficher l'étape 2
@@ -94,9 +118,10 @@ function displaySelectedSeries() {
         display.innerHTML = `
             <div style="display: flex; flex-direction: column; gap: 10px;">
                 <p class="series-title">${escapeHtml(currentState.selectedSeries.title)}</p>
-                <a href="${escapeAttr(currentState.selectedSeries.url)}" target="_blank" class="series-link">
-                    🔗 Voir sur Nautiljon
-                </a>
+                ${currentState.selectedSeries.url ? `
+                <a href="${escapeHtml(currentState.selectedSeries.url)}" target="_blank" rel="noopener" class="series-link">
+                    🔗 Voir sur MangaBaka
+                </a>` : ''}
             </div>
         `;
     }
@@ -217,6 +242,9 @@ function createSeriesDirectory() {
         }
         
         if (data.success) {
+            // Enregistrer les métadonnées MangaBaka de la série (en arrière-plan)
+            enrichCreatedSeries(data.series_id);
+            
             // Vérifier si la série existe déjà
             if (data.exists) {
                 // Afficher un avertissement avec détails
@@ -257,6 +285,17 @@ function createSeriesDirectory() {
         }
         showError('step-2', 'Erreur lors de la vérification de la série : ' + error.message);
     });
+}
+
+function enrichCreatedSeries(seriesId) {
+    const mangabakaId = currentState.selectedSeries && currentState.selectedSeries.mangabakaId;
+    if (!seriesId || !mangabakaId) return;
+
+    fetch(`/api/mangabaka/enrich/${seriesId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ search_by: 'id', value: String(mangabakaId) })
+    }).catch(error => console.warn('Enrichissement MangaBaka impossible:', error));
 }
 
 function displaySourceSelection() {
@@ -308,14 +347,7 @@ async function searchSources() {
         return;
     }
 
-    const searchEbdz = document.getElementById('search-ebdz').checked;
-    const searchProwlarr = document.getElementById('search-prowlarr').checked;
     const volumeOverride = document.getElementById('volume-override').value;
-
-    if (!searchEbdz && !searchProwlarr) {
-        showError('step-3', 'Sélectionnez au moins une source');
-        return;
-    }
 
     showLoading('step-3', true);
     hideError('step-3');
@@ -325,24 +357,12 @@ async function searchSources() {
         const seriesTitle = currentState.selectedSeries.title;
         let hasResults = false;
 
-        // Rechercher sur EBDZ
-        if (searchEbdz) {
-            const ebdzResults = await searchEbdzSources(seriesTitle, volumeOverride);
-            if (ebdzResults && ebdzResults.length > 0) {
-                displayEbdzResults(ebdzResults);
-                showElement('ebdz-results');
-                hasResults = true;
-            }
-        }
-
         // Rechercher sur Prowlarr
-        if (searchProwlarr) {
-            const prowlarrResults = await searchProwlarrSources(seriesTitle, volumeOverride);
-            if (prowlarrResults && prowlarrResults.length > 0) {
-                displayProwlarrResults(prowlarrResults);
-                showElement('prowlarr-results');
-                hasResults = true;
-            }
+        const prowlarrResults = await searchProwlarrSources(seriesTitle, volumeOverride);
+        if (prowlarrResults && prowlarrResults.length > 0) {
+            displayProwlarrResults(prowlarrResults);
+            showElement('prowlarr-results');
+            hasResults = true;
         }
 
         if (hasResults) {
@@ -356,27 +376,6 @@ async function searchSources() {
         showError('step-3', 'Erreur lors de la recherche: ' + error.message);
     } finally {
         showLoading('step-3', false);
-    }
-}
-
-async function searchEbdzSources(title, volume) {
-    try {
-        let url = `/api/search/ebdz?q=${encodeURIComponent(title)}`;
-        if (volume) {
-            url += `&volume=${encodeURIComponent(volume)}`;
-        }
-        
-        const response = await fetch(url);
-        const data = await response.json();
-        
-        if (data.success) {
-            return data.results || [];
-        }
-        return [];
-
-    } catch (error) {
-        console.error('Erreur EBDZ:', error);
-        return [];
     }
 }
 
@@ -399,33 +398,6 @@ async function searchProwlarrSources(title, volume) {
         console.error('Erreur Prowlarr:', error);
         return [];
     }
-}
-
-function displayEbdzResults(results) {
-    const list = document.getElementById('ebdz-list');
-    list.innerHTML = '';
-
-    results.forEach((result, index) => {
-        const div = document.createElement('div');
-        div.className = 'ebdz-result-item';
-        
-        let metaHtml = '';
-        if (result.forum) metaHtml += `<span>📂 ${escapeHtml(result.forum)}</span>`;
-        if (result.size) metaHtml += `<span>📦 ${formatFileSize(parseInt(result.size))}</span>`;
-        if (result.volume !== undefined && result.volume !== null) metaHtml += `<span>📕 Vol. ${result.volume}</span>`;
-        
-        div.innerHTML = `
-            <div class="result-name">${escapeHtml(result.title || result.name)}</div>
-            <div class="result-meta">${metaHtml}</div>
-            ${result.filename ? `<div class="result-meta"><small>📄 ${escapeHtml(result.filename)}</small></div>` : ''}
-            <div class="result-actions">
-                <button class="btn-download btn-download-ed2k" onclick="addToEmule('${escapeHtml(result.ed2k_link || '').replace(/'/g, "\\'")}', this)" id="ebdz-btn-${index}">
-                    ⬇️ Ajouter à eMule
-                </button>
-            </div>
-        `;
-        list.appendChild(div);
-    });
 }
 
 function displayProwlarrResults(results) {
@@ -466,7 +438,7 @@ function displayProwlarrResults(results) {
 function showLoading(stepNum, show) {
     let loadingId;
     if (stepNum === 'step-1' || stepNum === 1) {
-        loadingId = 'nautiljon-loading';
+        loadingId = 'mangabaka-loading';
     } else if (stepNum === 'step-2' || stepNum === 2) {
         loadingId = 'library-loading';
     } else if (stepNum === 'step-3' || stepNum === 3) {
@@ -484,7 +456,7 @@ function showLoading(stepNum, show) {
 function showError(step, message) {
     let errorId;
     if (step === 'step-1' || step === 1) {
-        errorId = 'nautiljon-error';
+        errorId = 'mangabaka-error';
     } else if (step === 'step-2' || step === 2) {
         errorId = 'library-error';
     } else if (step === 'step-3' || step === 3) {
@@ -503,7 +475,7 @@ function showError(step, message) {
 function hideError(step) {
     let errorId;
     if (step === 'step-1' || step === 1) {
-        errorId = 'nautiljon-error';
+        errorId = 'mangabaka-error';
     } else if (step === 'step-2' || step === 2) {
         errorId = 'library-error';
     } else if (step === 'step-3' || step === 3) {
@@ -537,7 +509,7 @@ function escapeHtml(text) {
         '"': '&quot;',
         "'": '&#039;'
     };
-    return text.replace(/[&<>"']/g, m => map[m]);
+    return String(text ?? '').replace(/[&<>"']/g, m => map[m]);
 }
 
 function escapeAttr(text) {

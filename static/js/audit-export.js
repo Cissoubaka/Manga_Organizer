@@ -216,13 +216,23 @@ function downloadReport() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ filters: filters })
     })
-    .then(response => response.json())
+    .then(async response => {
+        const type = response.headers.get('Content-Type') || '';
+        if (response.ok && type.includes('application/pdf')) {
+            // Le PDF arrive en binaire : nom de fichier dans Content-Disposition
+            const disposition = response.headers.get('Content-Disposition') || '';
+            const match = disposition.match(/filename="?([^";]+)"?/);
+            return { success: true, blob: await response.blob(),
+                     filename: match ? match[1] : 'audit_report.pdf' };
+        }
+        return response.json();
+    })
     .then(data => {
         if (data.success) {
-            if (format === 'csv' || format === 'json') {
+            if (data.blob) {
+                downloadBlob(data.blob, data.filename);
+            } else {
                 downloadTextFile(data.data, data.filename, format);
-            } else if (format === 'pdf') {
-                alert('✓ PDF généré avec succès!\n\nFichier: ' + data.filename);
             }
             
             addToRecentExports(format, data.filename);
@@ -242,7 +252,11 @@ function downloadReport() {
  */
 function downloadTextFile(content, filename, format) {
     const mimeType = format === 'csv' ? 'text/csv' : 'application/json';
-    const blob = new Blob([content], { type: mimeType });
+    const text = typeof content === 'string' ? content : JSON.stringify(content, null, 2);
+    downloadBlob(new Blob([text], { type: mimeType }), filename);
+}
+
+function downloadBlob(blob, filename) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     

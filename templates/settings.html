@@ -7,6 +7,7 @@
     <title>Configuration</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style-settings.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
 </head>
 <body>
     <div class="container">
@@ -17,7 +18,7 @@
             <a href="/discover" class="nav-link">🎯 Découvrir</a>
             <a href="/search" class="nav-link">🔍 Recherche</a>
             <a href="/transfer" class="nav-link">↔️ Transfer</a>
-            <a href="/nautiljon" class="nav-link">🌊 Nautiljon</a>
+            <a href="/mangabaka" class="nav-link">🌊 MangaBaka</a>
             <a href="/missing-monitor" class="nav-link">📊 Surveillance</a>
             <a href="/settings" class="nav-link active">⚙️ Configuration</a>
             <a href="/users" class="nav-link">👥 Utilisateurs</a>
@@ -39,9 +40,6 @@
             <div class="settings-tabs">
                 <button class="tab-button active" data-tab="amule" onclick="switchTab('amule')">
                     🌐 aMule / eMule
-                </button>
-                <button class="tab-button" data-tab="ebdz" onclick="switchTab('ebdz')">
-                    🕸️ ebdz.net
                 </button>
                 <button class="tab-button" data-tab="prowlarr" onclick="switchTab('prowlarr')">
                     🔍 Prowlarr
@@ -178,177 +176,6 @@
                                         <li>✅ Pour aMule : vérifiez que amule-utils est installé</li>
                                         <li>✅ Testez avec <code>amulecmd -h 127.0.0.1 -P votreMotDePasse -c status</code></li>
                                     </ul>
-                                </div>
-                            </details>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Onglet ebdz.net -->
-                <div class="tab-content" id="tab-ebdz">
-                    <div class="settings-section">
-                        <div class="section-header">
-                            <h2>🕸️ Configuration ebdz.net</h2>
-                            <p class="section-description">
-                                Configurez vos identifiants de connexion au forum et les forums à scraper 
-                                pour alimenter votre base de données ED2K.
-                            </p>
-                        </div>
-
-                        <!-- Carte identifiants -->
-                        <div class="settings-card">
-                            <h3 style="margin-bottom: 20px; color: #333;">🔐 Identifiants du forum</h3>
-
-                            <div class="form-group">
-                                <label for="ebdzUsername">Nom d'utilisateur</label>
-                                <input type="text" id="ebdzUsername" placeholder="Votre pseudo sur ebdz.net">
-                                <small class="help-text">Pseudo utilisé pour vous connecter au forum</small>
-                            </div>
-
-                            <div class="form-group">
-                                <label for="ebdzPassword">Mot de passe</label>
-                                <div class="password-input-group">
-                                    <input type="password" id="ebdzPassword" placeholder="Votre mot de passe">
-                                    <button type="button" class="btn-toggle-password" onclick="toggleEbdzPassword()">
-                                        👁️ Afficher
-                                    </button>
-                                </div>
-                                <small class="help-text">Mot de passe du compte forum</small>
-                            </div>
-
-                            <div class="form-actions">
-                                <button class="btn btn-success" onclick="saveEbdzConfig()">
-                                    💾 Enregistrer
-                                </button>
-                            </div>
-                            <div id="ebdzMessage" class="message"></div>
-                        </div>
-
-                        <!-- Carte forums à scraper -->
-                        <div class="settings-card" style="margin-top: 30px;">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                                <h3 style="color: #333; margin: 0;">📂 Forums à scraper</h3>
-                                <div style="display: flex; align-items: center; gap: 16px;">
-                                    <label class="select-all-label" id="selectAllLabel" style="display:none;">
-                                        <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)">
-                                        <span>Tout sélectionner</span>
-                                    </label>
-                                    <button class="btn btn-success" style="padding: 8px 18px; font-size: 0.9em;" onclick="addForumRow()">
-                                        ➕ Ajouter un forum
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div id="forumsList">
-                                <!-- Les lignes de forums sont gérées par JS -->
-                            </div>
-
-                            <div id="forumsEmptyState" class="no-forums-placeholder">
-                                <p>Aucun forum configuré. Cliquez sur <strong>➕ Ajouter un forum</strong> pour en ajouter un.</p>
-                            </div>
-
-                            <div class="form-actions" style="margin-top: 25px;">
-                                <button class="btn btn-success" onclick="saveEbdzConfig()">
-                                    💾 Enregistrer tout
-                                </button>
-                                <button class="btn" onclick="runScraper()" id="btnRunScraper">
-                                    🚀 Lancer le scraper
-                                </button>
-                            </div>
-                            <div id="ebdzMessage2" class="message"></div>
-                        </div>
-
-                        <!-- Carte scraping automatique -->
-                        <div class="settings-card" style="margin-top: 30px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none;">
-                            <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 20px;">
-                                <span style="font-size: 24px;">⏰</span>
-                                <h3 style="color: white; margin: 0;">Scraping automatique</h3>
-                            </div>
-
-                            <div class="form-group checkbox-group" style="margin-bottom: 20px;">
-                                <input type="checkbox" id="ebdzAutoScrapeEnabled">
-                                <label for="ebdzAutoScrapeEnabled" style="color: white;">
-                                    <strong>Activer le scraping automatique</strong>
-                                    <span class="help-text" style="color: rgba(255,255,255,0.85);">Le forum sera scrapy automatiquement à intervalle régulier</span>
-                                </label>
-                            </div>
-
-                            <div class="form-row" id="autoScrapeControlsDiv" style="display: none;">
-                                <div class="form-group" style="flex: 1;">
-                                    <label for="ebdzAutoScrapeInterval" style="color: white;">Intervalle</label>
-                                    <input type="number" id="ebdzAutoScrapeInterval" value="60" min="1" placeholder="60" style="background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.3); color: white;">
-                                    <small class="help-text" style="color: rgba(255,255,255,0.85);">Temps avant le prochain scraping</small>
-                                </div>
-
-                                <div class="form-group" style="flex: 1;">
-                                    <label for="ebdzAutoScrapeUnit" style="color: white;">Unité</label>
-                                    <select id="ebdzAutoScrapeUnit" style="background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.3); color: white;">
-                                        <option value="minutes" style="background: #333; color: white;">Minutes</option>
-                                        <option value="hours" style="background: #333; color: white;">Heures</option>
-                                        <option value="days" style="background: #333; color: white;">Jours</option>
-                                    </select>
-                                    <small class="help-text" style="color: rgba(255,255,255,0.85);">Unité de temps de l'intervalle</small>
-                                </div>
-                            </div>
-
-                            <div id="autoScrapeStatusDiv" style="display: none; margin-top: 15px; padding: 12px; background: rgba(255,255,255,0.15); border-radius: 5px; border-left: 3px solid #4CAF50;">
-                                <p style="margin: 0 0 5px 0; color: white;">
-                                    <strong>Statut:</strong> <span id="autoScrapeStatusText">En attente...</span>
-                                </p>
-                                <p style="margin: 0; color: rgba(255,255,255,0.9);">
-                                    <strong>Prochain scraping:</strong> <span id="autoScrapeNextRunText">-</span>
-                                </p>
-                            </div>
-
-                            <div class="form-actions" style="margin-top: 20px;">
-                                <button class="btn" onclick="saveAutoScrapeConfig()" style="background: white; color: #667eea; border: none;">
-                                    💾 Enregistrer la config automatique
-                                </button>
-                                <button class="btn" onclick="checkAutoScrapeStatus()" id="btnCheckAutoStatus" style="background: rgba(255,255,255,0.2); color: white; border: 1px solid white;">
-                                    🔄 Vérifier le statut
-                                </button>
-                            </div>
-                            <div id="ebdzAutoMessage" class="message"></div>
-                        </div>
-
-                        <!-- Historique des scrapages -->
-                        <div class="settings-card" style="margin-top: 30px;">
-                            <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 20px;">
-                                <span style="font-size: 24px;">📊</span>
-                                <h3 style="color: #333; margin: 0;">Historique des scrapages</h3>
-                            </div>
-
-                            <div id="ebdzHistoryContainer" style="margin-bottom: 20px;">
-                                <div style="text-align: center; padding: 30px; color: #999;">
-                                    <p>⏳ Chargement de l'historique...</p>
-                                </div>
-                            </div>
-
-                            <div class="form-actions">
-                                <button class="btn btn-success" onclick="loadEbdzHistory()">
-                                    🔄 Actualiser l'historique
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Aide -->
-                        <div class="help-section">
-                            <h3>📖 Aide</h3>
-                            <details class="help-details">
-                                <summary>Où trouver le code du forum (fid) ?</summary>
-                                <div class="help-content">
-                                    <ol>
-                                        <li>Rendez-vous sur <strong>ebdz.net/forum</strong></li>
-                                        <li>Ouvrez la catégorie qui vous intéresse (ex : Mangas, Films…)</li>
-                                        <li>Dans l'URL du navigateur, vous verrez un paramètre comme <code>fid=29</code></li>
-                                        <li>C'est ce nombre qu'il faut entrer dans le champ <strong>Code du forum (fid)</strong></li>
-                                    </ol>
-                                </div>
-                            </details>
-                            <details class="help-details">
-                                <summary>Qu'est-ce que "max pages" ?</summary>
-                                <div class="help-content">
-                                    <p>Le scraper parcourt les threads page par page. <strong>Max pages</strong> permet de limiter le nombre de pages scannées. Laissez le champ vide pour scraper tout le forum sans limite.</p>
                                 </div>
                             </details>
                         </div>
@@ -629,7 +456,7 @@
                                 <div class="badge-config-item">
                                     <div class="badge-label">
                                         <strong>✅ Finie</strong>
-                                        <small>Série complete (volumes locaux = Nautiljon) et terminée sur Nautiljon</small>
+                                        <small>Série complete (volumes locaux = MangaBaka) et terminée sur MangaBaka</small>
                                     </div>
                                     <div class="color-picker-group">
                                         <input type="color" id="badgeColorComplete" value="#10b981">
@@ -641,7 +468,7 @@
                                 <div class="badge-config-item">
                                     <div class="badge-label">
                                         <strong>🔄 En cours</strong>
-                                        <small>Volumes ne correspondent pas ou série en cours sur Nautiljon</small>
+                                        <small>Volumes ne correspondent pas ou série en cours sur MangaBaka</small>
                                     </div>
                                     <div class="color-picker-group">
                                         <input type="color" id="badgeColorOngoing" value="#ef4444">
@@ -720,37 +547,8 @@
                                     </label>
                                 </div>
 
-                                <!-- Priorisation des sources -->
-                                <div class="form-group" style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #ddd;">
-                                    <label style="font-weight: 600; margin-bottom: 10px; display: block;">🎯 Priorisation des sources</label>
-                                    <small class="help-text" style="display: block; margin-bottom: 15px;">Choisissez l'ordre pour afficher les résultats de recherche</small>
-                                    
-                                    <div id="missingSourcesTooltip" style="background: #f0f4ff; padding: 15px; border-radius: 5px; margin-bottom: 15px;">
-                                        <div style="font-size: 13px; color: #555; line-height: 1.6;">
-                                            <div style="margin-bottom: 8px;">
-                                                <strong style="color: #333;">📌 Source 1ère (priority)</strong><br>
-                                                <span id="missingSources1st" style="background: #e3f2fd; padding: 4px 8px; border-radius: 3px; display: inline-block; margin-top: 4px;">-</span>
-                                            </div>
-                                            <div>
-                                                <strong style="color: #333;">📌 Source 2nde</strong><br>
-                                                <span id="missingSources2nd" style="background: #f5f5f5; padding: 4px 8px; border-radius: 3px; display: inline-block; margin-top: 4px;">-</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    
-                                    <div style="display: flex; gap: 8px;">
-                                        <button class="btn" onclick="swapMissingSources()" style="flex: 1; background: #ff9800;">
-                                            🔄 Inverser l'ordre
-                                        </button>
-                                    </div>
-                                </div>
-
                                 <div id="missingSources" style="padding-left: 30px; margin-bottom: 15px; margin-top: 15px;">
                                     <label style="font-weight: 600; margin-bottom: 10px; display: block;">Sources activées</label>
-                                    <div class="form-group checkbox-group">
-                                        <input type="checkbox" id="settingsMissingEbdz" checked>
-                                        <label for="settingsMissingEbdz">EBDZ</label>
-                                    </div>
                                     <div class="form-group checkbox-group">
                                         <input type="checkbox" id="settingsMissingProwlarr" checked>
                                         <label for="settingsMissingProwlarr">Prowlarr</label>
@@ -821,37 +619,8 @@
                                     </label>
                                 </div>
 
-                                <!-- Priorisation des sources -->
-                                <div class="form-group" style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #ddd;">
-                                    <label style="font-weight: 600; margin-bottom: 10px; display: block;">🎯 Priorisation des sources</label>
-                                    <small class="help-text" style="display: block; margin-bottom: 15px;">Choisissez l'ordre pour afficher les résultats de recherche</small>
-                                    
-                                    <div id="newSourcesTooltip" style="background: #f0f4ff; padding: 15px; border-radius: 5px; margin-bottom: 15px;">
-                                        <div style="font-size: 13px; color: #555; line-height: 1.6;">
-                                            <div style="margin-bottom: 8px;">
-                                                <strong style="color: #333;">📌 Source 1ère (priority)</strong><br>
-                                                <span id="newSources1st" style="background: #e3f2fd; padding: 4px 8px; border-radius: 3px; display: inline-block; margin-top: 4px;">-</span>
-                                            </div>
-                                            <div>
-                                                <strong style="color: #333;">📌 Source 2nde</strong><br>
-                                                <span id="newSources2nd" style="background: #f5f5f5; padding: 4px 8px; border-radius: 3px; display: inline-block; margin-top: 4px;">-</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    
-                                    <div style="display: flex; gap: 8px;">
-                                        <button class="btn" onclick="swapNewSources()" style="flex: 1; background: #ff9800;">
-                                            🔄 Inverser l'ordre
-                                        </button>
-                                    </div>
-                                </div>
-
                                 <div id="newSources" style="padding-left: 30px; margin-bottom: 15px; margin-top: 15px;">
                                     <label style="font-weight: 600; margin-bottom: 10px; display: block;">Sources activées</label>
-                                    <div class="form-group checkbox-group">
-                                        <input type="checkbox" id="settingsNewEbdz" checked>
-                                        <label for="settingsNewEbdz">EBDZ</label>
-                                    </div>
                                     <div class="form-group checkbox-group">
                                         <input type="checkbox" id="settingsNewProwlarr" checked>
                                         <label for="settingsNewProwlarr">Prowlarr</label>
@@ -867,10 +636,10 @@
                                 </div>
 
                                 <div class="form-group checkbox-group">
-                                    <input type="checkbox" id="settingsNautiljonCheck" checked>
-                                    <label for="settingsNautiljonCheck">
-                                        <strong>Vérifier Nautiljon</strong>
-                                        <span class="help-text">Utilise Nautiljon pour détecter les nouveaux volumes</span>
+                                    <input type="checkbox" id="settingsMangaBakaCheck" checked>
+                                    <label for="settingsMangaBakaCheck">
+                                        <strong>Vérifier MangaBaka</strong>
+                                        <span class="help-text">Utilise MangaBaka pour détecter les nouveaux volumes</span>
                                     </label>
                                 </div>
 

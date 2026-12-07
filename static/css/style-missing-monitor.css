@@ -592,6 +592,10 @@ textarea.form-control {
     border-left-color: var(--info-color);
 }
 
+.toast.warning {
+    border-left-color: #f59e0b;
+}
+
 @keyframes slideIn {
     from {
         transform: translateX(400px);

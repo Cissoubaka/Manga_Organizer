@@ -1,12 +1,15 @@
 """
 Gestionnaire du scraping automatique pour l'importation de fichiers
 """
-from apscheduler.schedulers.background import BackgroundScheduler
-from apscheduler.triggers.interval import IntervalTrigger
-import json
 import os
 from datetime import datetime
-from flask import current_app
+
+from apscheduler.schedulers.background import BackgroundScheduler
+
+import tasks
+
+# Âge minimal d'un fichier (secondes depuis sa dernière modification) avant import auto
+MIN_FILE_AGE_SECONDS = 120
 
 
 class LibraryImportScheduler:
@@ -36,24 +39,21 @@ class LibraryImportScheduler:
             print("✓ Scheduler d'import automatique arrêté")
     
     def add_job(self, interval_value, interval_unit):
-        """Ajouter une tâche d'import automatique"""
+        """Programme l'import automatique (ValueError si l'intervalle est invalide)"""
+        from blueprints.missing_monitor.scheduler import make_trigger
+        trigger = make_trigger(interval_value, interval_unit)
         self.start()
-        
-        # Supprimer la tâche existante si elle existe
-        if self.scheduler.get_job(self.job_id):
-            self.scheduler.remove_job(self.job_id)
-        
-        # Ajouter la nouvelle tâche
         self.scheduler.add_job(
             func=self._auto_import,
-            trigger=IntervalTrigger(**{interval_unit: interval_value}),
+            trigger=trigger,
             id=self.job_id,
             name='Library Auto Import',
-            replace_existing=True
+            replace_existing=True,
+            max_instances=1,
+            coalesce=True,
         )
-        
         print(f"✓ Tâche d'import automatique programmée: tous les {interval_value} {interval_unit}")
-    
+
     def remove_job(self):
         """Supprimer la tâche d'import automatique"""
         if self.scheduler and self.scheduler.get_job(self.job_id):
@@ -72,9 +72,7 @@ class LibraryImportScheduler:
                 
                 # Import local pour éviter les boucles circulaires
                 from . import routes
-                from .scanner import LibraryScanner
-                import sqlite3
-                from flask import current_app
+                from .importer import list_import_files
                 
                 # Charger la configuration d'import
                 config = routes.load_library_import_config()
@@ -88,53 +86,36 @@ class LibraryImportScheduler:
                     print(f"⚠️ Chemin d'import invalide ou inexistant: {import_path}")
                     return
                 
-                # Scanner les fichiers à importer
-                scanner = LibraryScanner()
-                supported_extensions = {'.cbz', '.cbr', '.zip', '.rar', '.pdf', '.epub'}
-                
+                # Fichiers modifiés il y a moins de MIN_FILE_AGE secondes ignorés :
+                # téléchargement probablement encore en cours
                 files_to_import = []
-                
-                # Parcourir le répertoire
-                for root, dirs, files in os.walk(import_path):
-                    # Ignorer les répertoires spéciaux
-                    dirs[:] = [d for d in dirs if d not in ['_old_files', '_doublons']]
-                    
-                    for filename in files:
-                        ext = os.path.splitext(filename)[1].lower()
-                        
-                        if ext in supported_extensions:
-                            filepath = os.path.join(root, filename)
-                            parsed = scanner.parse_filename(filename)
-                            
-                            # Vérifier si le fichier peut être auto-assigné
-                            if routes.can_auto_assign(parsed, config):
-                                # Déterminer la destination
-                                destination = routes.find_auto_assign_destination(parsed, config)
-                                
-                                if destination:
-                                    files_to_import.append({
-                                        'filename': filename,
-                                        'filepath': filepath,
-                                        'file_size': os.path.getsize(filepath),
-                                        'parsed': parsed,
-                                        'destination': destination
-                                    })
-                
+                for file_info in list_import_files(import_path, min_age_seconds=MIN_FILE_AGE_SECONDS):
+                    parsed = file_info['parsed']
+                    if not routes.can_auto_assign(parsed, config):
+                        continue
+                    destination = routes.find_auto_assign_destination(parsed, config)
+                    if destination:
+                        file_info['destination'] = destination
+                        files_to_import.append(file_info)
+
                 if not files_to_import:
                     print("ℹ️ Aucun fichier à auto-importer trouvé")
                     return
                 
                 print(f"📦 {len(files_to_import)} fichier(s) trouvé(s) pour import automatique")
                 
-                # Exécuter l'import
-                from . import routes as lib_routes
-                success, stats = lib_routes.execute_auto_import(files_to_import, import_path)
-                
+                # Exécuter l'import (une seule tâche lourde à la fois)
+                with tasks.exclusive('import', 'Import automatique'):
+                    success, stats = routes.execute_auto_import(files_to_import, import_path)
+
                 if success:
                     print(f"✓ Import automatique complété: {stats['imported_count']} importés")
                 else:
-                    print(f"✗ Erreur lors de l'import automatique")
-                
+                    print("✗ Erreur lors de l'import automatique")
+
+            except tasks.TaskBusy as e:
+                # Pas grave : le prochain passage du scheduler s'en chargera
+                print(f"⏭️ Import automatique reporté : {e}")
             except Exception as e:
                 print(f"✗ Erreur lors de l'import automatique: {e}")
                 import traceback

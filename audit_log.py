@@ -3,16 +3,17 @@
 Enregistre toutes les actions de sécurité dans un fichier de log audit
 """
 
-import os
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import wraps
-from flask import request, g, has_request_context
+from flask import request, has_request_context
 from pathlib import Path
 
+from paths import data_path
+
 # Créer le répertoire des logs s'il n'existe pas
-LOG_DIR = Path('data/audit_logs')
+LOG_DIR = Path(data_path('audit_logs'))
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 # Configurer le logger d'audit
@@ -20,7 +21,7 @@ audit_logger = logging.getLogger('audit')
 audit_logger.setLevel(logging.INFO)
 
 # Créer un handler qui écrit dans un fichier JSON
-log_file = LOG_DIR / f'audit.log'
+log_file = LOG_DIR / 'audit.log'
 
 class AuditLogHandler(logging.FileHandler):
     """Handler personnalisé pour les logs d'audit en JSON"""
@@ -29,7 +30,7 @@ class AuditLogHandler(logging.FileHandler):
         """Émettre un record formaté en JSON"""
         try:
             log_entry = {
-                'timestamp': datetime.utcnow().isoformat(),
+                'timestamp': datetime.now(timezone.utc).isoformat(),
                 'action': record.name.replace('audit.', ''),
                 'level': record.levelname,
                 'message': record.getMessage(),
@@ -241,6 +242,27 @@ def log_rate_limit_exceeded(endpoint, ip_address):
 # LECTURE DES LOGS D'AUDIT
 # ============================================================================
 
+def _normalize_entry(entry):
+    """Rend une entrée exploitable par les écrans d'audit.
+
+    - 'username' : les entrées stockent l'utilisateur sous 'user' ;
+    - 'timestamp' : stocké en UTC (anciennes entrées sans fuseau), rendu en
+      heure locale sans fuseau pour être comparé à datetime.now().
+    """
+    if 'username' not in entry:
+        entry['username'] = entry.get('user')
+    timestamp = entry.get('timestamp')
+    if timestamp:
+        try:
+            dt = datetime.fromisoformat(timestamp)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            entry['timestamp'] = dt.astimezone().replace(tzinfo=None).isoformat()
+        except ValueError:
+            pass
+    return entry
+
+
 def read_audit_logs(limit=100, action_filter=None, user_filter=None):
     """
     Lit les logs d'audit
@@ -264,7 +286,7 @@ def read_audit_logs(limit=100, action_filter=None, user_filter=None):
     # Traiter les dernières lignes (les plus récentes)
     for line in reversed(lines[-limit:]):
         try:
-            entry = json.loads(line)
+            entry = _normalize_entry(json.loads(line))
             
             # Appliquer les filtres
             if action_filter and entry.get('action') != action_filter:

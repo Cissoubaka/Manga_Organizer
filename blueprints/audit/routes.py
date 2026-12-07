@@ -6,6 +6,7 @@ Part 3: Export Capabilities
 """
 from flask import jsonify, request, render_template
 from flask_login import login_required, current_user
+from auth import admin_required
 from . import audit_bp
 from .analytics import ActivityAnalytics, AlertSystem, ReportGenerator
 from audit_log import read_audit_logs
@@ -18,11 +19,12 @@ import json
 
 @audit_bp.route('/dashboard', methods=['GET'])
 @login_required
+@admin_required
 def dashboard():
     """Display audit dashboard page"""
     try:
         # Admin only
-        if current_user.id != '1':
+        if not current_user.is_admin:
             return jsonify({'success': False, 'error': 'Admin access required'}), 403
         
         return render_template('audit-dashboard.html')
@@ -33,11 +35,12 @@ def dashboard():
 
 @audit_bp.route('/monitor', methods=['GET'])
 @login_required
+@admin_required
 def monitor():
     """Display live monitoring page"""
     try:
         # Admin only
-        if current_user.id != '1':
+        if not current_user.is_admin:
             return jsonify({'success': False, 'error': 'Admin access required'}), 403
         
         return render_template('audit-monitor.html')
@@ -48,11 +51,12 @@ def monitor():
 
 @audit_bp.route('/export', methods=['GET'])
 @login_required
+@admin_required
 def export_page():
     """Display export and reporting page"""
     try:
         # Admin only
-        if current_user.id != '1':
+        if not current_user.is_admin:
             return jsonify({'success': False, 'error': 'Admin access required'}), 403
         
         return render_template('audit-export.html')
@@ -67,11 +71,12 @@ def export_page():
 
 @audit_bp.route('/dashboard-data', methods=['GET'])
 @login_required
+@admin_required
 def get_dashboard_data():
     """Get aggregated dashboard data"""
     try:
         # Admin only
-        if current_user.id != '1':
+        if not current_user.is_admin:
             return jsonify({'success': False, 'error': 'Admin access required'}), 403
         
         # Get time range from query params
@@ -99,10 +104,11 @@ def get_dashboard_data():
 
 @audit_bp.route('/activity-trend', methods=['GET'])
 @login_required
+@admin_required
 def get_activity_trend():
     """Get activity trend data"""
     try:
-        if current_user.id != '1':
+        if not current_user.is_admin:
             return jsonify({'success': False, 'error': 'Admin access required'}), 403
         
         days = request.args.get('days', 7, type=int)
@@ -121,10 +127,11 @@ def get_activity_trend():
 
 @audit_bp.route('/ip-statistics', methods=['GET'])
 @login_required
+@admin_required
 def get_ip_stats():
     """Get IP statistics"""
     try:
-        if current_user.id != '1':
+        if not current_user.is_admin:
             return jsonify({'success': False, 'error': 'Admin access required'}), 403
         
         limit = request.args.get('limit', 10, type=int)
@@ -142,10 +149,11 @@ def get_ip_stats():
 
 @audit_bp.route('/quick-stats', methods=['GET'])
 @login_required
+@admin_required
 def get_quick_stats():
     """Get quick statistics"""
     try:
-        if current_user.id != '1':
+        if not current_user.is_admin:
             return jsonify({'success': False, 'error': 'Admin access required'}), 403
         
         stats = ActivityAnalytics.get_quick_stats()
@@ -161,10 +169,11 @@ def get_quick_stats():
 
 @audit_bp.route('/recent-activity', methods=['GET'])
 @login_required
+@admin_required
 def get_recent_activity():
     """Get recent activity events"""
     try:
-        if current_user.id != '1':
+        if not current_user.is_admin:
             return jsonify({'success': False, 'error': 'Admin access required'}), 403
         
         limit = request.args.get('limit', 50, type=int)
@@ -187,10 +196,11 @@ def get_recent_activity():
 
 @audit_bp.route('/alerts/check', methods=['GET'])
 @login_required
+@admin_required
 def check_alerts():
     """Check for active alerts"""
     try:
-        if current_user.id != '1':
+        if not current_user.is_admin:
             return jsonify({'success': False, 'error': 'Admin access required'}), 403
         
         alerts = []
@@ -217,10 +227,11 @@ def check_alerts():
 
 @audit_bp.route('/alerts/config', methods=['GET', 'POST'])
 @login_required
+@admin_required
 def alert_config():
     """Get or set alert thresholds"""
     try:
-        if current_user.id != '1':
+        if not current_user.is_admin:
             return jsonify({'success': False, 'error': 'Admin access required'}), 403
         
         if request.method == 'GET':
@@ -256,10 +267,11 @@ def alert_config():
 
 @audit_bp.route('/filters', methods=['GET'])
 @login_required
+@admin_required
 def get_filters():
     """Get available filters for reports"""
     try:
-        if current_user.id != '1':
+        if not current_user.is_admin:
             return jsonify({'success': False, 'error': 'Admin access required'}), 403
         
         filters = ReportGenerator.get_available_filters()
@@ -275,13 +287,14 @@ def get_filters():
 
 @audit_bp.route('/export/preview', methods=['POST'])
 @login_required
+@admin_required
 def export_preview():
     """Get preview of filtered data"""
     try:
-        if current_user.id != '1':
+        if not current_user.is_admin:
             return jsonify({'success': False, 'error': 'Admin access required'}), 403
         
-        filters = request.get_json().get('filters', {})
+        filters = (request.get_json(silent=True) or {}).get('filters', {})
         limit = request.get_json().get('limit', 100)
         
         logs = read_audit_logs(limit=10000)
@@ -301,13 +314,14 @@ def export_preview():
 
 @audit_bp.route('/export/csv', methods=['POST'])
 @login_required
+@admin_required
 def export_csv():
     """Export filtered data as CSV"""
     try:
-        if current_user.id != '1':
+        if not current_user.is_admin:
             return jsonify({'success': False, 'error': 'Admin access required'}), 403
         
-        filters = request.get_json().get('filters', {})
+        filters = (request.get_json(silent=True) or {}).get('filters', {})
         
         logs = read_audit_logs(limit=10000)
         filtered_logs = ReportGenerator.apply_filters(logs, filters)
@@ -345,13 +359,14 @@ def export_csv():
 
 @audit_bp.route('/export/json', methods=['POST'])
 @login_required
+@admin_required
 def export_json():
     """Export filtered data as JSON"""
     try:
-        if current_user.id != '1':
+        if not current_user.is_admin:
             return jsonify({'success': False, 'error': 'Admin access required'}), 403
         
-        filters = request.get_json().get('filters', {})
+        filters = (request.get_json(silent=True) or {}).get('filters', {})
         
         logs = read_audit_logs(limit=10000)
         filtered_logs = ReportGenerator.apply_filters(logs, filters)
@@ -377,19 +392,20 @@ def export_json():
 
 @audit_bp.route('/export/pdf', methods=['POST'])
 @login_required
+@admin_required
 def export_pdf():
     """Export filtered data as PDF"""
     try:
-        if current_user.id != '1':
+        if not current_user.is_admin:
             return jsonify({'success': False, 'error': 'Admin access required'}), 403
         
-        filters = request.get_json().get('filters', {})
+        filters = (request.get_json(silent=True) or {}).get('filters', {})
         
         logs = read_audit_logs(limit=10000)
         filtered_logs = ReportGenerator.apply_filters(logs, filters)
         
         from datetime import datetime
-        from reportlab.lib.pagesizes import letter, A4
+        from reportlab.lib.pagesizes import A4
         from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
         from reportlab.lib.units import inch
         from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
@@ -420,11 +436,11 @@ def export_pdf():
         
         for log in filtered_logs[:100]:  # Limit to 100 rows in PDF
             table_data.append([
-                log.get('timestamp', '')[:19],
-                log.get('username', '')[:15],
-                log.get('action', '')[:30],
-                log.get('ip_address', '')[:15],
-                log.get('level', 'INFO')[:8]
+                str(log.get('timestamp') or '')[:19],
+                str(log.get('username') or '')[:15],
+                str(log.get('action') or '')[:30],
+                str(log.get('ip_address') or '')[:15],
+                str(log.get('level') or 'INFO')[:8]
             ])
         
         # Create table
@@ -444,14 +460,15 @@ def export_pdf():
         
         # Build PDF
         doc.build(elements)
-        pdf_content = pdf_buffer.getvalue()
+        pdf_buffer.seek(0)
         
-        return jsonify({
-            'success': True,
-            'message': 'PDF generated successfully',
-            'record_count': len(filtered_logs),
-            'filename': f"audit_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
-        })
+        from flask import send_file
+        return send_file(
+            pdf_buffer,
+            mimetype='application/pdf',
+            as_attachment=True,
+            download_name=f"audit_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
+        )
     
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500

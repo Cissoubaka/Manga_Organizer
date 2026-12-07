@@ -1,6 +1,5 @@
 
 let passwordVisible = false;
-let ebdzPasswordVisible = false;
 
 // ===== AMULE =====
 async function loadSettings() {
@@ -84,246 +83,6 @@ function togglePassword() {
     passwordVisible = !passwordVisible;
     passwordInput.type = passwordVisible ? 'text' : 'password';
     toggleButton.textContent = passwordVisible ? '🙈 Masquer' : '👁️ Afficher';
-}
-
-// ===== EBDZ.NET =====
-async function loadEbdzConfig() {
-    try {
-        const response = await fetch('/api/ebdz/config');
-        const config = await response.json();
-
-        document.getElementById('ebdzUsername').value = config.username || '';
-
-        // Le serveur retourne '****' si un mot de passe existe.
-        // On ne touche au champ que si c'est vide (pas de mot de passe enregistré).
-        // Sinon on laisse ce qui est déjà dans le champ (valeur tapée ou précédente).
-        if (!config.password) {
-            document.getElementById('ebdzPassword').value = '';
-        }
-
-        // Charger les forums
-        renderForumsList(config.forums || []);
-    } catch (error) {
-        showMessage('ebdzMessage', '❌ Erreur lors du chargement de la config ebdz', 'error');
-    }
-}
-
-function renderForumsList(forums) {
-    const list = document.getElementById('forumsList');
-    const emptyState = document.getElementById('forumsEmptyState');
-
-    list.innerHTML = '';
-
-    if (forums.length === 0) {
-        emptyState.style.display = 'block';
-        return;
-    }
-    emptyState.style.display = 'none';
-
-    forums.forEach((forum, index) => {
-        list.appendChild(createForumRow(forum, index));
-    });
-    updateSelectAllState();
-}
-
-function createForumRow(forum = {}, index = 0) {
-    const row = document.createElement('div');
-    row.className = 'forum-row';
-    row.dataset.index = index;
-    row.innerHTML = `
-        <div class="forum-row-header">
-            <div style="display:flex; align-items:center; gap:10px;">
-                <input type="checkbox" class="forum-select" checked onchange="updateSelectAllState()">
-                <span class="forum-row-label">Forum #${index + 1}</span>
-            </div>
-            <button class="btn-remove-forum" onclick="removeForumRow(this)">✕</button>
-        </div>
-        <div class="forum-row-fields">
-            <div class="form-group" style="flex:0 0 120px;">
-                <label>Code du forum (fid)</label>
-                <input type="number" class="forum-fid" value="${forum.fid || ''}" placeholder="ex: 29" min="1">
-            </div>
-            <div class="form-group" style="flex:1;">
-                <label>Nom de la catégorie</label>
-                <input type="text" class="forum-category" value="${forum.category || ''}" placeholder="ex: Mangas">
-            </div>
-            <div class="form-group" style="flex:0 0 140px;">
-                <label>Max pages (optionnel)</label>
-                <input type="number" class="forum-max-pages" value="${forum.max_pages !== null && forum.max_pages !== undefined ? forum.max_pages : ''}" placeholder="Tout" min="1">
-            </div>
-        </div>
-    `;
-    return row;
-}
-
-function addForumRow() {
-    const list = document.getElementById('forumsList');
-    const emptyState = document.getElementById('forumsEmptyState');
-    const currentCount = list.querySelectorAll('.forum-row').length;
-
-    list.appendChild(createForumRow({}, currentCount));
-    emptyState.style.display = 'none';
-    updateSelectAllState();
-}
-
-function removeForumRow(btn) {
-    const row = btn.closest('.forum-row');
-    row.remove();
-
-    // Re-numéroter
-    const list = document.getElementById('forumsList');
-    list.querySelectorAll('.forum-row').forEach((r, i) => {
-        r.dataset.index = i;
-        r.querySelector('.forum-row-label').textContent = `Forum #${i + 1}`;
-    });
-
-    if (list.querySelectorAll('.forum-row').length === 0) {
-        document.getElementById('forumsEmptyState').style.display = 'block';
-    }
-    updateSelectAllState();
-}
-
-function collectForums() {
-    const forums = [];
-    document.querySelectorAll('.forum-row').forEach(row => {
-        const fid = row.querySelector('.forum-fid').value.trim();
-        const category = row.querySelector('.forum-category').value.trim();
-        const maxPages = row.querySelector('.forum-max-pages').value.trim();
-
-        if (fid) {
-            forums.push({
-                fid: parseInt(fid),
-                category: category || `Forum ${fid}`,
-                max_pages: maxPages ? parseInt(maxPages) : null
-            });
-        }
-    });
-    return forums;
-}
-
-async function saveEbdzConfig() {
-    const username = document.getElementById('ebdzUsername').value.trim();
-    const password = document.getElementById('ebdzPassword').value;
-    const forums = collectForums();
-
-    if (!username) {
-        showMessage('ebdzMessage', '⚠️ Veuillez entrer un nom d\'utilisateur', 'warning');
-        return;
-    }
-
-    // Validation des forums
-    for (const f of forums) {
-        if (!f.category || f.category.trim() === '') {
-            showMessage('ebdzMessage', '⚠️ Chaque forum doit avoir un nom de catégorie', 'warning');
-            return;
-        }
-    }
-
-    try {
-        const response = await fetch('/api/ebdz/config', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ username, password, forums })
-        });
-        const data = await response.json();
-
-        if (data.success) {
-            showMessage('ebdzMessage', '✅ Configuration ebdz.net enregistrée !', 'success');
-            showMessage('ebdzMessage2', '✅ Configuration enregistrée !', 'success');
-            loadEbdzConfig(); // Recharger depuis le serveur pour sync
-        } else {
-            showMessage('ebdzMessage', '❌ Erreur: ' + data.error, 'error');
-        }
-    } catch (error) {
-        showMessage('ebdzMessage', '❌ Erreur: ' + error.message, 'error');
-    }
-}
-
-// ===== SELECTION DES FORUMS =====
-function toggleSelectAll(checkbox) {
-    document.querySelectorAll('.forum-select').forEach(cb => {
-        cb.checked = checkbox.checked;
-    });
-}
-
-function updateSelectAllState() {
-    const all = document.querySelectorAll('.forum-select');
-    const selectAll = document.getElementById('selectAllCheckbox');
-    const label = document.getElementById('selectAllLabel');
-
-    // Cacher "Tout sélectionner" si moins de 2 forums
-    label.style.display = all.length >= 2 ? 'flex' : 'none';
-
-    // Mettre à jour la classe visuelle sur chaque ligne
-    all.forEach(cb => {
-        cb.closest('.forum-row').classList.toggle('forum-selected', cb.checked);
-    });
-
-    if (all.length === 0) {
-        selectAll.checked = false;
-        selectAll.indeterminate = false;
-        return;
-    }
-
-    const checkedCount = [...all].filter(cb => cb.checked).length;
-    if (checkedCount === all.length) {
-        selectAll.checked = true;
-        selectAll.indeterminate = false;
-    } else if (checkedCount === 0) {
-        selectAll.checked = false;
-        selectAll.indeterminate = false;
-    } else {
-        selectAll.indeterminate = true;
-    }
-}
-
-async function runScraper() {
-    // Collecter uniquement les fid des forums cochés
-    const selectedFids = [];
-    document.querySelectorAll('.forum-row').forEach(row => {
-        if (row.querySelector('.forum-select').checked) {
-            const fid = row.querySelector('.forum-fid').value.trim();
-            if (fid) selectedFids.push(parseInt(fid));
-        }
-    });
-
-    if (selectedFids.length === 0) {
-        showMessage('ebdzMessage2', '⚠️ Aucun forum sélectionné. Cochez au moins un forum.', 'warning');
-        return;
-    }
-
-    const btn = document.getElementById('btnRunScraper');
-    btn.disabled = true;
-    btn.textContent = '⏳ Scraping...';
-    showMessage('ebdzMessage2', `⏳ Scraping en cours pour ${selectedFids.length} forum(s)… cela peut prendre du temps.`, 'info');
-
-    try {
-        const response = await fetch('/api/ebdz/scrape', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ fids: selectedFids })
-        });
-        const data = await response.json();
-
-        if (data.success) {
-            showMessage('ebdzMessage2', `✅ Scraping terminé ! ${data.total_links} liens récupérés sur ${data.forums_scraped} forum(s).`, 'success');
-        } else {
-            showMessage('ebdzMessage2', '❌ Erreur: ' + data.error, 'error');
-        }
-    } catch (error) {
-        showMessage('ebdzMessage2', '❌ Erreur: ' + error.message, 'error');
-    } finally {
-        btn.disabled = false;
-        btn.textContent = '🚀 Lancer le scraper';
-    }
-}
-
-function toggleEbdzPassword() {
-    const input = document.getElementById('ebdzPassword');
-    const btn = input.closest('.password-input-group').querySelector('.btn-toggle-password');
-    ebdzPasswordVisible = !ebdzPasswordVisible;
-    input.type = ebdzPasswordVisible ? 'text' : 'password';
-    btn.textContent = ebdzPasswordVisible ? '🙈 Masquer' : '👁️ Afficher';
 }
 
 // ===== PROWLARR =====
@@ -466,7 +225,7 @@ function displayIndexers(indexers) {
                 categoriesHtml += `
                     <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85em; padding: ${isSubcategory ? '2px 0 2px 10px' : '0'};">
                         <input type="checkbox" class="category-checkbox" data-indexer-id="${indexer.id}" data-category-id="${category.id}" ${category.selected ? 'checked' : ''}>
-                        <span>${category.name}</span>
+                        <span>${escapeHtml(category.name)}</span>
                     </label>
                 `;
             });
@@ -482,10 +241,10 @@ function displayIndexers(indexers) {
                     <input type="checkbox" id="indexer-${indexer.id}" class="indexer-checkbox" value="${indexer.id}" ${indexer.selected ? 'checked' : ''}>
                     <div style="flex: 1;">
                         <label for="indexer-${indexer.id}" style="cursor: pointer; margin: 0;">
-                            <strong>${indexer.name}</strong>
+                            <strong>${escapeHtml(indexer.name)}</strong>
                             <span style="color: #999; font-size: 0.9em; margin-left: 10px;">(ID: ${indexer.id})</span>
                         </label>
-                        ${indexer.language ? `<div style="font-size: 0.85em; color: #666;">🌐 ${indexer.language}</div>` : ''}
+                        ${indexer.language ? `<div style="font-size: 0.85em; color: #666;">🌐 ${escapeHtml(indexer.language)}</div>` : ''}
                     </div>
                 </div>
                 ${categoriesHtml}
@@ -564,9 +323,6 @@ function switchTab(tabName) {
     // Charger les données spécifiques à chaque onglet
     if (tabName === 'amule') {
         loadSettings();
-    } else if (tabName === 'ebdz') {
-        loadEbdzConfig();
-        loadEbdzHistory();
     } else if (tabName === 'prowlarr') {
         loadProwlarrSettings();
     } else if (tabName === 'qbittorrent') {
@@ -709,7 +465,10 @@ async function loadQbittorrentCategories() {
             
             // Ajouter les catégories
             const optionsHtml = data.categories
-                .map(cat => `<option value="${cat}">${cat}</option>`)
+                .map(cat => {
+                    const safe = String(cat).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                    return `<option value="${safe}">${safe}</option>`;
+                })
                 .join('');
             
             select.innerHTML = `<option value="">-- Aucune catégorie --</option>` + optionsHtml;
@@ -818,111 +577,6 @@ function showMessage(elementId, text, type) {
     }
 }
 
-// ===== EBDZ AUTO SCRAPE =====
-async function loadAutoScrapeConfig() {
-    try {
-        const response = await fetch('/api/ebdz/auto-scrape/config');
-        const config = await response.json();
-
-        document.getElementById('ebdzAutoScrapeEnabled').checked = config.auto_scrape_enabled;
-        document.getElementById('ebdzAutoScrapeInterval').value = config.auto_scrape_interval;
-        document.getElementById('ebdzAutoScrapeUnit').value = config.auto_scrape_interval_unit;
-
-        updateAutoScrapeUI();
-        checkAutoScrapeStatus();
-    } catch (error) {
-        console.error('Erreur lors du chargement de la config auto scrape:', error);
-    }
-}
-
-function updateAutoScrapeUI() {
-    const enabled = document.getElementById('ebdzAutoScrapeEnabled').checked;
-    const controlsDiv = document.getElementById('autoScrapeControlsDiv');
-    const statusDiv = document.getElementById('autoScrapeStatusDiv');
-
-    if (enabled) {
-        controlsDiv.style.display = 'flex';
-        statusDiv.style.display = 'block';
-    } else {
-        controlsDiv.style.display = 'none';
-        statusDiv.style.display = 'none';
-    }
-}
-
-async function saveAutoScrapeConfig() {
-    try {
-        const enabled = document.getElementById('ebdzAutoScrapeEnabled').checked;
-        const interval = parseInt(document.getElementById('ebdzAutoScrapeInterval').value);
-        const unit = document.getElementById('ebdzAutoScrapeUnit').value;
-
-        if (enabled && interval < 1) {
-            showMessage('ebdzAutoMessage', '⚠️ L\'intervalle doit être >= 1', 'warning');
-            return;
-        }
-
-        const response = await fetch('/api/ebdz/auto-scrape/config', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({
-                auto_scrape_enabled: enabled,
-                auto_scrape_interval: interval,
-                auto_scrape_interval_unit: unit
-            })
-        });
-        const data = await response.json();
-
-        if (data.success) {
-            showMessage('ebdzAutoMessage', 
-                enabled ? `✅ Scraping automatique activé: tous les ${interval} ${unit}` : '✅ Scraping automatique désactivé', 
-                'success');
-            updateAutoScrapeUI();
-            checkAutoScrapeStatus();
-        } else {
-            showMessage('ebdzAutoMessage', '❌ Erreur: ' + data.error, 'error');
-        }
-    } catch (error) {
-        showMessage('ebdzAutoMessage', '❌ Erreur: ' + error.message, 'error');
-    }
-}
-
-async function checkAutoScrapeStatus() {
-    try {
-        const response = await fetch('/api/ebdz/auto-scrape/status');
-        const data = await response.json();
-
-        if (data.success) {
-            const statusText = document.getElementById('autoScrapeStatusText');
-            const nextRunText = document.getElementById('autoScrapeNextRunText');
-
-            if (data.is_running) {
-                statusText.textContent = '🟢 Actif';
-                statusText.style.color = '#4CAF50';
-                
-                if (data.next_run) {
-                    const nextRun = new Date(data.next_run);
-                    nextRunText.textContent = nextRun.toLocaleString('fr-FR');
-                } else {
-                    nextRunText.textContent = 'Calcul en cours...';
-                }
-            } else {
-                statusText.textContent = '🔴 Inactif';
-                statusText.style.color = '#f44336';
-                nextRunText.textContent = '-';
-            }
-        }
-    } catch (error) {
-        console.error('Erreur lors du vérification du statut:', error);
-    }
-}
-
-// Ajouter l'event listener pour le checkbox auto scrape
-document.addEventListener('DOMContentLoaded', function() {
-    const checkbox = document.getElementById('ebdzAutoScrapeEnabled');
-    if (checkbox) {
-        checkbox.addEventListener('change', updateAutoScrapeUI);
-    }
-});
-
 // ===== INIT =====
 window.addEventListener('load', () => {
     // Vérifier si une tab est spécifiée dans l'URL (ex: #monitoring)
@@ -964,7 +618,6 @@ async function loadMonitoringConfig() {
         const settingsMonitorMissing = document.getElementById('settingsMonitorMissing');
         const settingsMissingSearch = document.getElementById('settingsMissingSearch');
         const settingsMissingAutoDownload = document.getElementById('settingsMissingAutoDownload');
-        const settingsMissingEbdz = document.getElementById('settingsMissingEbdz');
         const settingsMissingProwlarr = document.getElementById('settingsMissingProwlarr');
         const missingCheckInterval = document.getElementById('missingCheckInterval');
         const missingCheckUnit = document.getElementById('missingCheckUnit');
@@ -977,29 +630,17 @@ async function loadMonitoringConfig() {
         if (missingCheckInterval) missingCheckInterval.value = missingConfig.check_interval || 12;
         if (missingCheckUnit) missingCheckUnit.value = missingConfig.check_interval_unit || 'hours';
         
-        // Charger les sources de recherche AVEC l'ordre de priorité
-        const missingSources = missingConfig.search_sources || ['ebdz', 'prowlarr'];
-        if (settingsMissingEbdz) settingsMissingEbdz.checked = missingSources.includes('ebdz');
+        // Charger les sources de recherche
+        const missingSources = missingConfig.search_sources || ['prowlarr'];
         if (settingsMissingProwlarr) settingsMissingProwlarr.checked = missingSources.includes('prowlarr');
         
-        // Afficher l'ordre de priorité
-        const missingSources1stEl = document.getElementById('missingSources1st');
-        const missingSources2ndEl = document.getElementById('missingSources2nd');
-        if (missingSources1stEl && missingSources.length > 0) {
-            missingSources1stEl.textContent = missingSources[0].toUpperCase();
-        }
-        if (missingSources2ndEl && missingSources.length > 1) {
-            missingSources2ndEl.textContent = missingSources[1].toUpperCase();
-        }
-
         // Configuration des nouveaux volumes
         const newConfig = config.monitor_new_volumes || {};
         
         const settingsMonitorNew = document.getElementById('settingsMonitorNew');
         const settingsNewSearch = document.getElementById('settingsNewSearch');
         const settingsNewAutoDownload = document.getElementById('settingsNewAutoDownload');
-        const settingsNautiljonCheck = document.getElementById('settingsNautiljonCheck');
-        const settingsNewEbdz = document.getElementById('settingsNewEbdz');
+        const settingsMangaBakaCheck = document.getElementById('settingsMangaBakaCheck');
         const settingsNewProwlarr = document.getElementById('settingsNewProwlarr');
         const newVolumesSettings = document.getElementById('newVolumesSettings');
         const newCheckInterval = document.getElementById('newCheckInterval');
@@ -1008,27 +649,16 @@ async function loadMonitoringConfig() {
         if (settingsMonitorNew) settingsMonitorNew.checked = newConfig.enabled || false;
         if (settingsNewSearch) settingsNewSearch.checked = newConfig.search_enabled !== false;
         if (settingsNewAutoDownload) settingsNewAutoDownload.checked = newConfig.auto_download_enabled || false;
-        if (settingsNautiljonCheck) settingsNautiljonCheck.checked = newConfig.check_nautiljon_updates !== false;
+        if (settingsMangaBakaCheck) settingsMangaBakaCheck.checked = newConfig.check_mangabaka_updates !== false;
         
         // Charger les fréquences pour les nouveaux volumes
         if (newCheckInterval) newCheckInterval.value = newConfig.check_interval || 6;
         if (newCheckUnit) newCheckUnit.value = newConfig.check_interval_unit || 'hours';
         
-        // Charger les sources de recherche AVEC l'ordre de priorité
-        const newSources = newConfig.search_sources || ['ebdz', 'prowlarr'];
-        if (settingsNewEbdz) settingsNewEbdz.checked = newSources.includes('ebdz');
+        // Charger les sources de recherche
+        const newSources = newConfig.search_sources || ['prowlarr'];
         if (settingsNewProwlarr) settingsNewProwlarr.checked = newSources.includes('prowlarr');
         
-        // Afficher l'ordre de priorité
-        const newSources1stEl = document.getElementById('newSources1st');
-        const newSources2ndEl = document.getElementById('newSources2nd');
-        if (newSources1stEl && newSources.length > 0) {
-            newSources1stEl.textContent = newSources[0].toUpperCase();
-        }
-        if (newSources2ndEl && newSources.length > 1) {
-            newSources2ndEl.textContent = newSources[1].toUpperCase();
-        }
-
         // Ajouter les événements pour afficher/masquer les sections
         if (settingsMonitorNew) {
             settingsMonitorNew.addEventListener('change', function() {
@@ -1057,7 +687,6 @@ async function saveMonitoringConfig() {
         const settingsMonitorMissing = document.getElementById('settingsMonitorMissing');
         const settingsMissingSearch = document.getElementById('settingsMissingSearch');
         const settingsMissingAutoDownload = document.getElementById('settingsMissingAutoDownload');
-        const settingsMissingEbdz = document.getElementById('settingsMissingEbdz');
         const settingsMissingProwlarr = document.getElementById('settingsMissingProwlarr');
         const missingCheckInterval = document.getElementById('missingCheckInterval');
         const missingCheckUnit = document.getElementById('missingCheckUnit');
@@ -1065,8 +694,7 @@ async function saveMonitoringConfig() {
         const settingsMonitorNew = document.getElementById('settingsMonitorNew');
         const settingsNewSearch = document.getElementById('settingsNewSearch');
         const settingsNewAutoDownload = document.getElementById('settingsNewAutoDownload');
-        const settingsNautiljonCheck = document.getElementById('settingsNautiljonCheck');
-        const settingsNewEbdz = document.getElementById('settingsNewEbdz');
+        const settingsMangaBakaCheck = document.getElementById('settingsMangaBakaCheck');
         const settingsNewProwlarr = document.getElementById('settingsNewProwlarr');
         const newCheckInterval = document.getElementById('newCheckInterval');
         const newCheckUnit = document.getElementById('newCheckUnit');
@@ -1076,46 +704,14 @@ async function saveMonitoringConfig() {
             return;
         }
         
-        if (!settingsMonitorNew || !settingsNewSearch || !settingsNewAutoDownload || !settingsNautiljonCheck) {
+        if (!settingsMonitorNew || !settingsNewSearch || !settingsNewAutoDownload || !settingsMangaBakaCheck) {
             console.error('Éléments manquants pour la section nouveaux volumes');
             return;
         }
         
-        // Construire la liste des sources pour les volumes manquants (respecter l'ordre)
-        let missingSources = [];
-        const missingSources1st = document.getElementById('missingSources1st')?.textContent || '';
-        const missingSources2nd = document.getElementById('missingSources2nd')?.textContent || '';
-        
-        if (missingSources1st && missingSources1st !== '-') {
-            missingSources.push(missingSources1st.toLowerCase());
-        }
-        if (missingSources2nd && missingSources2nd !== '-') {
-            missingSources.push(missingSources2nd.toLowerCase());
-        }
-        
-        // Fallback: si pas de priorisation, utiliser les checkboxes
-        if (missingSources.length === 0) {
-            if (settingsMissingEbdz && settingsMissingEbdz.checked) missingSources.push('ebdz');
-            if (settingsMissingProwlarr && settingsMissingProwlarr.checked) missingSources.push('prowlarr');
-        }
-        
-        // Construire la liste des sources pour les nouveaux volumes (respecter l'ordre)
-        let newSources = [];
-        const newSources1st = document.getElementById('newSources1st')?.textContent || '';
-        const newSources2nd = document.getElementById('newSources2nd')?.textContent || '';
-        
-        if (newSources1st && newSources1st !== '-') {
-            newSources.push(newSources1st.toLowerCase());
-        }
-        if (newSources2nd && newSources2nd !== '-') {
-            newSources.push(newSources2nd.toLowerCase());
-        }
-        
-        // Fallback: si pas de priorisation, utiliser les checkboxes
-        if (newSources.length === 0) {
-            if (settingsNewEbdz && settingsNewEbdz.checked) newSources.push('ebdz');
-            if (settingsNewProwlarr && settingsNewProwlarr.checked) newSources.push('prowlarr');
-        }
+        // Sources de recherche (seul Prowlarr est disponible)
+        const missingSources = settingsMissingProwlarr && settingsMissingProwlarr.checked ? ['prowlarr'] : [];
+        const newSources = settingsNewProwlarr && settingsNewProwlarr.checked ? ['prowlarr'] : [];
         
         // Récupérer les fréquences
         const missingInterval = parseInt(missingCheckInterval?.value || 12) || 12;
@@ -1136,7 +732,7 @@ async function saveMonitoringConfig() {
                 enabled: settingsMonitorNew.checked,
                 search_enabled: settingsNewSearch.checked,
                 auto_download_enabled: settingsNewAutoDownload.checked,
-                check_nautiljon_updates: settingsNautiljonCheck.checked,
+                check_mangabaka_updates: settingsMangaBakaCheck.checked,
                 search_sources: newSources,
                 check_interval: newInterval,
                 check_interval_unit: newUnit
@@ -1175,28 +771,6 @@ function showSettingsMessage(elementId, message, type) {
                 element.style.display = 'none';
             }, 5000);
         }
-    }
-}
-
-function swapMissingSources() {
-    const sources1st = document.getElementById('missingSources1st');
-    const sources2nd = document.getElementById('missingSources2nd');
-    
-    if (sources1st && sources2nd) {
-        const temp = sources1st.textContent;
-        sources1st.textContent = sources2nd.textContent;
-        sources2nd.textContent = temp;
-    }
-}
-
-function swapNewSources() {
-    const sources1st = document.getElementById('newSources1st');
-    const sources2nd = document.getElementById('newSources2nd');
-    
-    if (sources1st && sources2nd) {
-        const temp = sources1st.textContent;
-        sources1st.textContent = sources2nd.textContent;
-        sources2nd.textContent = temp;
     }
 }
 
@@ -1266,75 +840,8 @@ function formatNextCheck(date) {
     return `Prochaine vérification: ${prefix} à ${timeName}`;
 }
 
-// ===== EBDZ HISTORY =====
-async function loadEbdzHistory() {
-    const container = document.getElementById('ebdzHistoryContainer');
-    
-    try {
-        container.innerHTML = '<div style="text-align: center; padding: 30px; color: #999;"><p>⏳ Chargement...</p></div>';
-        
-        const response = await fetch('/api/ebdz/scrape/history');
-        const data = await response.json();
-        
-        if (!data.success) {
-            container.innerHTML = `<div class="ebdz-history-empty">❌ Erreur: ${data.error}</div>`;
-            return;
-        }
-        
-        if (!data.history || data.history.length === 0) {
-            container.innerHTML = '<div class="ebdz-history-empty">📭 Aucun historique de scraping pour le moment</div>';
-            return;
-        }
-        
-        // Créer le tableau
-        let html = '<table class="ebdz-history-table"><thead><tr>';
-        html += '<th>📅 Date et heure</th>';
-        html += '<th>📂 Forums scrapés</th>';
-        html += '<th style="text-align: center;">✨ Nouveaux liens</th>';
-        html += '</tr></thead><tbody>';
-        
-        data.history.forEach(entry => {
-            const timestamp = new Date(entry.timestamp);
-            const formattedDate = timestamp.toLocaleDateString('fr-FR', {
-                year: 'numeric',
-                month: '2-digit',
-                day: '2-digit',
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit'
-            });
-            
-            // Créer les badges des forums
-            let forumsHtml = '';
-            if (entry.forums && entry.forums.length > 0) {
-                forumsHtml = entry.forums.map(forum => 
-                    `<div class="ebdz-forum-item">
-                        <span class="ebdz-forum-category">${forum.category}</span>
-                        <span class="ebdz-forum-count">+${forum.new_links}</span>
-                    </div>`
-                ).join('');
-            }
-            
-            html += '<tr>';
-            html += `<td class="ebdz-history-timestamp">${formattedDate}</td>`;
-            html += `<td class="ebdz-history-forums">${forumsHtml}</td>`;
-            html += `<td style="text-align: center;"><span class="ebdz-history-count">+${entry.total_new_links}</span></td>`;
-            html += '</tr>';
-        });
-        
-        html += '</tbody></table>';
-        container.innerHTML = html;
-        
-    } catch (error) {
-        container.innerHTML = `<div class="ebdz-history-empty">❌ Erreur de chargement: ${error.message}</div>`;
-    }
+
+function escapeHtml(text) {
+    return String(text ?? '').replace(/[&<>"']/g, c => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-
-
-// Charger l'historique au démarrage si on est dans l'onglet EBDZ
-window.addEventListener('load', () => {
-    const ebdzTab = document.getElementById('tab-ebdz');
-    if (ebdzTab && ebdzTab.classList.contains('active')) {
-        loadEbdzHistory();
-    }
-});

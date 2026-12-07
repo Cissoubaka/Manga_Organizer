@@ -3,19 +3,22 @@ Routes API pour la surveillance des volumes manquants
 """
 from flask import request, jsonify, current_app
 from flask_login import login_required
+from auth import admin_required, admin_required_for
 from . import missing_monitor_bp
 import sqlite3
+import database
 import json
-from datetime import datetime
 from .detector import MissingVolumeDetector
 from .searcher import MissingVolumeSearcher
 from .downloader import MissingVolumeDownloader
-from .scheduler import MissingVolumeScheduler, monitor_manager
+from .scheduler import missing_volume_scheduler, monitor_manager
+from paths import atomic_write_json
+import tasks
 
 
 def get_db_connection():
     """Retourne une connexion à la base de données"""
-    conn = sqlite3.connect(current_app.config['DATABASE'], timeout=30.0)
+    conn = database.connect(current_app.config['DATABASE'], timeout=30.0)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -37,16 +40,37 @@ def get_downloader():
 
 def load_monitor_config():
     """Charge la configuration de surveillance"""
-    config_file = current_app.config.get('MISSING_MONITOR_CONFIG_FILE', 'data/missing_monitor_config.json')
+    config_file = current_app.config.get('MISSING_MONITOR_CONFIG_FILE')
     
     if not config_file:
         return get_default_monitor_config()
     
     try:
         with open(config_file, 'r') as f:
-            return json.load(f)
-    except:
+            return _migrate_monitor_config(json.load(f))
+    except FileNotFoundError:
         return get_default_monitor_config()
+    except (OSError, ValueError) as e:
+        print(f"⚠️ Configuration de surveillance illisible ({e}) : valeurs par défaut utilisées")
+        return get_default_monitor_config()
+
+
+def _migrate_monitor_config(config):
+    """Adapte une configuration enregistrée avant le retrait d'EBDZ et de Nautiljon"""
+    def clean_sources(sources):
+        cleaned = [s for s in (sources or []) if s not in ('ebdz', 'nautiljon')]
+        return cleaned or ['prowlarr']
+
+    if 'search_sources' in config:
+        config['search_sources'] = clean_sources(config['search_sources'])
+    for key in ('monitor_missing_volumes', 'monitor_new_volumes'):
+        section = config.get(key)
+        if isinstance(section, dict):
+            if 'search_sources' in section:
+                section['search_sources'] = clean_sources(section['search_sources'])
+            if 'check_nautiljon_updates' in section:
+                section.setdefault('check_mangabaka_updates', section.pop('check_nautiljon_updates'))
+    return config
 
 
 def get_default_monitor_config():
@@ -60,7 +84,7 @@ def get_default_monitor_config():
             'enabled': True,
             'search_enabled': True,
             'auto_download_enabled': False,
-            'search_sources': ['ebdz', 'prowlarr'],
+            'search_sources': ['prowlarr'],
             'check_interval': 12,  # Par défaut 12 heures
             'check_interval_unit': 'hours'  # Par défaut en heures
         },
@@ -68,30 +92,24 @@ def get_default_monitor_config():
             'enabled': False,
             'search_enabled': True,
             'auto_download_enabled': False,
-            'check_nautiljon_updates': True,
-            'search_sources': ['ebdz', 'prowlarr'],
+            'check_mangabaka_updates': True,
+            'search_sources': ['prowlarr'],
             'check_interval': 6,  # Par défaut 6 heures
             'check_interval_unit': 'hours'  # Par défaut en heures
         },
-        'search_sources': ['ebdz', 'prowlarr'],
+        'search_sources': ['prowlarr'],
         'auto_download_enabled': False,
         'preferred_client': 'qbittorrent'
     }
 
 
 def save_monitor_config(config):
-    """Sauvegarde la configuration"""
-    config_file = current_app.config.get('MISSING_MONITOR_CONFIG_FILE', 'data/missing_monitor_config.json')
-    
+    """Sauvegarde la configuration (écriture atomique)"""
+    config_file = current_app.config.get('MISSING_MONITOR_CONFIG_FILE')
     if not config_file:
         return False
-    
     try:
-        import os
-        os.makedirs(os.path.dirname(config_file), exist_ok=True)
-        
-        with open(config_file, 'w') as f:
-            json.dump(config, f, indent=4)
+        atomic_write_json(config_file, config, indent=4)
         return True
     except Exception as e:
         print(f"Erreur sauvegarde config: {e}")
@@ -140,6 +158,7 @@ def get_libraries():
 
 @missing_monitor_bp.route('/libraries/<int:library_id>/monitor', methods=['POST'])
 @login_required
+@admin_required
 def configure_library_monitor(library_id):
     """Configure la surveillance pour une bibliothèque"""
     
@@ -206,10 +225,10 @@ def get_library_series(library_id):
                 s.total_volumes as total_local,
                 s.missing_volumes,
                 s.tags,
-                COALESCE(s.nautiljon_status, 'Inconnu') as nautiljon_status,
+                COALESCE(s.mangabaka_status, 'Inconnu') as mangabaka_status,
                 COALESCE(mm.enabled, 0) as enabled,
                 mm.search_sources,
-                COALESCE(s.nautiljon_total_volumes, 0) as nautiljon_total_volumes
+                COALESCE(s.mangabaka_total_volumes, 0) as mangabaka_total_volumes
             FROM series s
             LEFT JOIN missing_volume_monitor mm ON s.id = mm.series_id
             WHERE s.library_id = ?
@@ -231,6 +250,7 @@ def get_library_series(library_id):
 
 @missing_monitor_bp.route('/config', methods=['GET', 'POST'])
 @login_required
+@admin_required_for('POST')
 def monitor_config():
     """Configuration générale de la surveillance"""
     
@@ -248,7 +268,7 @@ def monitor_config():
             config['auto_check_enabled'] = data.get('auto_check_enabled', False)
             config['auto_check_interval'] = int(data.get('auto_check_interval', 60))
             config['auto_check_interval_unit'] = data.get('auto_check_interval_unit', 'minutes')
-            config['search_sources'] = data.get('search_sources', ['ebdz', 'prowlarr'])
+            config['search_sources'] = data.get('search_sources', ['prowlarr'])
             config['preferred_client'] = data.get('preferred_client', 'qbittorrent')
             
             # Mettre à jour la configuration des volumes manquants
@@ -257,7 +277,7 @@ def monitor_config():
                 'enabled': missing_config.get('enabled', True),
                 'search_enabled': missing_config.get('search_enabled', True),
                 'auto_download_enabled': missing_config.get('auto_download_enabled', False),
-                'search_sources': missing_config.get('search_sources', ['ebdz', 'prowlarr']),
+                'search_sources': missing_config.get('search_sources', ['prowlarr']),
                 'check_interval': int(missing_config.get('check_interval', 12)),
                 'check_interval_unit': missing_config.get('check_interval_unit', 'hours')
             }
@@ -268,44 +288,21 @@ def monitor_config():
                 'enabled': new_config.get('enabled', False),
                 'search_enabled': new_config.get('search_enabled', True),
                 'auto_download_enabled': new_config.get('auto_download_enabled', False),
-                'check_nautiljon_updates': new_config.get('check_nautiljon_updates', True),
-                'search_sources': new_config.get('search_sources', ['ebdz', 'prowlarr']),
+                'check_mangabaka_updates': new_config.get('check_mangabaka_updates', True),
+                'search_sources': new_config.get('search_sources', ['prowlarr']),
                 'check_interval': int(new_config.get('check_interval', 6)),
                 'check_interval_unit': new_config.get('check_interval_unit', 'hours')
             }
             
+            # Valider les intervalles AVANT d'enregistrer
+            try:
+                missing_volume_scheduler.apply_config(config)
+            except ValueError as e:
+                return jsonify({'success': False, 'error': str(e)}), 400
+
             if save_monitor_config(config):
-                # Mettre à jour le scheduler avec les jobs séparés
-                scheduler = MissingVolumeScheduler()
-                
-                # Gérer le job pour les volumes manquants
-                if config.get('monitor_missing_volumes', {}).get('enabled', True):
-                    missing_interval = config['monitor_missing_volumes'].get('check_interval', 12)
-                    missing_unit = config['monitor_missing_volumes'].get('check_interval_unit', 'hours')
-                    scheduler.add_missing_volume_job(missing_interval, missing_unit)
-                else:
-                    scheduler.remove_missing_volume_job()
-                
-                # Gérer le job pour les nouveaux volumes
-                if config.get('monitor_new_volumes', {}).get('enabled', False):
-                    new_interval = config['monitor_new_volumes'].get('check_interval', 6)
-                    new_unit = config['monitor_new_volumes'].get('check_interval_unit', 'hours')
-                    scheduler.add_new_volume_job(new_interval, new_unit)
-                else:
-                    scheduler.remove_new_volume_job()
-                
-                # Mantenir la compatibilité avec l'ancien paramètre auto_check_enabled (optionnel)
-                if config.get('auto_check_enabled'):
-                    scheduler.add_monitor_job(
-                        config['auto_check_interval'],
-                        config['auto_check_interval_unit']
-                    )
-                else:
-                    scheduler.remove_monitor_job()
-                
                 return jsonify({'success': True})
-            else:
-                return jsonify({'success': False, 'error': 'Erreur sauvegarde'}), 500
+            return jsonify({'success': False, 'error': 'Erreur sauvegarde'}), 500
         
         except Exception as e:
             return jsonify({'success': False, 'error': str(e)}), 500
@@ -334,6 +331,7 @@ def get_monitored_series():
 
 @missing_monitor_bp.route('/series/<int:series_id>/monitor', methods=['POST'])
 @login_required
+@admin_required
 def configure_series_monitor(series_id):
     """Configure la surveillance pour une série spécifique"""
     
@@ -355,7 +353,7 @@ def configure_series_monitor(series_id):
         
         enabled = data.get('enabled', True)
         search_sources = json.dumps(data.get('search_sources', 
-                                            ['ebdz', 'prowlarr', 'nautiljon']))
+                                            ['prowlarr']))
         auto_download = data.get('auto_download_enabled', False)
         
         if existing:
@@ -441,60 +439,41 @@ def trigger_download():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
+def _start_check(name, label, func, **kwargs):
+    """Lance une vérification en tâche de fond (suivi via GET /api/tasks/status)"""
+    app = current_app._get_current_object()
+
+    def run():
+        with app.app_context():
+            return func(**kwargs)
+
+    try:
+        tasks.run_in_background(name, label, run)
+    except tasks.TaskBusy as e:
+        return jsonify({'success': False, 'busy': True, 'error': str(e),
+                        'task': tasks.status()}), 409
+    return jsonify({'success': True, 'started': True}), 202
+
+
 @missing_monitor_bp.route('/run-check', methods=['POST'])
 @login_required
 def run_monitor_check():
-    """Exécute une vérification manuelle des volumes manquants"""
-    
-    try:
-        data = request.get_json() or {}
-        
-        search_enabled = data.get('search_enabled', True)
-        download_enabled = data.get('auto_download', False)
-        
-        # Initialiser le gestionnaire
-        monitor_manager.initialize()
-        
-        # Exécuter la vérification
-        stats = monitor_manager.run_missing_volume_check(
-            search_enabled=search_enabled,
-            download_enabled=download_enabled
-        )
-        
-        return jsonify({
-            'success': True,
-            'stats': stats
-        })
-    
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
+    """Lance une vérification manuelle des volumes manquants (tâche de fond)"""
+    data = request.get_json(silent=True) or {}
+    return _start_check('monitor', 'Vérification des volumes manquants',
+                        monitor_manager.run_missing_volume_check,
+                        search_enabled=bool(data.get('search_enabled', True)),
+                        download_enabled=bool(data.get('auto_download', False)))
 
 
 @missing_monitor_bp.route('/run-check-new-volumes', methods=['POST'])
 @login_required
 def run_new_volume_check():
-    """Exécute une vérification manuelle des nouveaux volumes"""
-    
-    try:
-        data = request.get_json() or {}
-        
-        auto_download = data.get('auto_download', False)
-        
-        # Initialiser le gestionnaire
-        monitor_manager.initialize()
-        
-        # Exécuter la vérification
-        stats = monitor_manager.run_new_volume_check(
-            auto_download_enabled=auto_download
-        )
-        
-        return jsonify({
-            'success': True,
-            'stats': stats
-        })
-    
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
+    """Lance une vérification manuelle des nouveaux volumes (tâche de fond)"""
+    data = request.get_json(silent=True) or {}
+    return _start_check('monitor', 'Vérification des nouveaux volumes',
+                        monitor_manager.run_new_volume_check,
+                        auto_download_enabled=bool(data.get('auto_download', False)))
 
 
 @missing_monitor_bp.route('/stats', methods=['GET'])

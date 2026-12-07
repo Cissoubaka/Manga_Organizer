@@ -4,18 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>🌊 Nautiljon - Enrichissement de Séries</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style-nautiljon.css') }}">
+    <title>🌊 MangaBaka - Enrichissement de Séries</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style-mangabaka.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <style>
-        .nautiljon-header {
+        .mangabaka-header {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
             padding: 30px;
             border-radius: 8px;
             margin-bottom: 30px;
         }
-        .nautiljon-header h1 {
+        .mangabaka-header h1 {
             margin: 0;
             display: flex;
             align-items: center;
@@ -155,6 +155,7 @@
             }
         }
     </style>
+    <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
 </head>
 <body>
     <div class="container">
@@ -165,7 +166,7 @@
             <a href="/discover" class="nav-link">🎯 Découvrir</a>
             <a href="/search" class="nav-link">🔍 Recherche</a>
             <a href="/transfer" class="nav-link">↔️ Transfer</a>
-            <a href="/nautiljon" class="nav-link active">🌊 Nautiljon</a>
+            <a href="/mangabaka" class="nav-link active">🌊 MangaBaka</a>
             <a href="/missing-monitor" class="nav-link">📊 Surveillance</a>
             <a href="/settings" class="nav-link">⚙️ Configuration</a>
         </div>
@@ -174,8 +175,8 @@
             <header>
                 <div class="header-content">
                     <div class="header-left">
-                        <h1>🌊 Nautiljon - Enrichissement de Séries</h1>
-                        <p class="subtitle">Recherchez et synchronisez les informations des mangas</p>
+                        <h1>🌊 MangaBaka - Enrichissement de Séries</h1>
+                        <p class="subtitle">Recherchez et synchronisez les informations des mangas · Données <a href="https://mangabaka.org" target="_blank" rel="noopener" style="color: inherit;">MangaBaka</a> (<a href="https://mangabaka.org/about/data-license" target="_blank" rel="noopener" style="color: inherit;">CC BY-NC-SA 4.0</a>)</p>
                     </div>
                 </div>
             </header>
@@ -207,7 +208,7 @@
                         </select>
                     </div>
                     
-                    <button class="btn btn-primary" onclick="searchSeriesOnNautiljon()" style="width: 100%; margin-bottom: 15px;">
+                    <button class="btn btn-primary" onclick="searchSeriesOnMangaBaka()" style="width: 100%; margin-bottom: 15px;">
                         🔍 Chercher avec le titre de la série
                     </button>
 
@@ -283,10 +284,10 @@
         <!-- Tab 4: Aide -->
         <div id="help" class="tab-content">
             <div style="background: white; padding: 30px; border-radius: 8px;">
-                <h2>Comment utiliser l'enrichissement Nautiljon?</h2>
+                <h2>Comment utiliser l'enrichissement MangaBaka?</h2>
                 
                 <h3>1. Enrichir une Série</h3>
-                <p>Recherchez le titre du manga sur Nautiljon ou sélectionnez une série de votre bibliothèque. L'application récupérera automatiquement:</p>
+                <p>Recherchez le titre du manga sur MangaBaka ou sélectionnez une série de votre bibliothèque. L'application récupérera automatiquement:</p>
                 <ul>
                     <li>📊 Nombre total de volumes</li>
                     <li>🇫🇷 Nombre de tomes français</li>
@@ -313,7 +314,7 @@
         </div>
     </div>
 
-    <script src="{{ url_for('static', filename='js/nautiljon.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/mangabaka.js') }}"></script>
     <script>
         let allSeries = [];
         let selectedSeriesIds = new Set();
@@ -358,7 +359,7 @@
                     console.error('Select element library-select-single not found');
                     return;
                 }
-                select.innerHTML = libraries.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+                select.innerHTML = libraries.map(l => `<option value="${l.id}">${escapeText(l.name)}</option>`).join('');
                 
                 // Si on vient d'une modal (libraryId dans les paramètres), pré-sélectionner
                 if (initialLibraryId) {
@@ -396,7 +397,7 @@
                     console.error('Select element library-select-batch not found');
                     return;
                 }
-                select.innerHTML = libraries.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+                select.innerHTML = libraries.map(l => `<option value="${l.id}">${escapeText(l.name)}</option>`).join('');
             } catch (error) {
                 console.error('Erreur chargement bibliothèques:', error);
             }
@@ -414,7 +415,7 @@
                     console.error('Select element library-select not found');
                     return;
                 }
-                select.innerHTML = libraries.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+                select.innerHTML = libraries.map(l => `<option value="${l.id}">${escapeText(l.name)}</option>`).join('');
             } catch (error) {
                 console.error('Erreur chargement bibliothèques:', error);
             }
@@ -422,6 +423,39 @@
 
         // Mode manual search toggle
         let manualSearchVisible = false;
+
+        // Résultats MangaBaka affichés (sélection par index, sans injecter de titre dans onclick)
+        let currentMangaBakaResults = [];
+
+        function escapeText(text) {
+            // Sûr dans le texte ET dans les attributs (guillemets échappés)
+            return (text == null ? '' : String(text))
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function renderMangaBakaResults(seriesId, heading, results) {
+            currentMangaBakaResults = results;
+            let html = `<h3>${escapeText(heading)} (${results.length} trouvés):</h3>`;
+            results.forEach((result, index) => {
+                const meta = [];
+                if (result.total_volumes) meta.push(`📊 ${result.total_volumes} tomes`);
+                if (result.status) meta.push(escapeText(result.status));
+                if (result.year_start) meta.push(`📅 ${result.year_start}${result.year_end ? ' - ' + result.year_end : ''}`);
+                if (result.editor) meta.push(`🏢 ${escapeText(result.editor)}`);
+                html += `
+                    <div class="result-item" onclick="selectSearchResultForEnrichment(${Number(seriesId)}, ${index})" style="display: flex; gap: 12px;">
+                        ${result.cover_url ? `<img src="${escapeText(result.cover_url)}" alt="" loading="lazy" style="width: 50px; border-radius: 4px; flex-shrink: 0;">` : ''}
+                        <div>
+                            <div class="result-title">${index + 1}. ${escapeText(result.title)}</div>
+                            ${result.mangaka ? `<div class="result-url">✍️ ${escapeText(result.mangaka)}</div>` : ''}
+                            <div style="font-size: 0.85em; color: #666; margin-top: 5px;">${escapeText(meta.join(' · '))}</div>
+                        </div>
+                    </div>
+                `;
+            });
+            return html;
+        }
 
         async function searchWithCustomTitle() {
             const title = document.getElementById('custom-search-title').value.trim();
@@ -443,31 +477,21 @@
             document.getElementById('enrich-result').innerHTML = '';
 
             try {
-                const results = await NautiljonAPI.searchManga(title);
+                const results = await MangaBakaAPI.searchManga(title);
                 
                 if (!results.length) {
-                    resultsDiv.innerHTML = '<p>❌ Aucun résultat trouvé pour "<strong>' + title + '</strong>"</p>';
+                    resultsDiv.innerHTML = '<p>❌ Aucun résultat trouvé pour "<strong>' + escapeText(title) + '</strong>"</p>';
                     return;
                 }
 
-                let html = `<h3>Résultats pour "<strong>${title}</strong>" (${results.length} trouvés):</h3>`;
-                let resultNum = 1;
-                results.forEach(result => {
-                    html += `
-                        <div class="result-item" onclick="selectSearchResultForEnrichment(${seriesId}, '${result.url.replace(/'/g, "\\'")}', '${result.title.replace(/'/g, "\\'")}')">
-                            <div class="result-title">${resultNum}. ${result.title}</div>
-                            <div class="result-url">${result.url}</div>
-                        </div>
-                    `;
-                    resultNum++;
-                });
+                const html = renderMangaBakaResults(seriesId, `Résultats pour "<strong>${escapeText(title)}</strong>"`, results);
                 resultsDiv.innerHTML = html;
             } catch (error) {
-                resultsDiv.innerHTML = `<p>❌ Erreur: ${error.message}</p>`;
+                resultsDiv.innerHTML = `<p>❌ Erreur: ${escapeText(error.message)}</p>`;
             }
         }
 
-        async function searchSeriesOnNautiljon() {
+        async function searchSeriesOnMangaBaka() {
             const seriesId = document.getElementById('series-select').value;
             if (!seriesId) {
                 alert('Veuillez sélectionner une série');
@@ -475,94 +499,81 @@
             }
 
             const resultsDiv = document.getElementById('search-results');
-            resultsDiv.innerHTML = '<p>⏳ Recherche sur Nautiljon...</p>';
+            resultsDiv.innerHTML = '<p>⏳ Recherche sur MangaBaka...</p>';
             resultsDiv.style.display = 'block';
             document.getElementById('enrich-result').innerHTML = '';
 
             try {
-                const data = await NautiljonAPI.getSearchResultsForSeries(seriesId);
+                const data = await MangaBakaAPI.getSearchResultsForSeries(seriesId);
                 
                 if (!data.success || !data.results || data.results.length === 0) {
                     resultsDiv.innerHTML = '<p>❌ Aucun résultat trouvé</p>';
                     return;
                 }
 
-                let html = `<h3>Résultats pour "<strong>${data.series_title}</strong>" (${data.results.length} trouvés):</h3>`;
-                let resultNum = 1;
-                data.results.forEach(result => {
-                    const preview = result.preview || {};
-                    html += `
-                        <div class="result-item" onclick="selectSearchResultForEnrichment(${data.series_id}, '${result.url.replace(/'/g, "\\'")}', '${result.title.replace(/'/g, "\\'")}')">
-                            <div class="result-title">${resultNum}. ${result.title}</div>
-                            <div class="result-url">${result.url}</div>
-                            ${preview.total_volumes ? `<div style="font-size: 0.85em; color: #666; margin-top: 5px;">📊 ${preview.total_volumes} tomes${preview.french_volumes ? ` (${preview.french_volumes} VF)` : ''} ${preview.editor ? `- ${preview.editor}` : ''}</div>` : ''}
-                        </div>
-                    `;
-                    resultNum++;
-                });
+                const html = renderMangaBakaResults(data.series_id, `Résultats pour "<strong>${escapeText(data.series_title)}</strong>"`, data.results);
                 resultsDiv.innerHTML = html;
             } catch (error) {
-                resultsDiv.innerHTML = `<p>❌ Erreur: ${error.message}</p>`;
+                resultsDiv.innerHTML = `<p>❌ Erreur: ${escapeText(error.message)}</p>`;
             }
         }
 
-        async function selectSearchResultForEnrichment(seriesId, url, title) {
+        async function selectSearchResultForEnrichment(seriesId, index) {
+            const selected = currentMangaBakaResults[index];
+            if (!selected) return;
+            const title = selected.title || '';
             const resultDiv = document.getElementById('enrich-result');
             resultDiv.innerHTML = '<p>📖 Récupération et sauvegarde des infos... Veuillez patienter...</p>';
             document.getElementById('search-results').style.display = 'none';
 
             try {
-                const result = await NautiljonAPI.enrichSeries(seriesId, url, 'url');
+                const result = await MangaBakaAPI.enrichSeries(seriesId, String(selected.id), 'id');
                 
                 if (result.success) {
                     // Recharger les données de la série pour vérifier la sauvegarde
                     const seriesCheckResponse = await fetch(`/api/series/${seriesId}`);
                     const seriesCheck = await seriesCheckResponse.json();
                     
-                    const sailSuccessful = seriesCheck.nautiljon && seriesCheck.nautiljon.url === result.info.url;
+                    const linkSaved = seriesCheck.mangabaka && seriesCheck.mangabaka.id === result.info.id;
+                    const savedCover = (result.mangabaka_data || {}).cover_path;
+                    const coverSrc = savedCover ? `/${savedCover}` : result.info.cover_url;
                     
                     resultDiv.innerHTML = `
                         <div style="background: #d4edda; padding: 20px; border-radius: 6px; border: 1px solid #c3e6cb; color: #155724;">
                             <div style="display: flex; gap: 20px; align-items: flex-start;">
-                                ${result.info.cover_path ? `
-                                    <img src="/${result.info.cover_path}" alt="${title}" style="max-width: 140px; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); flex-shrink: 0;">
+                                ${coverSrc ? `
+                                    <img src="${escapeText(coverSrc)}" alt="" style="max-width: 140px; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); flex-shrink: 0;">
                                 ` : ''}
                                 <div>
-                                    <h3 style="margin: 0 0 15px 0;">✅ ${result.info.title}</h3>
+                                    <h3 style="margin: 0 0 15px 0;">✅ ${escapeText(result.info.title)}</h3>
                                     <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; font-size: 0.95em; margin-bottom: 15px;">
                                         ${result.info.total_volumes ? `
                                             <div>
                                                 <strong>Volumes Totaux:</strong>
-                                                <div>${result.info.total_volumes}</div>
-                                            </div>
-                                        ` : ''}
-                                        ${result.info.french_volumes ? `
-                                            <div>
-                                                <strong>Tomes Français:</strong>
-                                                <div>${result.info.french_volumes}</div>
+                                                <div>${escapeText(result.info.total_volumes)}</div>
                                             </div>
                                         ` : ''}
                                         ${result.info.editor ? `
                                             <div style="grid-column: 1/-1;">
                                                 <strong>Éditeur:</strong>
-                                                <div>${result.info.editor}</div>
+                                                <div>${escapeText(result.info.editor)}</div>
                                             </div>
                                         ` : ''}
                                         ${result.info.mangaka ? `
                                             <div style="grid-column: 1/-1;">
                                                 <strong>Mangaka:</strong>
-                                                <div>${result.info.mangaka}</div>
+                                                <div>${escapeText(result.info.mangaka)}</div>
                                             </div>
                                         ` : ''}
                                         ${result.info.status ? `
                                             <div>
                                                 <strong>Statut:</strong>
-                                                <div>${result.info.status}</div>
+                                                <div>${escapeText(result.info.status)}</div>
                                             </div>
                                         ` : ''}
                                     </div>
                                     <div style="background: #fff; padding: 12px; border-radius: 4px; border-left: 4px solid #28a745; font-size: 0.9em;">
-                                        ${sailSuccessful ? 
+                                        ${linkSaved ? 
                                             '✓ Les informations ont été sauvegardées avec succès dans la base de données.' :
                                             '⚠️ Enregistrement effectué mais vérification de sauvegarde impossible. Rechargez la page pour confirmer.'
                                         }
@@ -572,10 +583,10 @@
                         </div>
                     `;
                 } else {
-                    resultDiv.innerHTML = `<div class="enrichment-result error">❌ Erreur: ${result.error}</div>`;
+                    resultDiv.innerHTML = `<div class="enrichment-result error">❌ Erreur: ${escapeText(result.error)}</div>`;
                 }
             } catch (error) {
-                resultDiv.innerHTML = `<div class="enrichment-result error">❌ Erreur: ${error.message}</div>`;
+                resultDiv.innerHTML = `<div class="enrichment-result error">❌ Erreur: ${escapeText(error.message)}</div>`;
             }
         }
 
@@ -598,7 +609,7 @@
                 if (series.length === 0) {
                     select.innerHTML = '<option value="">Aucune série trouvée dans cette bibliothèque</option>';
                 } else {
-                    select.innerHTML = series.map(s => `<option value="${s.id}">${s.title}</option>`).join('');
+                    select.innerHTML = series.map(s => `<option value="${s.id}">${escapeText(s.title)}</option>`).join('');
                 }
             } catch (error) {
                 console.error('Erreur chargement séries:', error);
@@ -659,7 +670,7 @@
                 <div class="series-select-item" id="series-${s.id}">
                     <label>
                         <input type="checkbox" value="${s.id}" onchange="toggleSeries(${s.id})">
-                        ${s.title}
+                        ${escapeText(s.title)}
                     </label>
                 </div>
             `).join('');
@@ -712,13 +723,14 @@
             const ids = Array.from(selectedSeriesIds);
             const resultDiv = document.getElementById('batch-result');
             
-            const results = await NautiljonAPI.showEnrichmentProgress(ids);
-            
+            const results = await MangaBakaAPI.showEnrichmentProgress(ids);
+            if (results.success === false) return;  // erreur déjà affichée (ex. tâche en cours)
+
             resultDiv.innerHTML = `
                 <div style="background: white; padding: 20px; border-radius: 8px; margin-top: 20px;">
                     <h3>📊 Résultats</h3>
-                    <p>✅ Réussies: <strong>${results.succeeded}/${results.total}</strong></p>
-                    ${results.failed > 0 ? `<p>❌ Échouées: <strong>${results.failed}</strong></p>` : ''}
+                    <p>✅ Réussies: <strong>${results.enriched_count}/${results.total}</strong></p>
+                    ${results.failed_count > 0 ? `<p>❌ Échouées: <strong>${results.failed_count}</strong></p>` : ''}
                 </div>
             `;
         }
@@ -729,7 +741,7 @@
                 const libraries = await response.json();
                 
                 const select = document.getElementById('library-select');
-                select.innerHTML = libraries.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+                select.innerHTML = libraries.map(l => `<option value="${l.id}">${escapeText(l.name)}</option>`).join('');
             } catch (error) {
                 console.error('Erreur chargement bibliothèques:', error);
             }
@@ -747,41 +759,45 @@
             const resultDiv = document.getElementById('library-result');
             resultDiv.innerHTML = '<p>⏳ Traitement en cours...</p>';
 
+            const okBox = (html) => `<div style="background: #d4edda; padding: 15px; border-radius: 6px; border: 1px solid #c3e6cb; color: #155724;">${html}</div>`;
+            const errBox = (msg) => `<div style="background: #f8d7da; padding: 15px; border-radius: 6px; border: 1px solid #f5c6cb; color: #721c24;">❌ Erreur: ${escapeText(msg)}</div>`;
+
             try {
+                let scanned = null;
                 if (autoScan) {
                     resultDiv.innerHTML = '<p>📂 Scan de la bibliothèque...</p>';
-                    const scanResponse = await fetch(`/api/scan/${libraryId}`, {
-                        method: 'POST',
-                        headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({auto_enrich: true})
-                    });
-                    const scanResult = await scanResponse.json();
-
-                    if (scanResult.success) {
-                        resultDiv.innerHTML = `
-                            <div style="background: #d4edda; padding: 15px; border-radius: 6px; border: 1px solid #c3e6cb; color: #155724;">
-                                <h3>✅ Opération terminée!</h3>
-                                <p>📚 ${scanResult.series_count} séries détectées et enrichies</p>
-                            </div>
-                        `;
+                    const scanResult = await MangaBakaAPI.startScanAndWait(libraryId);
+                    if (!scanResult.success) {
+                        resultDiv.innerHTML = errBox(scanResult.error || 'Scan impossible');
+                        return;
                     }
-                } else {
-                    // Juste enrichir les séries existantes
-                    const seriesResponse = await fetch(`/api/library/${libraryId}/series`);
-                    const series = await seriesResponse.json();
-                    const ids = series.map(s => s.id);
-
-                    await NautiljonAPI.showEnrichmentProgress(ids);
-                    
-                    resultDiv.innerHTML = `
-                        <div style="background: #d4edda; padding: 15px; border-radius: 6px; border: 1px solid #c3e6cb; color: #155724;">
-                            <h3>✅ Enrichissement terminé!</h3>
-                            <p>📚 ${ids.length} séries enrichies</p>
-                        </div>
-                    `;
+                    scanned = scanResult.series_count;
                 }
+
+                // Enrichir les séries pas encore liées à MangaBaka
+                const seriesResponse = await fetch(`/api/library/${libraryId}/series`);
+                if (!seriesResponse.ok) throw new Error(`HTTP ${seriesResponse.status}`);
+                const series = await seriesResponse.json();
+                const ids = series.filter(s => !s.mangabaka_url).map(s => s.id);
+
+                if (ids.length === 0) {
+                    resultDiv.innerHTML = okBox(`<h3>✅ Opération terminée!</h3>
+                        ${scanned !== null ? `<p>📂 ${scanned} séries détectées</p>` : ''}
+                        <p>📚 Toutes les séries sont déjà enrichies</p>`);
+                    return;
+                }
+
+                const results = await MangaBakaAPI.showEnrichmentProgress(ids);
+                if (results.success === false || results.error) {
+                    resultDiv.innerHTML = errBox(results.error || 'Enrichissement impossible');
+                    return;
+                }
+                resultDiv.innerHTML = okBox(`<h3>✅ Enrichissement terminé!</h3>
+                    ${scanned !== null ? `<p>📂 ${scanned} séries détectées</p>` : ''}
+                    <p>📚 ${results.enriched_count || 0}/${results.total || ids.length} séries enrichies</p>
+                    ${results.failed_count ? `<p>❌ ${results.failed_count} non trouvées</p>` : ''}`);
             } catch (error) {
-                resultDiv.innerHTML = `<div style="background: #f8d7da; padding: 15px; border-radius: 6px; border: 1px solid #f5c6cb; color: #721c24;">❌ Erreur: ${error.message}</div>`;
+                resultDiv.innerHTML = errBox(error.message);
             }
         }
 

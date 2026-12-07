@@ -1,17 +1,14 @@
 """
 Scanner pour analyser les bibliothèques de mangas
 """
-import sqlite3
+import database
 import os
 import re
-from pathlib import Path
 from zipfile import ZipFile
 import rarfile
 import ebooklib
 from ebooklib import epub
 from PyPDF2 import PdfReader
-from PIL import Image
-import io
 from collections import defaultdict
 import json
 from flask import current_app
@@ -20,108 +17,31 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+IMAGE_EXTENSIONS = ('.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif')
+
+
+def count_images(names):
+    """Nombre d'images d'une archive (hors métadonnées macOS __MACOSX/ et ._*)"""
+    count = 0
+    for name in names:
+        normalized = name.replace('\\', '/')
+        if normalized.startswith('__MACOSX/') or '/__MACOSX/' in normalized:
+            continue
+        if normalized.rsplit('/', 1)[-1].startswith('._'):
+            continue
+        if normalized.lower().endswith(IMAGE_EXTENSIONS):
+            count += 1
+    return count
+
+
 class LibraryScanner:
     def __init__(self, db_path=None):
         if db_path is None:
             db_path = current_app.config['DATABASE']
         self.db_path = db_path
-        self.init_database()
 
-    def init_database(self):
-        """Initialise la base de données"""
-        conn = sqlite3.connect(self.db_path, timeout=30.0)
-        cursor = conn.cursor()
-        
-        # Activer le mode WAL (Write-Ahead Logging) pour de meilleures performances concurrentes
-        cursor.execute('PRAGMA journal_mode=WAL')
-
-        # Table des bibliothèques
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS libraries (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL UNIQUE,
-                path TEXT NOT NULL,
-                description TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                last_scanned TIMESTAMP
-            )
-        ''')
-
-        # Table des séries
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS series (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                library_id INTEGER,
-                title TEXT NOT NULL,
-                path TEXT,
-                total_volumes INTEGER,
-                missing_volumes TEXT,
-                has_parts INTEGER DEFAULT 0,
-                last_scanned TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (library_id) REFERENCES libraries(id) ON DELETE CASCADE
-            )
-        ''')
-
-        # Table des volumes
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS volumes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                series_id INTEGER,
-                part_number INTEGER,
-                part_name TEXT,
-                volume_number INTEGER,
-                filename TEXT,
-                filepath TEXT,
-                author TEXT,
-                year INTEGER,
-                resolution TEXT,
-                file_size INTEGER,
-                page_count INTEGER,
-                format TEXT,
-                FOREIGN KEY (series_id) REFERENCES series(id) ON DELETE CASCADE
-            )
-        ''')
-
-        conn.commit()
-        
-        # Ajouter les colonnes Nautiljon si elles n'existent pas
-        self._add_nautiljon_columns(conn)
-        
-        conn.close()
-    
-    def _add_nautiljon_columns(self, conn):
-        """Ajoute les colonnes Nautiljon à la table series si elles n'existent pas"""
-        cursor = conn.cursor()
-        
-        nautiljon_columns = [
-            ('nautiljon_url', 'TEXT'),
-            ('nautiljon_cover_path', 'TEXT'),
-            ('nautiljon_total_volumes', 'INTEGER'),
-            ('nautiljon_french_volumes', 'INTEGER'),
-            ('nautiljon_editor', 'TEXT'),
-            ('nautiljon_status', 'TEXT'),
-            ('nautiljon_mangaka', 'TEXT'),
-            ('nautiljon_year_start', 'INTEGER'),
-            ('nautiljon_year_end', 'INTEGER'),
-            ('nautiljon_updated_at', 'TIMESTAMP')
-        ]
-        
-        # Vérifier quelles colonnes existent
-        cursor.execute("PRAGMA table_info(series)")
-        existing_columns = {row[1] for row in cursor.fetchall()}
-        
-        # Ajouter les colonnes manquantes
-        for col_name, col_type in nautiljon_columns:
-            if col_name not in existing_columns:
-                try:
-                    cursor.execute(f"ALTER TABLE series ADD COLUMN {col_name} {col_type}")
-                    logger.info(f"Colonne {col_name} ajoutée à la table series")
-                except sqlite3.OperationalError as e:
-                    logger.warning(f"Impossible d'ajouter la colonne {col_name}: {e}")
-        
-        conn.commit()
-
-    def parse_filename(self, filename):
+    @staticmethod
+    def parse_filename(filename):
         """Parse le nom de fichier pour extraire les métadonnées"""
         info = {
             'title': '',
@@ -223,6 +143,7 @@ class LibraryScanner:
             title_patterns = [
                 r'^(.+?)\s+(?:Tome|T[\s\.]?\d+|Vol|Volume|v[\s\.]?\d+|#\d+|-\s*\d+)',  # Patterns explicites
                 r'^(.+?)\s+(\d{1,2})\s*(?:\(|\[)',  # Titre avant nombre + parenthèse/crochet (ex: "Golden kamui 01 (Noda)")
+                r'^(.+?)\s+\d{1,2}\s+(?=[A-Za-z])',  # Titre avant nombre + mot (ex: "Golden kamui 08 Noda")
             ]
             title_match = None
             for pattern in title_patterns:
@@ -235,9 +156,16 @@ class LibraryScanner:
         else:
             # Si aucun pattern de tome trouvé, essayer de nettoyer le titre
             # Retirer les tags courants à la fin
-            clean_title = re.sub(r'\s*(?:FR|EN|VF|VO|FRENCH|ENGLISH).*$', '', normalized_name, flags=re.IGNORECASE)
+            clean_title = re.sub(r'\s*\b(?:FR|EN|VF|VO|FRENCH|ENGLISH)\b.*$', '', normalized_name, flags=re.IGNORECASE)
             clean_title = re.sub(r'\s*-\s*[A-Za-z0-9]+$', '', clean_title)  # Retirer les tags de release
             info['title'] = clean_title.strip() if clean_title else normalized_name
+
+        # Sans préfixe (T, Vol...), le numéro de tome reste collé au titre :
+        # « Gantz 2 » -> titre « Gantz », sinon l'import ne retrouve pas la série
+        if info['volume'] is not None and not info['part_number']:
+            stripped = re.sub(rf'\s+0*{info["volume"]}$', '', info['title'])
+            if stripped:
+                info['title'] = stripped
 
         # Nettoyer le titre (retirer les tirets multiples, espaces superflus)
         info['title'] = re.sub(r'\s*-\s*$', '', info['title'])
@@ -278,16 +206,11 @@ class LibraryScanner:
 
             if format_type in ['cbz', 'zip']:
                 with ZipFile(filepath, 'r') as zip_file:
-                    # Compte les images (jpg, jpeg, png, webp)
-                    image_files = [f for f in zip_file.namelist()
-                                 if f.lower().endswith(('.jpg', '.jpeg', '.png', '.webp'))]
-                    return len(image_files)
+                    return count_images(zip_file.namelist())
 
             elif format_type in ['cbr', 'rar']:
                 with rarfile.RarFile(filepath) as rar_file:
-                    image_files = [f for f in rar_file.namelist()
-                                 if f.lower().endswith(('.jpg', '.jpeg', '.png', '.webp'))]
-                    return len(image_files)
+                    return count_images(rar_file.namelist())
 
             elif format_type == 'pdf':
                 with open(filepath, 'rb') as f:
@@ -304,6 +227,31 @@ class LibraryScanner:
             return 0
 
         return 0
+
+    def _load_page_count_cache(self, cursor, where_sql, params):
+        """Nombre de pages déjà connus, par chemin : {filepath: (taille, pages)}"""
+        cursor.execute(
+            'SELECT v.filepath, v.file_size, v.page_count '
+            'FROM volumes v JOIN series s ON v.series_id = s.id '
+            f'WHERE {where_sql}', params)
+        return {row[0]: (row[1], row[2]) for row in cursor.fetchall() if row[0]}
+
+    def _fill_page_counts(self, volumes, cache):
+        """Calcule le nombre de pages HORS transaction, en réutilisant le cache.
+
+        Ouvrir chaque archive/PDF coûte cher en I/O et en mémoire (surtout sur
+        Raspberry Pi) : un fichier dont le chemin et la taille n'ont pas changé
+        garde son nombre de pages précédent. Retourne le nombre de réutilisations.
+        """
+        reused = 0
+        for volume in volumes:
+            cached = cache.get(volume['filepath'])
+            if cached and cached[0] == volume['file_size'] and cached[1] is not None:
+                volume['page_count'] = cached[1]
+                reused += 1
+            else:
+                volume['page_count'] = self.get_page_count(volume['filepath'], volume['parsed']['format'])
+        return reused
 
     def scan_directory(self, library_id, library_path, auto_enrich=False):
         """Scanne un répertoire pour détecter les séries et volumes
@@ -341,10 +289,12 @@ class LibraryScanner:
             # Lister tous les éléments dans le répertoire de la bibliothèque
             items = os.listdir(library_path)
         except PermissionError as e:
-            raise Exception(f"Permission refusée pour accéder à: '{library_path}'")
-        except (FileNotFoundError, NotADirectoryError, OSError) as e:
-            raise Exception(f"Impossible d'accéder au répertoire '{library_path}': {str(e)}")
+            raise Exception(f"Permission refusée pour accéder à: '{library_path}'") from e
+        except OSError as e:
+            raise Exception(f"Impossible d'accéder au répertoire '{library_path}': {e}") from e
         
+        unreadable = set()  # séries présentes mais illisibles : on ne touche pas à leurs volumes
+
         for item in items:
             item_path = os.path.join(library_path, item)
             
@@ -375,6 +325,7 @@ class LibraryScanner:
                             })
                 except (PermissionError, OSError) as e:
                     print(f"⚠️  Impossible d'accéder à la série '{series_title}' ('{item_path}'): {str(e)}")
+                    unreadable.add(series_title)
                     continue
             
             # Si c'est un fichier directement dans la bibliothèque (pas dans un sous-dossier)
@@ -407,21 +358,43 @@ class LibraryScanner:
         print(f"✓ {len(series_data)} séries détectées")
 
         # Insérer/mettre à jour dans la base de données
-        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        conn = database.connect(self.db_path, timeout=30.0)
         cursor = conn.cursor()
+
+        # Bibliothèque vide alors que la base connaît des séries : disque non
+        # monté ou partage réseau absent. Ne rien supprimer.
+        cursor.execute('SELECT COUNT(*) FROM series WHERE library_id = ?', (library_id,))
+        known_series = cursor.fetchone()[0]
+        if not series_data and known_series:
+            conn.close()
+            raise Exception(
+                f"Le répertoire '{library_path}' est vide alors que {known_series} série(s) sont "
+                "connues : disque non monté ? Scan annulé, rien n'a été supprimé."
+            )
+
+        page_cache = self._load_page_count_cache(cursor, 's.library_id = ?', (library_id,))
+        reused_total = 0
 
         for series_title, data in series_data.items():
             volumes = data['volumes']
             series_path = data['path']
 
+            if series_title in unreadable:
+                continue
+
             try:
+                # Lire les fichiers AVANT d'ouvrir la transaction d'écriture,
+                # pour ne pas verrouiller la base pendant les I/O disque
+                reused_total += self._fill_page_counts(volumes, page_cache)
+
                 # Vérifier si la série existe déjà
                 cursor.execute('''
-                    SELECT id FROM series
+                    SELECT id, is_oneshot FROM series
                     WHERE library_id = ? AND title = ?
                 ''', (library_id, series_title))
 
                 result = cursor.fetchone()
+                is_oneshot = bool(result and result[1])
 
                 if result:
                     # Mettre à jour la série existante
@@ -449,7 +422,7 @@ class LibraryScanner:
                 for volume in volumes:
                     try:
                         parsed = volume['parsed']
-                        page_count = self.get_page_count(volume['filepath'], parsed['format'])
+                        page_count = volume['page_count']
 
                         cursor.execute('''
                             INSERT INTO volumes
@@ -460,7 +433,7 @@ class LibraryScanner:
                             series_id,
                             parsed['part_number'],
                             parsed['part_name'],
-                            parsed['volume'],
+                            None if is_oneshot else parsed['volume'],
                             volume['filename'],
                             volume['filepath'],
                             parsed['author'],
@@ -475,48 +448,12 @@ class LibraryScanner:
                         print(f"    ⚠️  Erreur sur volume {volume.get('filename', '?')}: {vol_error}")
                         continue
 
-                # Calculer les statistiques de la série
-                cursor.execute('''
-                    SELECT COUNT(*), MAX(volume_number)
-                    FROM volumes
-                    WHERE series_id = ?
-                ''', (series_id,))
+                # Statistiques : même calcul qu'après un import ou un scan de série
+                total_volumes = self.update_series_stats(series_id, conn)
 
-                total_volumes, max_volume = cursor.fetchone()
-
-                # Détecter s'il y a des parties
-                cursor.execute('''
-                    SELECT COUNT(DISTINCT part_number)
-                    FROM volumes
-                    WHERE series_id = ? AND part_number IS NOT NULL
-                ''', (series_id,))
-
-                has_parts = cursor.fetchone()[0] > 0
-
-                # Calculer les volumes manquants
-                cursor.execute('''
-                    SELECT volume_number FROM volumes
-                    WHERE series_id = ? AND volume_number IS NOT NULL
-                    ORDER BY volume_number
-                ''', (series_id,))
-
-                existing_volumes = [row[0] for row in cursor.fetchall()]
-                missing_volumes = []
-
-                if max_volume and existing_volumes:
-                    for i in range(1, max_volume + 1):
-                        if i not in existing_volumes:
-                            missing_volumes.append(i)
-
-                # Mettre à jour la série
-                cursor.execute('''
-                    UPDATE series
-                    SET total_volumes = ?,
-                        missing_volumes = ?,
-                        has_parts = ?,
-                        last_scanned = CURRENT_TIMESTAMP
-                    WHERE id = ?
-                ''', (total_volumes, json.dumps(missing_volumes), 1 if has_parts else 0, series_id))
+                # Une transaction courte par série : le verrou d'écriture est
+                # relâché aussitôt et les autres tâches peuvent écrire entre deux séries
+                conn.commit()
 
                 # Affichage sécurisé avec gestion des caractères spéciaux
                 try:
@@ -527,7 +464,8 @@ class LibraryScanner:
                     print(f"  ✓ {safe_title}: {total_volumes} volumes")
                 
             except Exception as series_error:
-                # Log l'erreur mais continue avec les autres séries
+                # Annuler la série en erreur (sans perdre les séries déjà validées)
+                conn.rollback()
                 try:
                     print(f"  ⚠️  Erreur sur série '{series_title}': {series_error}")
                 except UnicodeEncodeError:
@@ -564,22 +502,10 @@ class LibraryScanner:
         ''', (library_id,))
 
         conn.commit()
-        
-        # ⚠️ Enrichissement Nautiljon DÉSACTIVÉ temporairement (IP bannie)
-        # Le code reste commenté pour être réactivé facilement plus tard
-        # if auto_enrich:
-        #     print("\n🔍 Enrichissement Nautiljon en cours...")
-        #     cursor.execute('SELECT id, title FROM series WHERE library_id = ?', (library_id,))
-        #     series_list = cursor.fetchall()
-        #     
-        #     for series_id, series_title in series_list:
-        #         self.enrich_series_with_nautiljon(series_id, series_title, conn)
-        #     
-        #     # IMPORTANT: Committer les modifications Nautiljon
-        #     conn.commit()
-        
+
         conn.close()
 
+        print(f"✓ Nombre de pages réutilisé pour {reused_total} fichier(s) inchangé(s)")
         return len(series_data)
     
     def scan_single_series(self, series_id):
@@ -591,7 +517,7 @@ class LibraryScanner:
         Returns:
             Nombre de volumes détectés
         """
-        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        conn = database.connect(self.db_path, timeout=30.0)
         cursor = conn.cursor()
         
         # Récupérer les infos de la série
@@ -645,17 +571,19 @@ class LibraryScanner:
                     })
         except (PermissionError, OSError) as e:
             conn.close()
-            raise Exception(f"Impossible d'accéder au répertoire: {e}")
+            raise Exception(f"Impossible d'accéder au répertoire: {e}") from e
         
+        # Nombre de pages : lire les fichiers avant la transaction d'écriture
+        page_cache = self._load_page_count_cache(cursor, 's.id = ?', (series_id,))
+        self._fill_page_counts(volumes_data, page_cache)
+
         # Supprimer les anciens volumes de cette série
         cursor.execute('DELETE FROM volumes WHERE series_id = ?', (series_id,))
-        
+
         # Insérer les nouveaux volumes
         for volume in volumes_data:
             parsed = volume['parsed']
-            
-            # Récupère le nombre de pages
-            page_count = self.get_page_count(volume['filepath'], parsed['format'])
+            page_count = volume['page_count']
             
             try:
                 cursor.execute('''
@@ -696,148 +624,66 @@ class LibraryScanner:
         
         
     def update_series_stats(self, series_id, conn=None):
-        """Met à jour les statistiques d'une série (total volumes, volumes manquants)
-        
-        Args:
-            series_id: ID de la série à mettre à jour
-            conn: Connexion SQLite existante (optionnel). Si None, une nouvelle connexion sera créée.
+        """Met à jour les statistiques d'une série (total, volumes manquants, parties).
+
+        Calcul unique utilisé par le scan complet, le scan d'une série et l'import :
+        - total_volumes : nombre de numéros de volume distincts (ou de fichiers
+          si aucun n'est numéroté, ex. one-shot) ;
+        - missing_volumes : numéros absents entre 1 et le plus grand présent
+          (toujours vide pour un one-shot) ;
+        - has_parts : au moins un fichier rattaché à une partie.
+
+        Ne valide pas la transaction si conn est fournie. Retourne total_volumes.
         """
-        # Si aucune connexion n'est fournie, en créer une nouvelle
-        close_conn = False
-        if conn is None:
-            conn = sqlite3.connect(self.db_path, timeout=30.0)
-            close_conn = True
-        
-        cursor = conn.cursor()
+        close_conn = conn is None
+        if close_conn:
+            conn = database.connect(self.db_path, timeout=30.0)
+        try:
+            cursor = conn.cursor()
+            cursor.execute('SELECT is_oneshot FROM series WHERE id = ?', (series_id,))
+            row = cursor.fetchone()
+            is_oneshot = bool(row and row[0])
 
-        # Récupérer tous les numéros de volumes
-        cursor.execute('''
-            SELECT DISTINCT volume_number
-            FROM volumes
-            WHERE series_id = ? AND volume_number IS NOT NULL
-            ORDER BY volume_number
-        ''', (series_id,))
+            cursor.execute('''
+                SELECT DISTINCT volume_number FROM volumes
+                WHERE series_id = ? AND volume_number IS NOT NULL
+                ORDER BY volume_number
+            ''', (series_id,))
+            volume_numbers = [r[0] for r in cursor.fetchall()]
 
-        volume_numbers = [row[0] for row in cursor.fetchall()]
+            if volume_numbers:
+                total_volumes = len(volume_numbers)
+            else:
+                cursor.execute('SELECT COUNT(*) FROM volumes WHERE series_id = ?', (series_id,))
+                total_volumes = cursor.fetchone()[0]
 
-        if not volume_numbers:
+            missing_volumes = []
+            if volume_numbers and not is_oneshot:
+                present = set(volume_numbers)
+                missing_volumes = [n for n in range(1, max(volume_numbers) + 1) if n not in present]
+
+            cursor.execute('''
+                SELECT COUNT(*) FROM volumes WHERE series_id = ? AND part_number IS NOT NULL
+            ''', (series_id,))
+            has_parts = cursor.fetchone()[0] > 0
+
             cursor.execute('''
                 UPDATE series
-                SET total_volumes = 0, missing_volumes = '[]', has_parts = 0
+                SET total_volumes = ?, missing_volumes = ?, has_parts = ?,
+                    last_scanned = CURRENT_TIMESTAMP
                 WHERE id = ?
-            ''', (series_id,))
+            ''', (total_volumes, json.dumps(missing_volumes), 1 if has_parts else 0, series_id))
+
             if close_conn:
                 conn.commit()
-                conn.close()
-            return
-
-        # Détecter les volumes manquants
-        min_vol = min(volume_numbers)
-        max_vol = max(volume_numbers)
-        expected_volumes = set(range(min_vol, max_vol + 1))
-        actual_volumes = set(volume_numbers)
-        missing_volumes = sorted(expected_volumes - actual_volumes)
-
-        # Vérifier si la série a des parties
-        cursor.execute('''
-            SELECT COUNT(DISTINCT part_number)
-            FROM volumes
-            WHERE series_id = ? AND part_number IS NOT NULL
-        ''', (series_id,))
-
-        has_parts = cursor.fetchone()[0] > 1
-
-        # Mettre à jour
-        cursor.execute('''
-            UPDATE series
-            SET total_volumes = ?,
-                missing_volumes = ?,
-                has_parts = ?,
-                last_scanned = CURRENT_TIMESTAMP
-            WHERE id = ?
-        ''', (
-            len(volume_numbers),
-            json.dumps(missing_volumes),
-            1 if has_parts else 0,
-            series_id
-        ))
-
-        # Commit et fermeture seulement si on a créé la connexion
-        if close_conn:
-            conn.commit()
-            conn.close()
-
-    def enrich_series_with_nautiljon(self, series_id, series_title, conn=None):
-        """
-        Enrichit une série avec les infos Nautiljon
-        
-        Args:
-            series_id: ID de la série
-            series_title: Titre de la série (utilisé pour la recherche)
-            conn: Connexion SQLite (optionnel)
-        """
-        close_conn = False
-        if conn is None:
-            conn = sqlite3.connect(self.db_path, timeout=30.0)
-            close_conn = True
-        
-        try:
-            # Importe le scraper Nautiljon
-            from blueprints.nautiljon.scraper import NautiljonScraper
-            
-            scraper = NautiljonScraper()
-            cursor = conn.cursor()
-            
-            # Cherche les infos Nautiljon
-            info = scraper.search_and_get_best_match(series_title)
-            
-            if info:
-                # Met à jour la série avec les infos Nautiljon
-                cursor.execute('''
-                    UPDATE series SET
-                        nautiljon_url = ?,
-                        nautiljon_total_volumes = ?,
-                        nautiljon_french_volumes = ?,
-                        nautiljon_editor = ?,
-                        nautiljon_status = ?,
-                        nautiljon_mangaka = ?,
-                        nautiljon_year_start = ?,
-                        nautiljon_year_end = ?,
-                        nautiljon_updated_at = CURRENT_TIMESTAMP
-                    WHERE id = ?
-                ''', (
-                    info.get('url'),
-                    info.get('total_volumes'),
-                    info.get('french_volumes'),
-                    info.get('editor'),
-                    info.get('status'),
-                    info.get('mangaka'),
-                    info.get('year_start'),
-                    info.get('year_end'),
-                    series_id
-                ))
-                
-                if close_conn:
-                    conn.commit()
-                
-                print(f"  ✓ Nautiljon: {series_title} - {info.get('total_volumes', '?')} volumes")
-                logger.info(f"Infos Nautiljon récupérées pour: {series_title}")
-            else:
-                print(f"  ⚠️  Nautiljon: Pas trouvé pour {series_title}")
-                logger.info(f"Pas d'infos Nautiljon trouvées pour: {series_title}")
-        
-        except ImportError:
-            logger.warning("Module Nautiljon non disponible")
-        except Exception as e:
-            logger.error(f"Erreur lors de l'enrichissement Nautiljon pour {series_id}: {e}")
-        
+            return total_volumes
         finally:
             if close_conn:
                 conn.close()
 
     def get_library_stats(self, library_id):
         """Récupère les statistiques d'une bibliothèque"""
-        conn = sqlite3.connect(self.db_path)
+        conn = database.connect(self.db_path)
         cursor = conn.cursor()
 
         # Nombre de séries

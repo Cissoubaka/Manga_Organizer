@@ -152,7 +152,7 @@ function displayRecentDownloads(downloads) {
         return `
             <div class="download-item ${dl.success ? 'success' : 'error'}">
                 <div class="result-title">
-                    ${success} ${dl.title} - Vol ${dl.volume_number}
+                    ${success} ${escapeHtml(dl.title)} - Vol ${escapeHtml(dl.volume_number)}
                 </div>
                 <div class="result-meta">
                     <span>Client: ${dl.client}</span>
@@ -317,13 +317,13 @@ function filterSeries() {
     // Filtre par statut (manquant/complète)
     if (statusFilter === 'missing') {
         filtered = filtered.filter(s => 
-            s.nautiljon_status && 
-            s.nautiljon_status.toLowerCase().startsWith('termin')
+            s.mangabaka_status && 
+            s.mangabaka_status.toLowerCase().startsWith('termin')
         );
     } else if (statusFilter === 'incomplete') {
         filtered = filtered.filter(s => 
-            s.nautiljon_status && 
-            !s.nautiljon_status.toLowerCase().startsWith('termin')
+            s.mangabaka_status && 
+            !s.mangabaka_status.toLowerCase().startsWith('termin')
         );
     }
     
@@ -392,9 +392,9 @@ function displaySeriesGrid(series) {
                 <div class="series-info">
                     📚 ${s.total_local} volume(s) local
                 </div>
-                ${s.nautiljon_total_volumes ? `
+                ${s.mangabaka_total_volumes ? `
                     <div class="series-info">
-                        🌊 ${s.nautiljon_total_volumes} volumes (Nautiljon)
+                        🌊 ${s.mangabaka_total_volumes} volumes (MangaBaka)
                     </div>
                 ` : ''}
                 ${missingCount > 0 ? `
@@ -435,7 +435,7 @@ async function configureSeriesMonitor(seriesId) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 enabled: newState,
-                search_sources: ['ebdz', 'prowlarr'],
+                search_sources: ['prowlarr'],
                 auto_download_enabled: autoDownload
             })
         });
@@ -519,41 +519,7 @@ function displaySearchResults(results, query) {
     if (noResults) noResults.style.display = 'none';
     section.style.display = 'block';
     
-    // Charger la configuration pour respecter l'ordre des sources
-    fetch('/api/missing-monitor/config')
-        .then(r => r.json())
-        .then(config => {
-            // Déterminer l'ordre des sources à partir de la requête
-            // Pour maintenant, on teste les deux configurations possibles
-            let sources = [];
-            
-            // Essayer de déterminer quelle configuration a été utilisée
-            const hasEBDZ = results.some(r => r.source === 'ebdz');
-            const hasProwlarr = results.some(r => r.source === 'prowlarr');
-            
-            if (hasEBDZ && hasProwlarr) {
-                // Sa vient de search_for_volume qui utilise la config manquant_volume ou new_volume
-                // On va supposer que c'est missing_volume par défaut
-                sources = config.monitor_missing_volumes?.search_sources || ['ebdz', 'prowlarr'];
-            } else if (hasProwlarr) {
-                sources = config.monitor_missing_volumes?.search_sources || ['ebdz', 'prowlarr'];
-            } else {
-                sources = config.monitor_missing_volumes?.search_sources || ['ebdz', 'prowlarr'];
-            }
-            
-            // Trier les résultats par l'ordre des sources
-            const sortedResults = results.sort((a, b) => {
-                const indexA = sources.indexOf(a.source);
-                const indexB = sources.indexOf(b.source);
-                return indexA - indexB;
-            });
-            
-            displaySortedResults(sortedResults);
-        })
-        .catch(() => {
-            // En cas d'erreur, afficher simplement en groupant par source
-            displaySortedResults(results);
-        });
+    displaySortedResults(results);
     
     // Vérifier le statut aMule pour afficher/cacher les boutons
     checkEmuleStatus();
@@ -573,7 +539,7 @@ function displaySortedResults(results) {
     });
     
     // Ordre de priorité standard
-    const sourceOrder = ['ebdz', 'prowlarr'];
+    const sourceOrder = ['prowlarr'];
     
     let html = '';
     
@@ -583,10 +549,10 @@ function displaySortedResults(results) {
         
         const sourceResults = grouped[source];
         const sourceTitle = source.toUpperCase();
-        const sourceBadge = source === 'ebdz' ? '📦 EBDZ' : '⚡ PROWLARR';
+        const sourceBadge = '⚡ PROWLARR';
         
         html += `<div style="margin-bottom: 20px;">
-                    <h4 style="margin: 0 0 10px 0; padding: 10px; background: ${source === 'ebdz' ? '#e3f2fd' : '#fff3e0'}; border-radius: 5px; color: ${source === 'ebdz' ? '#1976d2' : '#ff9800'};">
+                    <h4 style="margin: 0 0 10px 0; padding: 10px; background: #fff3e0; border-radius: 5px; color: #ff9800;">
                         ${sourceBadge}
                     </h4>`;
         
@@ -597,17 +563,10 @@ function displaySortedResults(results) {
             // Différencier les boutons selon le type de lien
             let actionButtons = '';
             
-            if (result.source === 'ebdz') {
-                // Pour ED2K, utiliser aMule
-                actionButtons = `
-                    <button class="btn btn-primary" onclick="addToEmule('${escapeHtml(result.link)}', this)" style="background: #8b5cf6;">
-                        ⬇️ Ajouter à aMule
-                    </button>
-                `;
-            } else if (result.source === 'prowlarr') {
+            if (result.source === 'prowlarr') {
                 // Pour Prowlarr, utiliser qBittorrent
                 actionButtons = `
-                    <a href="${result.link}" target="_blank" class="btn btn-primary" style="text-decoration: none; background: #28a745;">
+                    <a href="${safeUrl(result.link)}" target="_blank" class="btn btn-primary" style="text-decoration: none; background: #28a745;">
                         📥 Télécharger torrent
                     </a>
                     <button class="btn btn-primary" onclick="addTorrentToQbittorrent('${escapeHtml(result.link)}', this)" style="background: #f5576c;">
@@ -622,7 +581,7 @@ function displaySortedResults(results) {
                         ${escapeHtml(result.title)}
                     </div>
                     <div class="result-meta">
-                        ${result.indexer ? `<span>${result.indexer}</span>` : ''}
+                        ${result.indexer ? `<span>${escapeHtml(result.indexer)}</span>` : ''}
                         ${seeders ? `<span>${seeders}</span>` : ''}
                         ${size ? `<span>💾 ${size}</span>` : ''}
                     </div>
@@ -757,7 +716,7 @@ function displayHistory(history) {
                         ${item.success ? '✅' : '❌'} ${escapeHtml(item.title)} - Vol ${item.volume_number}
                     </div>
                     <div class="history-meta">
-                        ${item.client} • ${item.message}
+                        ${escapeHtml(item.client)} • ${escapeHtml(item.message)}
                     </div>
                 </div>
                 <div class="history-date">${date}</div>
@@ -785,7 +744,7 @@ async function loadConfig() {
         const configMonitorNew = document.getElementById('config-monitor-new');
         const configNewSearch = document.getElementById('config-new-search');
         const configNewAutoDownload = document.getElementById('config-new-auto-download');
-        const configNautiljonCheck = document.getElementById('config-nautiljon-check');
+        const configMangaBakaCheck = document.getElementById('config-mangabaka-check');
         
         // Configuration générale
         if (configEnabled) configEnabled.checked = config.enabled || false;
@@ -795,7 +754,7 @@ async function loadConfig() {
         if (configClient) configClient.value = config.preferred_client || 'qbittorrent';
         
         // Cocher les sources
-        (config.search_sources || ['ebdz', 'prowlarr']).forEach(source => {
+        (config.search_sources || ['prowlarr']).forEach(source => {
             const el = document.querySelector(`input[name="source"][value="${source}"]`);
             if (el) el.checked = true;
         });
@@ -811,7 +770,7 @@ async function loadConfig() {
         if (configMonitorNew) configMonitorNew.checked = newVolumeConfig.enabled || false;
         if (configNewSearch) configNewSearch.checked = newVolumeConfig.search_enabled !== false;
         if (configNewAutoDownload) configNewAutoDownload.checked = newVolumeConfig.auto_download_enabled || false;
-        if (configNautiljonCheck) configNautiljonCheck.checked = newVolumeConfig.check_nautiljon_updates !== false;
+        if (configMangaBakaCheck) configMangaBakaCheck.checked = newVolumeConfig.check_mangabaka_updates !== false;
 
         // Mettre à jour l'affichage des sections
         updateAutoCheckUI();
@@ -853,7 +812,7 @@ async function saveConfig() {
         const configMonitorNew = document.getElementById('config-monitor-new');
         const configNewSearch = document.getElementById('config-new-search');
         const configNewAutoDownload = document.getElementById('config-new-auto-download');
-        const configNautiljonCheck = document.getElementById('config-nautiljon-check');
+        const configMangaBakaCheck = document.getElementById('config-mangabaka-check');
 
         const config = {
             enabled: configEnabled?.checked || false,
@@ -871,7 +830,7 @@ async function saveConfig() {
                 enabled: configMonitorNew?.checked || false,
                 search_enabled: configNewSearch?.checked !== false,
                 auto_download_enabled: configNewAutoDownload?.checked || false,
-                check_nautiljon_updates: configNautiljonCheck?.checked !== false
+                check_mangabaka_updates: configMangaBakaCheck?.checked !== false
             }
         };
         
@@ -896,6 +855,25 @@ async function saveConfig() {
 
 // ========== MANUAL CHECK ==========
 
+async function waitForBackgroundTask() {
+    // Suit la tâche de fond jusqu'à sa fin ; s'arrête si la session expire
+    while (true) {
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        let response;
+        try {
+            response = await fetch('/api/tasks/status');
+        } catch (error) {
+            continue; // coupure réseau passagère
+        }
+        if (response.status === 401) {
+            throw new Error('Session expirée, reconnectez-vous');
+        }
+        if (!response.ok) continue;
+        const state = await response.json();
+        if (!state.running) return state;
+    }
+}
+
 async function runManualCheck() {
     showToast('Vérification en cours...', 'info');
     
@@ -910,25 +888,32 @@ async function runManualCheck() {
         });
         
         const data = await response.json();
-        
-        if (data.success) {
-            const stats = data.stats;
-            showToast(
-                `Vérification terminée:\n` +
-                `• ${stats.total_series} séries analysées\n` +
-                `• ${stats.total_missing} volumes manquants trouvés\n` +
-                `• ${stats.searches_performed} recherches effectuées\n` +
-                `• ${stats.results_found} résultats trouvés`,
-                'success'
-            );
-            loadStats();
-            loadDownloadHistory();
-        } else {
+        if (!data.success) {
             showToast('Erreur: ' + data.error, 'error');
+            return;
         }
+        
+        const state = await waitForBackgroundTask();
+        if (state.error) {
+            showToast('Erreur: ' + state.error, 'error');
+            return;
+        }
+        const stats = state.result || {};
+        const errors = (stats.errors || []).length;
+        showToast(
+            `Vérification terminée:\n` +
+            `• ${stats.total_series} séries analysées\n` +
+            `• ${stats.total_missing} volumes manquants trouvés\n` +
+            `• ${stats.searches_performed} recherches effectuées\n` +
+            `• ${stats.results_found} résultats trouvés` +
+            (errors ? `\n• ⚠️ ${errors} erreur(s) de recherche` : ''),
+            errors ? 'warning' : 'success'
+        );
+        loadStats();
+        loadDownloadHistory();
     } catch (error) {
         console.error('Erreur vérification:', error);
-        showToast('Erreur lors de la vérification', 'error');
+        showToast('Erreur lors de la vérification: ' + error.message, 'error');
     }
 }
 
@@ -942,7 +927,7 @@ function escapeHtml(text) {
         '"': '&quot;',
         "'": '&#039;'
     };
-    return text.replace(/[&<>"']/g, m => map[m]);
+    return String(text ?? '').replace(/[&<>"']/g, m => map[m]);
 }
 
 function showToast(message, type = 'info') {
@@ -1078,3 +1063,8 @@ setInterval(() => {
         })
         .catch(() => {}); // Ignorer les erreurs silencieusement
 }, 60000);
+
+function safeUrl(url) {
+    // N'autorise que les liens http(s)/magnet (jamais javascript:)
+    return /^(https?:\/\/|magnet:)/i.test(url || '') ? escapeHtml(url) : '#';
+}

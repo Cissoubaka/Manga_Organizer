@@ -7,6 +7,7 @@
     <title>Découvrir et ajouter des séries</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style-discover.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
 </head>
 <body>
     <div class="container">
@@ -17,7 +18,7 @@
             <a href="/discover" class="nav-link active">🎯 Découvrir</a>
             <a href="/search" class="nav-link">🔍 Recherche</a>
             <a href="/transfer" class="nav-link">↔️ Transfer</a>
-            <a href="/nautiljon" class="nav-link">🌊 Nautiljon</a>
+            <a href="/mangabaka" class="nav-link">🌊 MangaBaka</a>
             <a href="/missing-monitor" class="nav-link">📊 Surveillance</a>
             <a href="/settings" class="nav-link">⚙️ Configuration</a>
         </div>
@@ -27,14 +28,14 @@
                 <div class="header-content">
                     <div class="header-left">
                         <h1>🎯 Découvrir et ajouter des séries</h1>
-                        <p class="subtitle">Cherchez, sélectionnez une bibliothèque, puis trouvez des sources</p>
+                        <p class="subtitle">Cherchez, sélectionnez une bibliothèque, puis trouvez des sources · Données <a href="https://mangabaka.org" target="_blank" rel="noopener" style="color: inherit;">MangaBaka</a> (<a href="https://mangabaka.org/about/data-license" target="_blank" rel="noopener" style="color: inherit;">CC BY-NC-SA 4.0</a>)</p>
                     </div>
                 </div>
             </header>
 
             <div class="content-wrapper">
                 <div class="content">
-            <!-- ÉTAPE 1: Recherche sur Nautiljon -->
+            <!-- ÉTAPE 1: Recherche sur MangaBaka -->
             <section class="step" id="step-1">
                 <div class="step-header">
                     <h2>📖 Étape 1: Rechercher une série</h2>
@@ -46,16 +47,16 @@
                         id="seriesNameInput" 
                         class="search-input" 
                         placeholder="Entrez le nom d'une série..."
-                        onkeypress="if(event.key === 'Enter') searchNautiljon()"
+                        onkeypress="if(event.key === 'Enter') searchMangaBaka()"
                     >
-                    <button class="btn-primary" onclick="searchNautiljon()">🔍 Chercher sur Nautiljon</button>
+                    <button class="btn-primary" onclick="searchMangaBaka()">🔍 Chercher sur MangaBaka</button>
                 </div>
 
-                <div id="nautiljon-loading" class="loading" style="display:none;">
-                    Recherche en cours sur Nautiljon...
+                <div id="mangabaka-loading" class="loading" style="display:none;">
+                    Recherche en cours sur MangaBaka...
                 </div>
 
-                <div id="nautiljon-results" class="results-box" style="display:none;">
+                <div id="mangabaka-results" class="results-box" style="display:none;">
                     <div class="results-header">
                         <h3>Résultats trouvés</h3>
                         <span id="results-count" class="results-count"></span>
@@ -63,7 +64,7 @@
                     <div id="results-list" class="results-list"></div>
                 </div>
 
-                <div id="nautiljon-error" class="error-box" style="display:none;"></div>
+                <div id="mangabaka-error" class="error-box" style="display:none;"></div>
             </section>
 
             <!-- ÉTAPE 2: Sélectionner une série et une bibliothèque -->
@@ -96,7 +97,7 @@
                 <div id="library-error" class="error-box" style="display:none;"></div>
             </section>
 
-            <!-- ÉTAPE 3: Recherche dans les sources (EBDZ + Prowlarr) -->
+            <!-- ÉTAPE 3: Recherche dans les sources (Prowlarr) -->
             <section class="step" id="step-3" style="display:none;">
                 <div class="step-header">
                     <h2>🔗 Étape 3: Chercher les sources</h2>
@@ -112,12 +113,6 @@
                     <div class="sources-search">
                         <h3>Recherche dans les sources</h3>
                         <div class="source-controls">
-                            <label>
-                                <input type="checkbox" id="search-ebdz" checked> EBDZ (EdZ)
-                            </label>
-                            <label>
-                                <input type="checkbox" id="search-prowlarr" checked> Prowlarr
-                            </label>
                             <input 
                                 type="number" 
                                 id="volume-override" 
@@ -139,11 +134,6 @@
                         <h3>Résultats des sources</h3>
                     </div>
                     
-                    <div id="ebdz-results" class="source-results" style="display:none;">
-                        <h4>📔 Résultats EBDZ</h4>
-                        <div id="ebdz-list" class="results-list"></div>
-                    </div>
-
                     <div id="prowlarr-results" class="source-results" style="display:none;">
                         <h4>🔎 Résultats Prowlarr</h4>
                         <div id="prowlarr-list" class="results-list"></div>

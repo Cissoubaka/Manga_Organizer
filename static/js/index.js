@@ -23,7 +23,7 @@ async function loadLibraries() {
         container.innerHTML = `
             <div class="no-data">
                 <h3>Erreur de chargement</h3>
-                <p>${error.message}</p>
+                <p>${escapeHtml(error.message)}</p>
             </div>
         `;
     }
@@ -125,8 +125,7 @@ async function scanLibrary(libraryId) {
     }
 
     try {
-        const response = await fetch(`/api/scan/${libraryId}`);
-        const data = await response.json();
+        const data = await MangaBakaAPI.startScanAndWait(libraryId);
 
         if (data.success) {
             alert(`✅ Scan terminé ! ${data.series_count} séries trouvées.`);
@@ -295,7 +294,7 @@ function escapeHtml(text) {
         '"': '&quot;',
         "'": '&#039;'
     };
-    return text.replace(/[&<>"']/g, m => map[m]);
+    return String(text ?? '').replace(/[&<>"']/g, m => map[m]);
 }
 
 

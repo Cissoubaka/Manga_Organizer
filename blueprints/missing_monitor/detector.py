@@ -2,10 +2,10 @@
 Détecteur de volumes manquants
 """
 import sqlite3
+import database
 import json
 from flask import current_app
-from datetime import datetime, timedelta
-from typing import List, Dict, Tuple
+from typing import List, Dict
 
 
 class MissingVolumeDetector:
@@ -20,7 +20,7 @@ class MissingVolumeDetector:
         Returns:
             Liste des séries avec volumes manquants
         """
-        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        conn = database.connect(self.db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
         
@@ -31,8 +31,8 @@ class MissingVolumeDetector:
                 s.path,
                 s.total_volumes,
                 s.missing_volumes,
-                s.nautiljon_total_volumes,
-                s.nautiljon_status,
+                s.mangabaka_total_volumes,
+                s.mangabaka_status,
                 l.name as library_name,
                 mm.id as monitor_id,
                 mm.enabled,
@@ -58,13 +58,13 @@ class MissingVolumeDetector:
                     'path': row[2],
                     'total_volumes': row[3],
                     'missing_volumes': missing_vols,
-                    'nautiljon_total_volumes': row[5],
-                    'nautiljon_status': row[6],
+                    'mangabaka_total_volumes': row[5],
+                    'mangabaka_status': row[6],
                     'library_name': row[7],
                     'monitor_id': row[8],
                     'enabled': row[9] if row[9] is not None else True,
                     'last_checked': row[10],
-                    'search_sources': json.loads(row[11]) if row[11] else ['ebdz', 'prowlarr'],
+                    'search_sources': json.loads(row[11]) if row[11] else ['prowlarr'],
                     'auto_download_enabled': row[12] if row[12] is not None else False
                 })
         
@@ -77,7 +77,7 @@ class MissingVolumeDetector:
         Returns:
             Liste des séries avec leurs infos actuelles (pas seulement les volumes manquants)
         """
-        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        conn = database.connect(self.db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
         
@@ -87,11 +87,14 @@ class MissingVolumeDetector:
                 s.id,
                 s.title,
                 s.total_volumes,
-                s.nautiljon_total_volumes,
-                s.nautiljon_status,
+                s.mangabaka_total_volumes,
+                s.mangabaka_status,
                 l.name as library_name,
                 mnm.id as monitor_id,
-                mnm.enabled
+                mnm.enabled,
+                s.mangabaka_id,
+                (SELECT MAX(v.volume_number) FROM volumes v WHERE v.series_id = s.id) AS max_volume,
+                s.is_oneshot
             FROM series s
             JOIN libraries l ON s.library_id = l.id
             JOIN missing_volume_monitor mnm ON s.id = mnm.series_id
@@ -105,11 +108,14 @@ class MissingVolumeDetector:
                 'series_id': row[0],
                 'title': row[1],
                 'total_volumes': row[2],
-                'nautiljon_total_volumes': row[3],
-                'nautiljon_status': row[4],
+                'mangabaka_total_volumes': row[3],
+                'mangabaka_status': row[4],
                 'library_name': row[5],
                 'monitor_id': row[6],
-                'enabled': row[7]
+                'enabled': row[7],
+                'mangabaka_id': row[8],
+                'max_volume': row[9] or 0,
+                'is_oneshot': bool(row[10])
             })
         
         conn.close()
@@ -127,16 +133,16 @@ class MissingVolumeDetector:
         series = self.get_monitored_series()
         
         if status == 'incomplete':
-            # Série incomplète: volumes manquants + pas terminée sur Nautiljon
+            # Série incomplète: volumes manquants + pas terminée sur MangaBaka
             return [s for s in series 
-                   if s['nautiljon_status'] and 
-                   not s['nautiljon_status'].lower().startswith('termin')]
+                   if s['mangabaka_status'] and 
+                   not s['mangabaka_status'].lower().startswith('termin')]
         
         elif status == 'missing':
-            # Série avec "volumes manquants": terminée sur Nautiljon + volumes manquants
+            # Série avec "volumes manquants": terminée sur MangaBaka + volumes manquants
             return [s for s in series 
-                   if s['nautiljon_status'] and 
-                   s['nautiljon_status'].lower().startswith('termin')]
+                   if s['mangabaka_status'] and 
+                   s['mangabaka_status'].lower().startswith('termin')]
         
         elif status == 'incomplete_missing':
             # Les deux
@@ -179,7 +185,7 @@ class MissingVolumeDetector:
         if config_data is None:
             config_data = {}
         
-        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        conn = database.connect(self.db_path, timeout=30.0)
         cursor = conn.cursor()
         
         try:
@@ -191,7 +197,7 @@ class MissingVolumeDetector:
             
             enabled = config_data.get('enabled', True)
             search_sources = json.dumps(config_data.get('search_sources', 
-                                                       ['ebdz', 'prowlarr', 'nautiljon']))
+                                                       ['prowlarr']))
             auto_download = config_data.get('auto_download_enabled', False)
             
             cursor.execute('''
@@ -220,7 +226,7 @@ class MissingVolumeDetector:
         if not monitor_id:
             return False
         
-        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        conn = database.connect(self.db_path, timeout=30.0)
         cursor = conn.cursor()
         
         try:

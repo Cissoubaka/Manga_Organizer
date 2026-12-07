@@ -170,129 +170,92 @@ class RenamePattern:
         return preview
 
 
+def build_rename_plan(pattern: str, volumes: List[Dict]) -> List[Dict]:
+    """Plan de renommage commun à l'aperçu et à l'exécution.
+
+    volumes : dicts 'filename', 'volume_number', 'part_number', 'series_title',
+    dans l'ordre d'affichage (le compteur [C] en dépend).
+    Chaque entrée du plan porte 'old_name', 'new_name', 'volume_number',
+    'counter' et 'error' (None si le renommage est possible).
+    """
+    rename_pattern = RenamePattern(pattern)
+    plan = rename_pattern.preview(volumes)
+    used_tags = {tag.split(':')[0].upper() for tag in rename_pattern.tags}
+
+    counts = {}
+    for item in plan:
+        counts[item['new_name'].casefold()] = counts.get(item['new_name'].casefold(), 0) + 1
+
+    for item, volume in zip(plan, volumes):
+        new_name = item['new_name']
+        error = None
+        if 'V' in used_tags and volume.get('volume_number') is None:
+            error = 'Numéro de volume inconnu pour ce fichier (tag [V])'
+        elif 'P' in used_tags and volume.get('part_number') is None:
+            error = 'Numéro de partie inconnu pour ce fichier (tag [P])'
+        elif (not new_name.strip() or new_name in ('.', '..') or '/' in new_name
+              or '\\' in new_name or '\x00' in new_name):
+            error = 'Nom de fichier invalide'
+        elif counts[new_name.casefold()] > 1:
+            error = 'Plusieurs fichiers obtiendraient ce nom'
+        item['error'] = error
+    return plan
+
+
 class FileRenamer:
     """Classe pour effectuer le renommage réel des fichiers"""
-    
+
     @staticmethod
-    def rename_series_files(series_path: str, 
-                          pattern: str,
-                          files_to_rename: List[str],
-                          series_title: str,
-                          dry_run: bool = True) -> Tuple[bool, List[Dict], str]:
-        """
-        Renomme les fichiers d'une série
-        
-        Args:
-            series_path: Chemin du répertoire de la série
-            pattern: Pattern de renommage
-            files_to_rename: Liste des fichiers à renommer (noms ou chemins)
-            series_title: Titre de la série
-            dry_run: Si True, ne fait qu'un aperçu
-        
-        Returns:
-            Tuple (succès, liste des changements, message d'erreur)
-        """
-        try:
-            # Valider le pattern
-            rename_pattern = RenamePattern(pattern)
-            is_valid, error = rename_pattern.validate()
-            if not is_valid:
-                return False, [], error
-            
-            # Préparer les infos des fichiers
-            files_info = []
-            series_path_obj = Path(series_path)
-            
-            for file_item in files_to_rename:
-                file_path = series_path_obj / file_item if not file_item.startswith('/') else Path(file_item)
-                
-                if not file_path.exists():
-                    continue
-                
-                # Extraire le numéro de volume du nom du fichier
-                volume_number = extract_volume_number(file_path.stem)
-                
-                files_info.append({
-                    'filename': file_path.name,
-                    'filepath': str(file_path),
-                    'volume_number': volume_number,
-                    'series_title': series_title
-                })
-            
-            if not files_info:
-                return False, [], "Aucun fichier trouvé à renommer"
-            
-            # Générer l'aperçu
-            preview = rename_pattern.preview(files_info)
-            
-            if dry_run:
-                return True, preview, ""
-            
-            # Effectuer le renommage réel
-            results = []
-            for item in preview:
-                old_path = series_path_obj / item['old_name']
-                new_path = series_path_obj / item['new_name']
-                
-                if old_path.exists():
-                    # Vérifier que le nouveau nom n'existe pas déjà
-                    if new_path.exists() and old_path != new_path:
-                        logger.warning(f"Fichier destination existe déjà: {new_path}")
-                        results.append({
-                            'old_name': item['old_name'],
-                            'new_name': item['new_name'],
-                            'success': False,
-                            'error': 'Fichier destination existe déjà'
-                        })
-                        continue
-                    
-                    try:
-                        old_path.rename(new_path)
-                        results.append({
-                            'old_name': item['old_name'],
-                            'new_name': item['new_name'],
-                            'success': True
-                        })
-                        logger.info(f"Fichier renommé: {item['old_name']} -> {item['new_name']}")
-                    except Exception as e:
-                        results.append({
-                            'old_name': item['old_name'],
-                            'new_name': item['new_name'],
-                            'success': False,
-                            'error': str(e)
-                        })
-                        logger.error(f"Erreur renommage: {e}")
-            
-            return True, results, ""
-        
-        except Exception as e:
-            logger.error(f"Erreur lors du renommage: {e}")
-            return False, [], str(e)
+    def execute_plan(series_path: str, plan: List[Dict]) -> List[Dict]:
+        """Renomme les fichiers du plan dans series_path.
 
+        Deux passes (vers des noms temporaires, puis vers les noms finaux) pour
+        permettre les échanges de noms à l'intérieur du lot. Un fichier dont le
+        nom final est déjà pris par un fichier hors du lot n'est pas renommé.
+        """
+        base = Path(series_path)
+        results = []
+        batch_old = {item['old_name'] for item in plan if not item.get('error')}
+        staged = []
 
-def extract_volume_number(filename: str) -> int:
-    """
-    Extrait le numéro de volume d'un nom de fichier
-    
-    Args:
-        filename: Nom du fichier (sans extension)
-    
-    Returns:
-        Numéro de volume ou None
-    """
-    # Chercher un pattern comme "Vol 1", "Volume 1", "V1", etc.
-    patterns = [
-        r'[Vv](?:ol(?:ume)?)?\.?\s*(\d+)',  # V1, Vol 1, Volume 1
-        r'(\d+)\s*(?:tomes?|volumes?)',      # 1 tome, 2 volumes
-        r'^(\d+)',                            # Commence par un nombre
-    ]
-    
-    for pattern in patterns:
-        match = re.search(pattern, filename, re.IGNORECASE)
-        if match:
+        for idx, item in enumerate(plan):
+            result = {'old_name': item['old_name'], 'new_name': item['new_name'], 'success': False}
+            results.append(result)
+            if item.get('error'):
+                result['error'] = item['error']
+                continue
+            if item['old_name'] == item['new_name']:
+                result.update(success=True, unchanged=True)
+                continue
+            old_path = base / item['old_name']
+            new_path = base / item['new_name']
+            if not old_path.is_file():
+                result['error'] = 'Fichier introuvable'
+                continue
+            if new_path.exists() and item['new_name'] not in batch_old:
+                result['error'] = 'Fichier destination existe déjà'
+                continue
+            tmp_path = base / f".renaming-{idx}-{item['old_name']}"
             try:
-                return int(match.group(1))
-            except (ValueError, IndexError):
-                pass
-    
-    return None
+                old_path.rename(tmp_path)
+            except OSError as e:
+                result['error'] = str(e)
+                continue
+            staged.append((result, old_path, tmp_path, new_path))
+
+        for result, old_path, tmp_path, new_path in staged:
+            try:
+                if new_path.exists():
+                    raise FileExistsError('Fichier destination existe déjà')
+                tmp_path.rename(new_path)
+                result['success'] = True
+                logger.info(f"Fichier renommé: {result['old_name']} -> {result['new_name']}")
+            except OSError as e:
+                result['error'] = str(e)
+                try:
+                    tmp_path.rename(old_path)
+                except OSError as restore_error:
+                    result['error'] += f" (fichier resté sous le nom {tmp_path.name} : {restore_error})"
+                logger.error(f"Erreur renommage {result['old_name']}: {e}")
+
+        return results

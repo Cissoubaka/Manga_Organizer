@@ -30,7 +30,7 @@ class ActivityAnalytics:
                         date_key = (now - timedelta(days=days_ago)).strftime('%Y-%m-%d')
                         if action_filter is None or log.get('action') == action_filter:
                             trend[date_key] += 1
-                except:
+                except Exception:
                     pass
             
             # Fill in missing dates with 0
@@ -40,7 +40,7 @@ class ActivityAnalytics:
                 result[date_key] = trend.get(date_key, 0)
             
             return dict(sorted(result.items()))
-        except Exception as e:
+        except Exception:
             return {}
     
     @staticmethod
@@ -56,7 +56,7 @@ class ActivityAnalytics:
                     user_counts[username] += 1
             
             return dict(user_counts.most_common(limit))
-        except Exception as e:
+        except Exception:
             return {}
     
     @staticmethod
@@ -77,7 +77,7 @@ class ActivityAnalytics:
                         if days_ago < days:
                             date_key = (now - timedelta(days=days_ago)).strftime('%Y-%m-%d')
                             stats[date_key] += 1
-                except:
+                except Exception:
                     pass
             
             # Fill in missing dates
@@ -87,7 +87,7 @@ class ActivityAnalytics:
                 result[date_key] = stats.get(date_key, 0)
             
             return dict(sorted(result.items()))
-        except Exception as e:
+        except Exception:
             return {}
     
     @staticmethod
@@ -103,7 +103,7 @@ class ActivityAnalytics:
                     ip_counts[ip] += 1
             
             return dict(ip_counts.most_common(limit))
-        except Exception as e:
+        except Exception:
             return {}
     
     @staticmethod
@@ -131,7 +131,7 @@ class ActivityAnalytics:
                     stats['user_deletions'] += 1
             
             return stats
-        except Exception as e:
+        except Exception:
             return {
                 'total_events': 0,
                 'failed_logins': 0,
@@ -158,7 +158,7 @@ class ActivityAnalytics:
                 })
             
             return activity
-        except Exception as e:
+        except Exception:
             return []
     
     @staticmethod
@@ -181,7 +181,7 @@ class ActivityAnalytics:
                     actions['Other'] += 1
             
             return dict(actions)
-        except Exception as e:
+        except Exception:
             return {}
 
 
@@ -209,7 +209,7 @@ class AlertSystem:
                     if (now - log_date).total_seconds() < minutes * 60:
                         if 'Tentative de connexion échouée' in log.get('action', ''):
                             recent_failures += 1
-                except:
+                except Exception:
                     pass
             
             if recent_failures >= AlertSystem.THRESHOLDS['failed_logins_per_minute']:
@@ -222,22 +222,18 @@ class AlertSystem:
                 }
             
             return {'alert': False}
-        except Exception as e:
+        except Exception:
             return {'alert': False}
     
     @staticmethod
     def check_blocked_ips():
         """Check if multiple IPs are blocked"""
         try:
-            from middleware import IPBlocker
             
             # Get all blocks
             blocked_count = 0
-            failed_attempts_file = os.path.join(
-                os.environ.get('DATA_DIR', './data'), 
-                'rate_limits', 
-                'failed_attempts.json'
-            )
+            from paths import data_path
+            failed_attempts_file = data_path('rate_limits', 'failed_attempts.json')
             
             if os.path.exists(failed_attempts_file):
                 with open(failed_attempts_file, 'r') as f:
@@ -256,7 +252,7 @@ class AlertSystem:
                 }
             
             return {'alert': False}
-        except Exception as e:
+        except Exception:
             return {'alert': False}
 
 
@@ -285,7 +281,7 @@ class ReportGenerator:
                 date_from = datetime.fromisoformat(filters['date_from'])
                 filtered = [l for l in filtered 
                            if datetime.fromisoformat(l.get('timestamp', '')) >= date_from]
-            except:
+            except Exception:
                 pass
         
         if 'date_to' in filters and filters['date_to']:
@@ -293,7 +289,7 @@ class ReportGenerator:
                 date_to = datetime.fromisoformat(filters['date_to'])
                 filtered = [l for l in filtered 
                            if datetime.fromisoformat(l.get('timestamp', '')) <= date_to]
-            except:
+            except Exception:
                 pass
         
         return filtered
@@ -315,7 +311,7 @@ class ReportGenerator:
                 'actions': actions,
                 'levels': levels
             }
-        except Exception as e:
+        except Exception:
             return {
                 'usernames': [],
                 'ips': [],

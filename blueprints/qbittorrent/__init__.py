@@ -6,4 +6,4 @@ qbittorrent_bp = Blueprint(
     url_prefix='/api/qbittorrent'
 )
 
-from . import routes
+from . import routes  # noqa: F401  (enregistre les routes)

@@ -2,6 +2,14 @@
 .git
 .gitignore
 
+# 🔐 SÉCURITÉ : secrets et données locales (jamais dans l'image)
+# Les données sont montées au runtime via le volume ./data:/app/data
+.env
+.env.*
+!.env.example
+data/
+reset_admin_password.py
+
 # Python
 __pycache__
 *.py[cod]
@@ -14,6 +22,8 @@ venv/
 *.egg-info/
 dist/
 build/
+.pytest_cache
+.ruff_cache
 
 # IDE
 .vscode
@@ -26,16 +36,9 @@ build/
 .DS_Store
 Thumbs.db
 
-# Données
-data/*.db
-data/*.db.old
-data/emule_config.json
-data/ebdz_config.json
-data/prowlarr_config.json
-
 # Autres
 .dockerignore
 Dockerfile
-docker-compose.yml
+docker-compose*.yml
 *.md
 *.log

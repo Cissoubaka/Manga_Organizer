@@ -3,29 +3,39 @@ Module de chiffrement pour les données sensibles
 """
 import os
 from cryptography.fernet import Fernet
-import base64
+
+from paths import DATA_DIR, data_path
 
 # Fichier où stocker la clé de chiffrement
-ENCRYPTION_KEY_FILE = './data/.encryption_key'
+ENCRYPTION_KEY_FILE = data_path('.encryption_key')
 
 
 def ensure_encryption_key():
-    """Assure qu'une clé de chiffrement existe, la crée sinon"""
-    os.makedirs('./data', exist_ok=True)
+    """Assure qu'une clé de chiffrement existe (lisible par le seul propriétaire)"""
+    os.makedirs(DATA_DIR, exist_ok=True)
     
     if not os.path.exists(ENCRYPTION_KEY_FILE):
         key = Fernet.generate_key()
-        with open(ENCRYPTION_KEY_FILE, 'wb') as f:
+        fd = os.open(ENCRYPTION_KEY_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, 'wb') as f:
             f.write(key)
         print("✓ Clé de chiffrement générée et sauvegardée")
     else:
         print("✓ Clé de chiffrement existante trouvée")
+    
+    # Restreindre les droits des fichiers sensibles créés avant cette règle
+    for sensitive in (ENCRYPTION_KEY_FILE, data_path('users.json')):
+        try:
+            if os.path.exists(sensitive) and os.stat(sensitive).st_mode & 0o077:
+                os.chmod(sensitive, 0o600)
+        except OSError:
+            pass
 
 
 def load_encryption_key():
     """Charge la clé de chiffrement"""
     if not os.path.exists(ENCRYPTION_KEY_FILE):
-        raise FileNotFoundError(f"Clé de chiffrement non trouvée. Exécutez ensure_encryption_key()")
+        raise FileNotFoundError("Clé de chiffrement non trouvée. Exécutez ensure_encryption_key()")
     
     with open(ENCRYPTION_KEY_FILE, 'rb') as f:
         return f.read()

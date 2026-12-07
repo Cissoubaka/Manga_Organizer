@@ -150,39 +150,39 @@ function calculateSeriesBadge(series) {
         missing: '#3b82f6'      // bleu
     };
     
-    const hasNautiljonInfo = series.nautiljon_total_volumes;
+    const hasMangaBakaInfo = series.mangabaka_total_volumes;
     const hasMissingVolumes = series.missing_volumes && series.missing_volumes.length > 0;
-    const isNautiljonComplete = series.nautiljon_status && (
-        series.nautiljon_status.toLowerCase().includes('terminé') || 
-        series.nautiljon_status.toLowerCase().includes('termin')
+    const isMangaBakaComplete = series.mangabaka_status && (
+        series.mangabaka_status.toLowerCase().includes('terminé') || 
+        series.mangabaka_status.toLowerCase().includes('termin')
     );
-    const isNautiljonOngoing = series.nautiljon_status && 
-        series.nautiljon_status.toLowerCase().includes('en cours');
-    const volumesMatch = hasNautiljonInfo && series.total_volumes === series.nautiljon_total_volumes;
-    const volumesDontMatch = hasNautiljonInfo && series.total_volumes !== series.nautiljon_total_volumes;
+    const isMangaBakaOngoing = series.mangabaka_status && 
+        series.mangabaka_status.toLowerCase().includes('en cours');
+    const volumesMatch = hasMangaBakaInfo && series.total_volumes === series.mangabaka_total_volumes;
+    const volumesDontMatch = hasMangaBakaInfo && series.total_volumes !== series.mangabaka_total_volumes;
     
     // Logique des badges - IMPORTANT: Checker "Manquant" AVANT "Finie" pour donner la priorité aux volumes manquants
-    // 2. "Manquant" : série terminée sur Nautiljon ET volumes manquants
-    if (isNautiljonComplete && hasMissingVolumes) {
+    // 2. "Manquant" : série terminée sur MangaBaka ET volumes manquants
+    if (isMangaBakaComplete && hasMissingVolumes) {
         return 'missing';
     }
     
-    // 1. "Finie" : volumes locaux = volumes Nautiljon ET série terminée sur Nautiljon ET pas de manquants
-    if (volumesMatch && isNautiljonComplete && !hasMissingVolumes) {
+    // 1. "Finie" : volumes locaux = volumes MangaBaka ET série terminée sur MangaBaka ET pas de manquants
+    if (volumesMatch && isMangaBakaComplete && !hasMissingVolumes) {
         return 'complete';
     }
     
-    // 3. "Incomplet" : volumes manquants ET série pas terminée sur Nautiljon
-    if (hasMissingVolumes && !isNautiljonComplete) {
+    // 3. "Incomplet" : volumes manquants ET série pas terminée sur MangaBaka
+    if (hasMissingVolumes && !isMangaBakaComplete) {
         return 'incomplete';
     }
     
-    // 4. "En cours" : (volumes ne correspondent pas) OU (série en cours sur Nautiljon)
-    if (volumesDontMatch || isNautiljonOngoing) {
+    // 4. "En cours" : (volumes ne correspondent pas) OU (série en cours sur MangaBaka)
+    if (volumesDontMatch || isMangaBakaOngoing) {
         return 'ongoing';
     }
     
-    // Pas de badge si pas d'info Nautiljon
+    // Pas de badge si pas d'info MangaBaka
     return 'none';
 }
 

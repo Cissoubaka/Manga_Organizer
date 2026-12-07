@@ -65,7 +65,7 @@ async function loadLibraryData() {
         displaySeries(series);
     } catch (error) {
         console.error('Erreur dans loadLibraryData:', error);
-        grid.innerHTML = `<div class="no-data"><h3>Erreur de chargement</h3><p>${error.message}</p></div>`;
+        grid.innerHTML = `<div class="no-data"><h3>Erreur de chargement</h3><p>${escapeHtml(error.message)}</p></div>`;
     }
 }
 
@@ -100,9 +100,9 @@ function displaySeries(series) {
                 <div class="series-title">${escapeHtml(s.title)}</div>
                 ${badge}
             </div>
-            ${s.nautiljon_total_volumes ? `
+            ${s.mangabaka_total_volumes ? `
                 <div class="series-info" style="color: #667eea; font-weight: 500;">
-                    🌊 ${s.nautiljon_total_volumes} volumes (Nautiljon)
+                    🌊 ${s.mangabaka_total_volumes} volumes (MangaBaka)
                 </div>
             ` : ''}
             <div class="series-info">📖 ${s.total_volumes} volume(s) local</div>
@@ -121,31 +121,31 @@ function displaySeries(series) {
 
 // Fonction utilitaire pour déterminer le statut d'une série (pour le filtre)
 function getSeriesStatus(series) {
-    const hasNautiljonInfo = series.nautiljon_total_volumes;
+    const hasMangaBakaInfo = series.mangabaka_total_volumes;
     const hasMissingVolumes = series.missing_volumes && series.missing_volumes.length > 0;
-    const isNautiljonComplete = series.nautiljon_status && (
-        series.nautiljon_status.toLowerCase().includes('terminé') || 
-        series.nautiljon_status.toLowerCase().includes('termin')
+    const isMangaBakaComplete = series.mangabaka_status && (
+        series.mangabaka_status.toLowerCase().includes('terminé') || 
+        series.mangabaka_status.toLowerCase().includes('termin')
     );
-    const isNautiljonOngoing = series.nautiljon_status && 
-        series.nautiljon_status.toLowerCase().includes('en cours');
-    const volumesMatch = hasNautiljonInfo && series.total_volumes === series.nautiljon_total_volumes;
-    const volumesDontMatch = hasNautiljonInfo && series.total_volumes !== series.nautiljon_total_volumes;
+    const isMangaBakaOngoing = series.mangabaka_status && 
+        series.mangabaka_status.toLowerCase().includes('en cours');
+    const volumesMatch = hasMangaBakaInfo && series.total_volumes === series.mangabaka_total_volumes;
+    const volumesDontMatch = hasMangaBakaInfo && series.total_volumes !== series.mangabaka_total_volumes;
     
     // Pour le FILTRE, seule "Finie" (vraiment finie, sans manquants) est "completed"
     // Toutes les autres (Manquant, Incomplet, En cours) sont "ongoing"
     
-    // "Finie" : volumes locaux = volumes Nautiljon ET série terminée sur Nautiljon ET pas de manquants
-    if (volumesMatch && isNautiljonComplete && !hasMissingVolumes) {
+    // "Finie" : volumes locaux = volumes MangaBaka ET série terminée sur MangaBaka ET pas de manquants
+    if (volumesMatch && isMangaBakaComplete && !hasMissingVolumes) {
         return 'completed';
     }
     
     // Tout le reste est "ongoing"
-    if (hasMissingVolumes || volumesDontMatch || isNautiljonOngoing) {
+    if (hasMissingVolumes || volumesDontMatch || isMangaBakaOngoing) {
         return 'ongoing';
     }
     
-    // Si pas d'info Nautiljon, considérer comme "unknown"
+    // Si pas d'info MangaBaka, considérer comme "unknown"
     return 'unknown';
 }
 
@@ -159,39 +159,39 @@ function calculateSeriesBadge(series) {
         missing: '#3b82f6'      // bleu
     };
     
-    const hasNautiljonInfo = series.nautiljon_total_volumes;
+    const hasMangaBakaInfo = series.mangabaka_total_volumes;
     const hasMissingVolumes = series.missing_volumes && series.missing_volumes.length > 0;
-    const isNautiljonComplete = series.nautiljon_status && (
-        series.nautiljon_status.toLowerCase().includes('terminé') || 
-        series.nautiljon_status.toLowerCase().includes('termin')
+    const isMangaBakaComplete = series.mangabaka_status && (
+        series.mangabaka_status.toLowerCase().includes('terminé') || 
+        series.mangabaka_status.toLowerCase().includes('termin')
     );
-    const isNautiljonOngoing = series.nautiljon_status && 
-        series.nautiljon_status.toLowerCase().includes('en cours');
-    const volumesMatch = hasNautiljonInfo && series.total_volumes === series.nautiljon_total_volumes;
-    const volumesDontMatch = hasNautiljonInfo && series.total_volumes !== series.nautiljon_total_volumes;
+    const isMangaBakaOngoing = series.mangabaka_status && 
+        series.mangabaka_status.toLowerCase().includes('en cours');
+    const volumesMatch = hasMangaBakaInfo && series.total_volumes === series.mangabaka_total_volumes;
+    const volumesDontMatch = hasMangaBakaInfo && series.total_volumes !== series.mangabaka_total_volumes;
     
     // Logique des badges - IMPORTANT: Checker "Manquant" AVANT "Finie" pour donner la priorité aux volumes manquants
-    // 2. "Manquant" : série terminée sur Nautiljon ET volumes manquants
-    if (isNautiljonComplete && hasMissingVolumes) {
+    // 2. "Manquant" : série terminée sur MangaBaka ET volumes manquants
+    if (isMangaBakaComplete && hasMissingVolumes) {
         return `<span class="series-badge" style="background: ${colors.missing}; color: white;">📚 Manquant</span>`;
     }
     
-    // 1. "Finie" : volumes locaux = volumes Nautiljon ET série terminée sur Nautiljon
-    if (volumesMatch && isNautiljonComplete) {
+    // 1. "Finie" : volumes locaux = volumes MangaBaka ET série terminée sur MangaBaka
+    if (volumesMatch && isMangaBakaComplete) {
         return `<span class="series-badge" style="background: ${colors.complete}; color: white;">✅ Finie</span>`;
     }
     
-    // 3. "Incomplet" : volumes manquants ET série pas terminée sur Nautiljon
-    if (hasMissingVolumes && !isNautiljonComplete) {
+    // 3. "Incomplet" : volumes manquants ET série pas terminée sur MangaBaka
+    if (hasMissingVolumes && !isMangaBakaComplete) {
         return `<span class="series-badge" style="background: ${colors.incomplete}; color: white;">⚠️ Incomplet</span>`;
     }
     
-    // 4. "En cours" : (volumes ne correspondent pas) OU (série en cours sur Nautiljon)
-    if (volumesDontMatch || isNautiljonOngoing) {
+    // 4. "En cours" : (volumes ne correspondent pas) OU (série en cours sur MangaBaka)
+    if (volumesDontMatch || isMangaBakaOngoing) {
         return `<span class="series-badge" style="background: ${colors.ongoing}; color: white;">🔄 En cours</span>`;
     }
     
-    // Pas de badge si pas d'info Nautiljon
+    // Pas de badge si pas d'info MangaBaka
     return '';
 }
 
@@ -206,7 +206,7 @@ function filterSeries() {
     }
     
     if (showOnlyUnenriched) {
-        filtered = filtered.filter(s => !s.nautiljon_url);
+        filtered = filtered.filter(s => !s.mangabaka_url);
     }
     
     // Utiliser la fonction getSeriesStatus pour cohérence avec les badges
@@ -291,17 +291,12 @@ async function scanLibrary(passedLibraryId) {
         button.textContent = '⏳ Scan en cours...';
         
         try {
-            const response = await fetch(`/api/scan/${libId}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({})
+            const data = await MangaBakaAPI.startScanAndWait(libId, st => {
+                if (st.message) button.textContent = '⏳ Scan en cours...';
             });
             
-            const data = await response.json();
-            
             if (data.success) {
-                alert(`✅ Scan terminé !\n${data.series_count} séries trouvées.\n\n💡 Utilisez le bouton "Enrichir la bibliothèque" pour récupérer les infos Nautiljon`);
-                await loadLibraryData();
+                alert(`✅ Scan terminé !\n${data.series_count} séries trouvées.\n\n💡 Utilisez le bouton "Enrichir la bibliothèque" pour récupérer les infos MangaBaka`);
                 await loadLibraryData();
             } else {
                 alert('❌ Erreur: ' + (data.error || 'Erreur inconnue'));
@@ -319,8 +314,7 @@ async function scanLibrary(passedLibraryId) {
         }
 
         try {
-            const response = await fetch(`/api/scan/${libId}`);
-            const data = await response.json();
+            const data = await MangaBakaAPI.startScanAndWait(libId);
 
             if (data.success) {
                 alert(`✅ Scan terminé ! ${data.series_count} séries trouvées.`);
@@ -390,7 +384,7 @@ async function toggleOneshot(seriesId) {
 }
 
 async function enrichAllSeries() {
-    if (!confirm('Enrichir toutes les séries sans infos Nautiljon?\n\nCette opération peut prendre du temps...')) {
+    if (!confirm('Enrichir toutes les séries sans infos MangaBaka?\n\nCette opération peut prendre du temps...')) {
         return;
     }
     
@@ -406,12 +400,27 @@ async function enrichAllSeries() {
         
         const data = await response.json();
         
-        if (data.success) {
-            alert(`✅ Enrichissement terminé!\n${data.enriched_count} séries enrichies\n${data.failed_count} non trouvées`);
-            await loadLibraryData();
-        } else {
+        if (!data.success) {
             alert('❌ Erreur: ' + (data.error || 'Erreur inconnue'));
+            return;
         }
+        if (!data.started) {
+            alert('ℹ️ ' + (data.message || 'Aucune série à enrichir'));
+            return;
+        }
+        
+        // Tâche de fond : suivre la progression (environ 2 s par série)
+        const state = await MangaBakaAPI.waitForTask(st => {
+            if (st.total) button.textContent = `⏳ Enrichissement ${st.done}/${st.total}...`;
+        });
+        
+        if (state.error) {
+            alert('❌ Erreur: ' + state.error);
+        } else {
+            const r = state.result || {};
+            alert(`✅ Enrichissement terminé!\n${r.enriched_count} séries enrichies\n${r.failed_count} non trouvées`);
+        }
+        await loadLibraryData();
     } catch (error) {
         alert('❌ Erreur de connexion: ' + error.message);
     } finally {
@@ -442,63 +451,57 @@ async function viewSeries(seriesId) {
         // Sauvegarder le titre de la série pour la recherche
         currentSeriesTitle = data.title;
 
-        // ===== SECTION NAUTILJON =====
-        let nautiljonHtml = '';
-        if (data.nautiljon && data.nautiljon.url) {
-            nautiljonHtml = `
+        // ===== SECTION MANGABAKA =====
+        let mangabakaHtml = '';
+        if (data.mangabaka && data.mangabaka.url) {
+            mangabakaHtml = `
                 <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
                     <div style="display: flex; justify-content: space-between; align-items: start; gap: 20px;">
-                        ${data.nautiljon.cover_path ? `
+                        ${data.mangabaka.cover_path ? `
                             <div style="flex-shrink: 0;">
-                                <img src="/${data.nautiljon.cover_path}" alt="${data.title}" style="max-width: 120px; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.3);">
+                                <img src="/${escapeHtml(data.mangabaka.cover_path)}" alt="${escapeHtml(data.title)}" style="max-width: 120px; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.3);">
                             </div>
                         ` : ''}
                         <div>
-                            <h3 style="margin: 0 0 15px 0;">🌊 Informations Nautiljon</h3>
+                            <h3 style="margin: 0 0 15px 0;">🌊 Informations MangaBaka</h3>
                             <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; font-size: 0.95em;">
-                                ${data.nautiljon.total_volumes ? `
+                                ${data.mangabaka.total_volumes ? `
                                     <div>
                                         <strong>Volumes Totaux:</strong>
-                                        <div>${data.nautiljon.total_volumes}</div>
+                                        <div>${data.mangabaka.total_volumes}</div>
                                     </div>
                                 ` : ''}
-                                ${data.nautiljon.french_volumes ? `
-                                    <div>
-                                        <strong>Tomes Français:</strong>
-                                        <div>${data.nautiljon.french_volumes}</div>
-                                    </div>
-                                ` : ''}
-                                ${data.nautiljon.editor ? `
+                                ${data.mangabaka.editor ? `
                                     <div style="grid-column: 1/-1;">
                                         <strong>Éditeur:</strong>
-                                        <div>${data.nautiljon.editor}</div>
+                                        <div>${escapeHtml(data.mangabaka.editor)}</div>
                                     </div>
                                 ` : ''}
-                                ${data.nautiljon.mangaka ? `
+                                ${data.mangabaka.mangaka ? `
                                     <div style="grid-column: 1/-1;">
                                         <strong>Mangaka:</strong>
-                                        <div>${data.nautiljon.mangaka}</div>
+                                        <div>${escapeHtml(data.mangabaka.mangaka)}</div>
                                     </div>
                                 ` : ''}
-                                ${data.nautiljon.status ? `
+                                ${data.mangabaka.status ? `
                                     <div>
                                         <strong>Statut:</strong>
-                                        <div>${data.nautiljon.status}</div>
+                                        <div>${data.mangabaka.status}</div>
                                     </div>
                                 ` : ''}
-                                ${data.nautiljon.year_start ? `
+                                ${data.mangabaka.year_start ? `
                                     <div>
                                         <strong>Années:</strong>
-                                        <div>${data.nautiljon.year_start}${data.nautiljon.year_end ? ` - ${data.nautiljon.year_end}` : ''}</div>
+                                        <div>${data.mangabaka.year_start}${data.mangabaka.year_end ? ` - ${data.mangabaka.year_end}` : ''}</div>
                                     </div>
                                 ` : ''}
                             </div>
                         </div>
                         <div style="display: flex; flex-direction: column; gap: 8px;">
-                            <a href="${data.nautiljon.url}" target="_blank" class="btn" style="background: white; color: #667eea; white-space: nowrap;">
-                                ↗️ Nautiljon
+                            <a href="${safeUrl(data.mangabaka.url)}" target="_blank" class="btn" style="background: white; color: #667eea; white-space: nowrap;">
+                                ↗️ MangaBaka
                             </a>
-                            <button class="btn" onclick="searchNautiljonManually(${seriesId}, ${data.library.id})" style="background: rgba(255,255,255,0.2); white-space: nowrap; font-size: 0.9em;">
+                            <button class="btn" onclick="searchMangaBakaManually(${seriesId}, ${data.library.id})" style="background: rgba(255,255,255,0.2); white-space: nowrap; font-size: 0.9em;">
                                 🔍 Chercher un autre titre
                             </button>
                             <button class="btn" onclick="scanSeries(${seriesId})" style="background: rgba(255,255,255,0.2); white-space: nowrap; font-size: 0.9em;">
@@ -515,14 +518,14 @@ async function viewSeries(seriesId) {
                 </div>
             `;
         } else {
-            nautiljonHtml = `
+            mangabakaHtml = `
                 <div style="background: #f3f4f6; padding: 15px; border-radius: 8px; margin-bottom: 20px; text-align: center;">
                     <p style="margin: 0;">
-                        ⚠️ Pas d'informations Nautiljon
+                        ⚠️ Pas d'informations MangaBaka
                         <button class="btn" onclick="enrichSeriesFromModal(${seriesId}, '${data.title.replace(/'/g, "\\'")}', event)">
                             ✨ Enrichir
                         </button>
-                        <button class="btn" onclick="searchNautiljonManually(${seriesId}, ${data.library.id})" style="background: #f59e0b;">
+                        <button class="btn" onclick="searchMangaBakaManually(${seriesId}, ${data.library.id})" style="background: #f59e0b;">
                             🔍 Chercher manuellement
                         </button>
                         <button class="btn" onclick="scanSeries(${seriesId})" style="background: #10b981;">
@@ -602,7 +605,7 @@ async function viewSeries(seriesId) {
         }
 
         modalBody.innerHTML = `
-            ${nautiljonHtml}
+            ${mangabakaHtml}
             <div class="modal-header">
                 <h2 class="modal-title">${escapeHtml(data.title)}</h2>
                 <p class="modal-subtitle">
@@ -654,7 +657,7 @@ async function viewSeries(seriesId) {
             });
         });
     } catch (error) {
-        modalBody.innerHTML = `<div class="no-data"><h3>Erreur</h3><p>${error.message}</p></div>`;
+        modalBody.innerHTML = `<div class="no-data"><h3>Erreur</h3><p>${escapeHtml(error.message)}</p></div>`;
     }
 }
 
@@ -665,9 +668,9 @@ async function enrichSeriesFromModal(seriesId, seriesTitle, evt) {
     btn.textContent = '⏳ Enrichissement...';
 
     try {
-        // Importe l'API Nautiljon si disponible
-        if (typeof NautiljonAPI !== 'undefined') {
-            const result = await NautiljonAPI.enrichSeries(seriesId, seriesTitle, 'title');
+        // Importe l'API MangaBaka si disponible
+        if (typeof MangaBakaAPI !== 'undefined') {
+            const result = await MangaBakaAPI.enrichSeries(seriesId, seriesTitle, 'title');
             
             if (result.success) {
                 btn.textContent = '✅ Enrichi!';
@@ -683,7 +686,7 @@ async function enrichSeriesFromModal(seriesId, seriesTitle, evt) {
         } else {
             btn.textContent = '❌ API non disponible';
             btn.disabled = false;
-            console.error('NautiljonAPI n\'est pas défini');
+            console.error('MangaBakaAPI n\'est pas défini');
         }
     } catch (error) {
         btn.textContent = '❌ Erreur';
@@ -692,10 +695,10 @@ async function enrichSeriesFromModal(seriesId, seriesTitle, evt) {
     }
 }
 
-// Fonction pour rechercher manuellement une série sur Nautiljon
-async function searchNautiljonManually(seriesId, libraryId) {
-    // Naviguer vers la page Nautiljon avec la bibliothèque et la série pré-sélectionnées
-    window.location.href = `/nautiljon?libraryId=${libraryId}&seriesId=${seriesId}`;
+// Fonction pour rechercher manuellement une série sur MangaBaka
+async function searchMangaBakaManually(seriesId, libraryId) {
+    // Naviguer vers la page MangaBaka avec la bibliothèque et la série pré-sélectionnées
+    window.location.href = `/mangabaka?libraryId=${libraryId}&seriesId=${seriesId}`;
 }
 
 async function searchMissingVolume(seriesTitle, volumeNumber) {
@@ -722,7 +725,7 @@ async function searchMissingVolume(seriesTitle, volumeNumber) {
                 </div>
                 <div class="no-data">
                     <h3>😕 Aucun résultat</h3>
-                    <p>Aucun lien ED2K trouvé pour ce volume dans la base de données</p>
+                    <p>Aucun résultat Prowlarr pour ce volume</p>
                     <button class="btn" onclick="closeSearchModal()" style="margin-top: 20px;">Fermer</button>
                 </div>
             `;
@@ -731,7 +734,7 @@ async function searchMissingVolume(seriesTitle, volumeNumber) {
         searchModalBody.innerHTML = `
             <div class="no-data">
                 <h3>❌ Erreur</h3>
-                <p>${error.message}</p>
+                <p>${escapeHtml(error.message)}</p>
                 <button class="btn" onclick="closeSearchModal()" style="margin-top: 20px;">Fermer</button>
             </div>
         `;
@@ -741,9 +744,7 @@ async function searchMissingVolume(seriesTitle, volumeNumber) {
 function displaySearchResults(seriesTitle, volumeNumber, results) {
     const searchModalBody = document.getElementById('search-modal-body');
     
-    // Séparer les résultats ED2K et Prowlarr
-    const ed2kResults = results.filter(r => r.source === 'ebdz');
-    const prowlarrResults = results.filter(r => r.source === 'prowlarr');
+    const prowlarrResults = results;
     
     let html = `
         <div class="search-header">
@@ -751,80 +752,6 @@ function displaySearchResults(seriesTitle, volumeNumber, results) {
             <p style="color: #666; margin-top: 10px;">${results.length} résultat(s) trouvé(s)</p>
         </div>
     `;
-
-    // ===== SECTION ED2K =====
-    if (ed2kResults.length > 0) {
-        // Regrouper par thread
-        const grouped = {};
-        ed2kResults.forEach(result => {
-            if (!grouped[result.thread_id]) {
-                grouped[result.thread_id] = {
-                    title: result.thread_title,
-                    url: result.thread_url,
-                    category: result.forum_category,
-                    cover_image: result.cover_image,
-                    description: result.description,
-                    links: []
-                };
-            }
-            grouped[result.thread_id].links.push(result);
-        });
-
-        html += `
-            <div style="margin-top: 30px; padding: 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 8px; margin-bottom: 20px;">
-                <h3 style="margin: 0 0 15px 0;">📚 Résultats eMule (${ed2kResults.length})</h3>
-            </div>
-        `;
-
-        for (const threadId in grouped) {
-            const thread = grouped[threadId];
-            
-            html += `
-                <div class="result-card" style="margin-top: 20px;">
-                    <div class="cover-container">
-                        ${thread.cover_image ? 
-                            `<img src="/covers/${thread.cover_image.replace('covers/', '')}" class="cover-image" alt="Couverture">` 
-                            : '<div class="cover-image" style="background: #e0e0e0; display: flex; align-items: center; justify-content: center; color: #999;">Pas de couverture</div>'
-                        }
-                    </div>
-                    <div class="result-content">
-                        <div class="result-title">${thread.title}</div>
-                        <span class="result-category">${thread.category || 'Non catégorisé'}</span>
-                        
-                        ${thread.description ? 
-                            `<div class="description">${thread.description}</div>` 
-                            : ''
-                        }
-                        
-                        <div class="file-info">
-            `;
-
-            thread.links.forEach((link, index) => {
-                const volumeDisplay = link.volume ? `<div class="volume-badge">Vol. ${link.volume}</div>` : '';
-                const decodedFilename = decodeFilename(link.filename);
-                
-                html += `
-                    <div class="file-item">
-                        <div style="display: flex; align-items: center; gap: 10px; flex: 1;">
-                            ${volumeDisplay}
-                            <div class="file-name" title="${decodedFilename}">${decodedFilename}</div>
-                        </div>
-                        <div class="file-size">${formatBytes(link.filesize)}</div>
-                        <button class="copy-button" onclick="copyLink('${escapeForAttribute(link.link)}', this)">📋 Copier</button>
-                        <button class="add-button" onclick="addToEmule('${escapeForAttribute(link.link)}', this)" id="add-search-${threadId}-${index}">
-                            ⬇️ Ajouter
-                        </button>
-                    </div>
-                `;
-            });
-
-            html += `
-                        </div>
-                    </div>
-                </div>
-            `;
-        }
-    }
 
     // ===== SECTION PROWLARR =====
     if (prowlarrResults.length > 0) {
@@ -891,7 +818,7 @@ function displaySearchResults(seriesTitle, volumeNumber, results) {
         html += `
             <div class="no-data">
                 <h3>😕 Aucun résultat</h3>
-                <p>Aucun lien trouvé pour ce volume dans ED2K ou Prowlarr</p>
+                <p>Aucun lien trouvé pour ce volume dans Prowlarr</p>
             </div>
         `;
     }
@@ -1011,7 +938,7 @@ function escapeHtml(text) {
         '"': '&quot;',
         "'": '&#039;'
     };
-    return text.replace(/[&<>"']/g, m => map[m]);
+    return String(text ?? '').replace(/[&<>"']/g, m => map[m]);
 }
 
 /**
@@ -1038,10 +965,13 @@ async function loadAndDisplayTags(seriesId) {
                 const tagElement = document.createElement('span');
                 tagElement.className = 'tag-badge';
                 tagElement.style.cssText = 'display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; background: #dbeafe; color: #1e40af; border-radius: 12px; font-size: 0.85em; font-weight: 500; border: 1px solid #93c5fd;';
-                tagElement.innerHTML = `
-                    ${escapeHtml(tag)}
-                    <button onclick="removeTagFromSeries(${seriesId}, '${tag.replace(/'/g, "\\'")}', event)" style="background: none; border: none; color: #1e40af; cursor: pointer; font-weight: bold; padding: 0; margin-left: 3px;">×</button>
-                `;
+                // Construction DOM : le tag n'est jamais interprété comme du HTML/JS
+                tagElement.appendChild(document.createTextNode(tag));
+                const removeBtn = document.createElement('button');
+                removeBtn.textContent = '×';
+                removeBtn.style.cssText = 'background: none; border: none; color: #1e40af; cursor: pointer; font-weight: bold; padding: 0; margin-left: 3px;';
+                removeBtn.addEventListener('click', (e) => removeTagFromSeries(seriesId, tag, e));
+                tagElement.appendChild(removeBtn);
                 tagsList.appendChild(tagElement);
             });
         } else {
@@ -1368,6 +1298,7 @@ async function updateRenamePreview() {
                             <div class="rename-preview-new">
                                 <span class="rename-preview-label">Après:</span>
                                 <code>${escapeHtml(item.new_name)}</code>
+                                ${item.error ? `<div style="color: #c33; font-size: 12px;">⚠️ ${escapeHtml(item.error)} — non renommé</div>` : ''}
                             </div>
                         </div>
                     `).join('')}
@@ -1477,7 +1408,7 @@ async function executeRename() {
         loadLibraryData();
         
     } catch (error) {
-        alert(`Erreur: ${error.message}`);
+        alert(`Erreur: ${escapeHtml(error.message)}`);
         btn.disabled = false;
         btn.textContent = '✅ Appliquer le renommage';
     }
@@ -1499,4 +1430,8 @@ if (libraryId) {
         loadLibraryInfo();
         loadLibraryData();
     });
+}
+function safeUrl(url) {
+    // N'autorise que les liens http(s)/magnet (jamais javascript:)
+    return /^(https?:\/\/|magnet:)/i.test(url || '') ? escapeHtml(url) : '#';
 }

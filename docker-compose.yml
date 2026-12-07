@@ -11,10 +11,15 @@ services:
       # Bibliothèque
       - /path/to/library/:/library
     environment:
-      - FLASK_ENV=development
-      - SECRET_KEY=${SECRET_KEY:-your-secret-key-change-this}
+      # Clé de session : laissez vide pour qu'une clé aléatoire soit générée
+      # et conservée dans data/.secret_key (les valeurs d'exemple sont refusées)
+      - SECRET_KEY=${SECRET_KEY:-}
       # Configuration aMule - adresse IP de la machine aMule
       - AMULE_HOST=${AMULE_HOST:-host.docker.internal}
+      # Derrière un reverse proxy (nginx, Traefik, Caddy...) : nombre de proxys
+      - TRUST_PROXY=${TRUST_PROXY:-0}
+      # true si l'application est servie en HTTPS (cookies « Secure »)
+      - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-false}
     restart: unless-stopped
     # Optionnel : limiter les ressources
     # deploy:

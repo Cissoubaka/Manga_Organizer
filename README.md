@@ -4,7 +4,7 @@
 
 Manga Organizer est une application web Flask permettant de gérer efficacement les collections de mangas numériques avec support pour :
 - 📖 Gestion multi-bibliothèques
-- 🔍 Recherche sur EBDZ.net (forum francophone)
+- 📇 Métadonnées des séries via l'API [MangaBaka](https://mangabaka.org) (statut, volumes, couvertures, auteurs)
 - 📥 Intégration aMule/eMule pour les téléchargements
 - 🎨 Interface web intuitive
 - 🔐 Chiffrement des données sensibles
@@ -174,18 +174,17 @@ AMULE_HOST=192.168.1.234
 4. **Test de connexion** :
    Cliquez sur le bouton "Test Connection" pour vérifier
 
-### Configuration EBDZ.net
+### Métadonnées MangaBaka
 
-1. **Accédez à** → `Settings` → `EBDZ.net Configuration`
+Les infos des séries (statut, nombre de volumes, éditeur, auteurs, couverture) viennent de l'API publique [MangaBaka](https://mangabaka.org/developers/api). Aucune clé API n'est nécessaire.
 
-2. **Paramètres** :
-   - **Username** : Votre pseudo EBDZ
-   - **Password** : Votre mot de passe EBDZ
-   - **Forums** : Sélectionner les sous-forums à scraper
+- **Bibliothèque** → bouton « Enrichir la bibliothèque » pour toutes les séries pas encore enrichies
+- **Page MangaBaka** → enrichissement série par série, avec choix manuel du bon résultat
+- **Découvrir** → recherche d'une nouvelle série sur MangaBaka, puis création du dossier
 
-3. **Scraper les forums** :
-   - Cliquer "Scrap Selected Forums" pour indexer les liens ED2K
-   - Les données seront stockées dans la base `ebdz.db`
+L'API limite la recherche à 30 requêtes par minute : l'application espace automatiquement ses appels.
+
+Données MangaBaka sous licence [CC BY-NC-SA 4.0](https://mangabaka.org/about/data-license) (usage personnel et non commercial, avec attribution).
 
 ### Configuration Prowlarr
 

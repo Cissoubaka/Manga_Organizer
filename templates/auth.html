@@ -144,6 +144,7 @@
             text-align: center;
         }
     </style>
+    <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
 </head>
 <body>
     <div class="login-container">
@@ -215,8 +216,13 @@
 
         // Récupérer le paramètre 'next' de l'URL
         function getNextUrl() {
-            const params = new URLSearchParams(window.location.search)
-            return params.get('next') || '/'
+            // N'accepte qu'un chemin relatif de ce site : ni URL absolue
+            // (redirection ouverte), ni javascript: (exécution de code)
+            const next = new URLSearchParams(window.location.search).get('next') || '/'
+            if (!next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) {
+                return '/'
+            }
+            return next
         }
 
         // Gérer la soumission du formulaire

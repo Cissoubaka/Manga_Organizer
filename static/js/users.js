@@ -155,7 +155,7 @@ function closeResetPwdModal() {
 function openDeleteModal(userId, username) {
     currentDeleteUserId = userId;
     document.getElementById('delete-message').innerHTML = `
-        Êtes-vous sûr de vouloir supprimer l'utilisateur <strong>${username}</strong> ?<br>
+        Êtes-vous sûr de vouloir supprimer l'utilisateur <strong>${escapeHtml(username)}</strong> ?<br>
         <span style="color: #f44336; font-size: 12px; margin-top: 10px; display: block;">
             Cette action est irréversible.
         </span>

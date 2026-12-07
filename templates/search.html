@@ -7,6 +7,7 @@
     <title>Recherche de liens ed2k</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style-search.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
 </head>
 <body>
     <div class="container">
@@ -17,7 +18,7 @@
             <a href="/discover" class="nav-link">🎯 Découvrir</a>
             <a href="/search" class="nav-link active">🔍 Recherche</a>
             <a href="/transfer" class="nav-link">↔️ Transfer</a>
-            <a href="/nautiljon" class="nav-link">🌊 Nautiljon</a>
+            <a href="/mangabaka" class="nav-link">🌊 MangaBaka</a>
             <a href="/missing-monitor" class="nav-link">📊 Surveillance</a>
             <a href="/settings" class="nav-link">⚙️ Configuration</a>
         </div>
@@ -26,8 +27,8 @@
 	    <header>
                 <div class="header-content">
                     <div class="header-left">
-                       <h1>🔍 Recherche ED2K</h1>
-                <p class="subtitle">Base de données de liens EmuleBDZ</p>
+                       <h1>🔍 Recherche</h1>
+                <p class="subtitle">Recherche de volumes sur les indexeurs Prowlarr</p>
                     </div>
                 </div>
             </header>
@@ -40,7 +41,7 @@
                     class="search-input" 
                     id="searchInput" 
                     placeholder="Rechercher un manga, anime, film..."
-                    onkeypress="if(event.key === 'Enter') searchEdzkLinks()"
+                    onkeypress="if(event.key === 'Enter') searchProwlarr()"
                 >
                 <input 
                     type="number" 
@@ -48,35 +49,10 @@
                     id="volumeInput" 
                     placeholder="Volume n°"
                     min="1"
-                    onkeypress="if(event.key === 'Enter') searchEdzkLinks()"
+                    onkeypress="if(event.key === 'Enter') searchProwlarr()"
                 >
-                <select class="category-select" id="categorySelect">
-                    <option value="">Toutes les catégories</option>
-                    {% for category in categories %}
-                    <option value="{{ category }}">{{ category }}</option>
-                    {% endfor %}
-                </select>
                 <div class="search-buttons-group">
-                    <button class="search-button" onclick="searchEdzkLinks()">🕸️ Recherche ebdz ed2k</button>
                     <button class="search-button search-button-prowlarr" onclick="searchProwlarr()">🔍 Recherche prowlarr</button>
-                </div>
-            </div>
-
-            {% if database_empty %}
-            <div class="alert alert-warning" style="margin-top: 20px; padding: 15px; background-color: #fff3cd; border: 1px solid #ffc107; border-radius: 5px; color: #856404;">
-                <strong>⚠️ Base de données vide</strong>
-                <p>Il faut d'abord scraper un forum pour pouvoir faire des recherches. Allez dans la <a href="/settings" style="color: #856404; font-weight: bold;">Configuration</a> pour lancer le scraping.</p>
-            </div>
-            {% endif %}
-
-            <div class="stats">
-                <div class="stat-item">
-                    <div class="stat-number" id="totalLinks">{{ total_links }}</div>
-                    <div class="stat-label">Liens totaux</div>
-                </div>
-                <div class="stat-item">
-                    <div class="stat-number" id="totalThreads">{{ total_threads }}</div>
-                    <div class="stat-label">Threads</div>
                 </div>
             </div>
         </div>

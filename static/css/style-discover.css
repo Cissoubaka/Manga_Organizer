@@ -177,7 +177,7 @@
 }
 
 /* =====================================================
-   Éléments de résultat Nautiljon
+   Éléments de résultat MangaBaka
    ===================================================== */
 
 .result-item {
@@ -511,7 +511,6 @@
 
 /* Source-specific result items */
 
-.ebdz-result-item,
 .prowlarr-result-item {
     background: var(--bg-light);
     border: 1px solid var(--border-color);
@@ -520,7 +519,6 @@
     margin-bottom: 10px;
 }
 
-.ebdz-result-item:last-child,
 .prowlarr-result-item:last-child {
     margin-bottom: 0;
 }

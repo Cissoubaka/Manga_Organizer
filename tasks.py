@@ -1,0 +1,113 @@
+"""
+Exécution des tâches lourdes, une seule à la fois.
+
+Scan de bibliothèque, enrichissement MangaBaka et import automatique sollicitent
+fortement le disque et la base SQLite. Lancés en parallèle sur un Raspberry Pi,
+ils se bloquent mutuellement sur le verrou d'écriture et peuvent saturer la
+machine. Ce module garantit qu'une seule tâche lourde tourne à un instant donné,
+et expose sa progression pour l'interface.
+
+Limite : l'état est en mémoire, donc valable pour un seul processus serveur
+(serveur Flask, waitress, ou gunicorn avec un seul worker).
+"""
+import threading
+import time
+import traceback
+
+_lock = threading.Lock()
+_state_lock = threading.Lock()
+_state = {
+    'running': False,
+    'name': None,
+    'label': None,
+    'started_at': None,
+    'finished_at': None,
+    'done': 0,
+    'total': None,
+    'message': None,
+    'result': None,
+    'error': None,
+}
+
+
+class TaskBusy(Exception):
+    """Une autre tâche lourde est déjà en cours"""
+
+    def __init__(self, label):
+        super().__init__(f"Une tâche est déjà en cours : {label}. Réessayez quand elle sera terminée.")
+        self.label = label
+
+
+def status():
+    """Copie de l'état courant (ou de la dernière tâche terminée)"""
+    with _state_lock:
+        return dict(_state)
+
+
+def progress(done=None, total=None, message=None):
+    """Met à jour la progression de la tâche en cours"""
+    with _state_lock:
+        if done is not None:
+            _state['done'] = done
+        if total is not None:
+            _state['total'] = total
+        if message is not None:
+            _state['message'] = message
+
+
+def _begin(name, label):
+    if not _lock.acquire(blocking=False):
+        raise TaskBusy(status().get('label') or 'tâche inconnue')
+    with _state_lock:
+        _state.update({
+            'running': True, 'name': name, 'label': label,
+            'started_at': time.time(), 'finished_at': None,
+            'done': 0, 'total': None, 'message': None,
+            'result': None, 'error': None,
+        })
+
+
+def _end(result=None, error=None):
+    with _state_lock:
+        _state.update({'running': False, 'finished_at': time.time(),
+                       'result': result, 'error': error})
+    _lock.release()
+
+
+class exclusive:
+    """Contexte synchrone : `with exclusive('scan', 'Scan de X'):` (lève TaskBusy)"""
+
+    def __init__(self, name, label):
+        self.name, self.label = name, label
+
+    def __enter__(self):
+        _begin(self.name, self.label)
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        _end(error=str(exc) if exc else None)
+        return False
+
+
+def run_in_background(name, label, func, *args, **kwargs):
+    """Lance func dans un thread si aucune tâche ne tourne (lève TaskBusy sinon).
+
+    La valeur retournée par func devient status()['result'].
+    """
+    _begin(name, label)
+
+    def runner():
+        try:
+            result = func(*args, **kwargs)
+        except Exception as e:
+            traceback.print_exc()
+            _end(error=str(e))
+        else:
+            _end(result=result)
+
+    thread = threading.Thread(target=runner, name=f'task-{name}', daemon=True)
+    try:
+        thread.start()
+    except Exception:
+        _end(error='Impossible de démarrer la tâche')
+        raise

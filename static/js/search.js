@@ -1,6 +1,5 @@
 let currentResults = [];
 let allResults = [];
-let currentSearchType = 'edzk'; // 'edzk' ou 'prowlarr'
 
 function formatBytes(bytes) {
     if (!bytes) return 'N/A';
@@ -21,57 +20,6 @@ function decodeFilename(filename) {
     }
 }
 
-async function searchEdzkLinks() {
-    const query = document.getElementById('searchInput').value;
-    const volume = document.getElementById('volumeInput').value;
-    const category = document.getElementById('categorySelect').value;
-    
-    if (!query && !volume && !category) {
-        alert('Veuillez entrer au moins un critère de recherche');
-        return;
-    }
-
-    currentSearchType = 'edzk';
-    const resultsDiv = document.getElementById('results');
-    resultsDiv.innerHTML = '<div class="loading">⏳ Recherche en cours...</div>';
-    
-    // Cacher la barre de filtrage pendant la recherche
-    document.getElementById('filterBox').style.display = 'none';
-
-    try {
-        const params = new URLSearchParams();
-        if (query) params.append('query', query);
-        if (volume) params.append('volume', volume);
-        if (category) params.append('category', category);
-
-        const response = await fetch(`/api/search?${params}`);
-        const data = await response.json();
-
-        // Vérifier s'il y a une erreur
-        if (data.error) {
-            resultsDiv.innerHTML = `
-                <div class="no-results">
-                    <h2>⚠️ ${data.error}</h2>
-                    <p><a href="/settings">Aller à la configuration pour scraper un forum</a></p>
-                </div>
-            `;
-            return;
-        }
-
-        allResults = data.results || [];
-        currentResults = allResults;
-        displayResults(currentResults);
-        
-        // Afficher la barre de filtrage si on a des résultats
-        if (allResults.length > 0) {
-            document.getElementById('filterBox').style.display = 'block';
-            updateFilterStats();
-        }
-    } catch (error) {
-        resultsDiv.innerHTML = '<div class="no-results"><h2>Erreur</h2><p>' + error + '</p></div>';
-    }
-}
-
 async function searchProwlarr() {
     const query = document.getElementById('searchInput').value;
     const volume = document.getElementById('volumeInput').value;
@@ -81,7 +29,6 @@ async function searchProwlarr() {
         return;
     }
 
-    currentSearchType = 'prowlarr';
     const resultsDiv = document.getElementById('results');
     resultsDiv.innerHTML = '<div class="loading">⏳ Recherche sur Prowlarr en cours...</div>';
     
@@ -100,7 +47,7 @@ async function searchProwlarr() {
         if (data.error) {
             resultsDiv.innerHTML = `
                 <div class="no-results">
-                    <h2>⚠️ ${data.error}</h2>
+                    <h2>⚠️ ${escapeHtml(data.error)}</h2>
                     <p><a href="/settings">Aller à la configuration pour configurer Prowlarr</a></p>
                 </div>
             `;
@@ -127,141 +74,29 @@ function filterResults() {
     if (!filterText) {
         currentResults = allResults;
     } else {
-        if (currentSearchType === 'edzk') {
-            currentResults = allResults.filter(result => {
-                const title = result.thread_title.toLowerCase();
-                const filename = decodeFilename(result.filename).toLowerCase();
-                const volume = result.volume ? result.volume.toString() : '';
-                const category = result.forum_category ? result.forum_category.toLowerCase() : '';
-                
-                return title.includes(filterText) || 
-                       filename.includes(filterText) || 
-                       volume.includes(filterText) ||
-                       category.includes(filterText);
-            });
-        } else {
-            currentResults = allResults.filter(result => {
-                const title = result.title.toLowerCase();
-                const indexer = result.indexer ? result.indexer.toLowerCase() : '';
-                
-                return title.includes(filterText) || 
-                       indexer.includes(filterText);
-            });
-        }
+        currentResults = allResults.filter(result => {
+            const title = result.title.toLowerCase();
+            const indexer = result.indexer ? result.indexer.toLowerCase() : '';
+            
+            return title.includes(filterText) || 
+                   indexer.includes(filterText);
+        });
     }
     
-    if (currentSearchType === 'edzk') {
-        displayResults(currentResults);
-    } else {
-        displayProwlarrResults(currentResults);
-    }
+    displayProwlarrResults(currentResults);
     updateFilterStats();
 }
 
 function clearFilter() {
     document.getElementById('filterInput').value = '';
     currentResults = allResults;
-    if (currentSearchType === 'edzk') {
-        displayResults(currentResults);
-    } else {
-        displayProwlarrResults(currentResults);
-    }
+    displayProwlarrResults(currentResults);
     updateFilterStats();
 }
 
 function updateFilterStats() {
     document.getElementById('filteredCount').textContent = currentResults.length;
     document.getElementById('totalCount').textContent = allResults.length;
-}
-
-function displayResults(results) {
-    const resultsDiv = document.getElementById('results');
-    
-    if (results.length === 0) {
-        resultsDiv.innerHTML = `
-            <div class="no-results">
-                <h2>😕 Aucun résultat</h2>
-                <p>Essayez avec d'autres mots-clés ou ajustez le filtre</p>
-            </div>
-        `;
-        return;
-    }
-
-    // Groupe les résultats par thread
-    const grouped = {};
-    results.forEach(result => {
-        if (!grouped[result.thread_id]) {
-            grouped[result.thread_id] = {
-                title: result.thread_title,
-                url: result.thread_url,
-                category: result.forum_category,
-                cover_image: result.cover_image,
-                description: result.description,
-                links: []
-            };
-        }
-        grouped[result.thread_id].links.push(result);
-    });
-
-    let html = '';
-    if (results.length > 1) {
-        html += `<button class="copy-all-button" onclick="copyAllLinks()">📋 Copier tous les liens (${results.length})</button>`;
-    }
-
-    for (const threadId in grouped) {
-        const thread = grouped[threadId];
-        
-        html += `
-            <div class="result-card">
-                <div class="cover-container">
-                    ${thread.cover_image ? 
-                        `<img src="/covers/${thread.cover_image.replace('covers/', '')}" class="cover-image" alt="Couverture">` 
-                        : '<div class="cover-image" style="background: #e0e0e0; display: flex; align-items: center; justify-content: center; color: #999;">Pas de couverture</div>'
-                    }
-                </div>
-                <div class="result-content">
-                    <div class="result-title">${thread.title}</div>
-                    <span class="result-category">${thread.category || 'Non catégorisé'}</span>
-                    
-                    ${thread.description ? 
-                        `<div class="description">${thread.description}</div>` 
-                        : ''
-                    }
-                    
-                    <div class="file-info">
-        `;
-
-        thread.links.forEach((link, index) => {
-            const volumeDisplay = link.volume ? `<div class="volume-badge">Vol. ${link.volume}</div>` : '';
-            // Décoder le nom de fichier pour l'affichage
-            const decodedFilename = decodeFilename(link.filename);
-            
-            html += `
-                <div class="file-item">
-                    <div style="display: flex; align-items: center; gap: 10px; flex: 1;">
-                        ${volumeDisplay}
-                        <div class="file-name" title="${decodedFilename}">${decodedFilename}</div>
-                    </div>
-                    <div class="file-size">${formatBytes(link.filesize)}</div>
-                    <button class="copy-button" onclick="copyLink('${escapeForAttribute(link.link)}', this)">📋 Copier</button>
-                    <button class="add-button" onclick="addToEmule('${escapeForAttribute(link.link)}', this)" id="add-${threadId}-${index}">
-                        ⬇️ Ajouter
-                    </button>
-                </div>
-            `;
-        });
-
-        html += `
-                    </div>
-                </div>
-            </div>
-        `;
-    }
-
-    resultsDiv.innerHTML = html;
-    
-    // Vérifie si aMule est activé pour afficher/cacher les boutons
-    checkEmuleStatus();
 }
 
 function displayProwlarrResults(results) {
@@ -304,17 +139,17 @@ function displayProwlarrResults(results) {
         if (result.tracker) {
             if (result.info_url) {
                 trackerBadge = `
-                    <a href="${result.info_url}" target="_blank" title="Voir sur ${result.tracker}" 
+                    <a href="${safeUrl(result.info_url)}" target="_blank" title="Voir sur ${escapeHtml(result.tracker)}" 
                        style="text-decoration: none; display: inline-block;">
                         <span style="background: #ff9800; color: white; padding: 4px 12px; border-radius: 5px; font-size: 0.9em; font-weight: 600;">
-                            🔗 ${result.tracker}
+                            🔗 ${escapeHtml(result.tracker)}
                         </span>
                     </a>
                 `;
             } else {
                 trackerBadge = `
                     <span style="background: #ff9800; color: white; padding: 4px 12px; border-radius: 5px; font-size: 0.9em; font-weight: 600;">
-                        🔗 ${result.tracker}
+                        🔗 ${escapeHtml(result.tracker)}
                     </span>
                 `;
             }
@@ -325,7 +160,7 @@ function displayProwlarrResults(results) {
                 <div class="result-content">
                     <div style="display: flex; justify-content: space-between; align-items: flex-start;">
                         <div style="flex: 1;">
-                            <div class="result-title">${result.title}</div>
+                            <div class="result-title">${escapeHtml(result.title)}</div>
                             <div style="display: flex; gap: 15px; margin-top: 8px; flex-wrap: wrap;">
                                 <span class="result-indexer" style="background: #42a5f5; color: white; padding: 4px 12px; border-radius: 5px; font-size: 0.9em; font-weight: 600;">
                                     🔍 ${result.indexer || 'Prowlarr'}
@@ -346,19 +181,19 @@ function displayProwlarrResults(results) {
                     </div>
                     
                     ${result.description ? 
-                        `<div class="description" style="margin-top: 10px;">${result.description}</div>` 
+                        `<div class="description" style="margin-top: 10px;">${escapeHtml(result.description)}</div>` 
                         : ''
                     }
                     
                     <div class="file-info" style="margin-top: 15px;">
                         <div class="file-item">
                             <div style="display: flex; align-items: center; gap: 10px; flex: 1;">
-                                <div class="file-name" title="${result.title}">${result.title}</div>
+                                <div class="file-name" title="${escapeHtml(result.title)}">${escapeHtml(result.title)}</div>
                             </div>
                             ${result.size ? `<div class="file-size">${formatBytes(result.size)}</div>` : ''}
                             <div style="display: flex; gap: 8px;">
                                 ${result.download_url ? `
-                                    <a href="${result.download_url}" target="_blank" class="add-button" style="text-decoration: none; background: #28a745;">
+                                    <a href="${safeUrl(result.download_url)}" target="_blank" class="add-button" style="text-decoration: none; background: #28a745;">
                                         � Télécharger torrent
                                     </a>
                                     <button class="add-button" style="background: #f5576c;" onclick="addTorrentToQbittorrent('${escapeForAttribute(result.download_url)}', this)">
@@ -366,7 +201,7 @@ function displayProwlarrResults(results) {
                                     </button>
                                 ` : ''}
                                 ${result.info_url && result.info_url !== result.download_url ? `
-                                    <a href="${result.info_url}" target="_blank" class="add-button" style="text-decoration: none; background: #17a2b8;">
+                                    <a href="${safeUrl(result.info_url)}" target="_blank" class="add-button" style="text-decoration: none; background: #17a2b8;">
                                         🌐 Page source
                                     </a>
                                 ` : ''}
@@ -401,12 +236,7 @@ async function copyLink(link, button) {
 }
 
 async function copyAllLinks() {
-    let links = '';
-    if (currentSearchType === 'edzk') {
-        links = currentResults.map(r => r.link).join('\n');
-    } else {
-        links = currentResults.map(r => r.download_url || r.link || r.guid).filter(l => l).join('\n');
-    }
+    const links = currentResults.map(r => r.download_url || r.link || r.guid).filter(l => l).join('\n');
     try {
         await navigator.clipboard.writeText(links);
         alert(`✓ ${currentResults.length} liens copiés dans le presse-papier!`);
@@ -599,3 +429,8 @@ async function addTorrentToQbittorrent(torrentUrl, button) {
 
 // Charge le statut au démarrage
 checkEmuleStatus();
+
+function safeUrl(url) {
+    // N'autorise que les liens http(s)/magnet (jamais javascript:)
+    return /^(https?:\/\/|magnet:)/i.test(url || '') ? escapeHtml(url) : '#';
+}

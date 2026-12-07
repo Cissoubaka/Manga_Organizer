@@ -145,7 +145,7 @@ async function scanImportDirectory() {
         container.innerHTML = `
             <div class="no-data">
                 <h3>Erreur de connexion</h3>
-                <p>${error.message}</p>
+                <p>${escapeHtml(error.message)}</p>
             </div>
         `;
     }
@@ -852,7 +852,7 @@ function escapeHtml(text) {
         '"': '&quot;',
         "'": '&#039;'
     };
-    return text.replace(/[&<>"']/g, m => map[m]);
+    return String(text ?? '').replace(/[&<>"']/g, m => map[m]);
 }
 
 // ===== FONCTIONS D'IMPORT AUTOMATIQUE =====
@@ -1051,7 +1051,7 @@ async function loadImportHistory() {
         }
     } catch (error) {
         console.error('Erreur chargement historique:', error);
-        document.getElementById('history-loading').innerHTML = `<p style="color: red;">Erreur: ${error.message}</p>`;
+        document.getElementById('history-loading').innerHTML = `<p style="color: red;">Erreur: ${escapeHtml(error.message)}</p>`;
     }
 }
 
@@ -1099,6 +1099,9 @@ function displayImportHistory(history) {
         } else if (operation.status === 'undone') {
             statusColor = '#6b7280';
             statusText = '↩️ Annulé';
+        } else if (operation.status === 'partially_undone') {
+            statusColor = '#f59e0b';
+            statusText = '↩️ Annulé en partie';
         } else if (operation.status === 'failed') {
             statusColor = '#ef4444';
             statusText = '❌ Échoué';
@@ -1117,7 +1120,7 @@ function displayImportHistory(history) {
                 <button class="btn" style="padding: 4px 8px; font-size: 12px; background: #8b5cf6; margin-right: 5px;" onclick="event.stopPropagation(); showHistoryDetails('${operation.operation_id}');">
                     📋 Détails
                 </button>
-                ${operation.status === 'completed' ? `
+                ${['completed', 'partially_undone'].includes(operation.status) ? `
                     <button class="btn" style="padding: 4px 8px; font-size: 12px; background: #ef4444;" onclick="event.stopPropagation(); undoImportOperation('${operation.operation_id}');">
                         ↩️ Annuler
                     </button>
@@ -1144,7 +1147,7 @@ async function showHistoryDetails(operationId) {
                     <p><strong>ID:</strong> ${operation.operation_id}</p>
                     <p><strong>Date:</strong> ${new Date(operation.created_at).toLocaleString('fr-FR')}</p>
                     <p><strong>Status:</strong> ${operation.status}</p>
-                    <p><strong>Chemin:</strong> ${operation.import_path}</p>
+                    <p><strong>Chemin:</strong> ${escapeHtml(operation.import_path)}</p>
                     
                     <div style="margin-top: 15px; padding: 15px; background: #f0f4ff; border-radius: 4px;">
                         <h4 style="margin-top: 0;">Résumé</h4>
@@ -1168,7 +1171,7 @@ async function showHistoryDetails(operationId) {
                             <tbody>
                                 ${files.map(f => `
                                     <tr style="border-bottom: 2px solid #e5e7eb;">
-                                        <td style="padding: 8px; font-weight: 500;">${f.filename}</td>
+                                        <td style="padding: 8px; font-weight: 500;">${escapeHtml(f.filename)}</td>
                                         <td style="padding: 8px;">${f.series_title || '-'}</td>
                                         <td style="padding: 8px;">
                                             <span style="background: #dbeafe; color: #0c4a6e; padding: 4px 8px; border-radius: 3px; font-size: 11px; font-weight: 500;">${f.action || '-'}</span>
@@ -1182,7 +1185,7 @@ async function showHistoryDetails(operationId) {
                                             <div style="font-size: 12px; color: #666;">
                                                 <div><strong>Source:</strong> ${f.source_path || '-'}</div>
                                                 <div><strong>Destination:</strong> ${f.destination_path || '-'}</div>
-                                                ${f.message ? `<div style="color: #ef4444; margin-top: 5px;"><strong>Message:</strong> ${f.message}</div>` : ''}
+                                                ${f.message ? `<div style="color: #ef4444; margin-top: 5px;"><strong>Message:</strong> ${escapeHtml(f.message)}</div>` : ''}
                                             </div>
                                         </td>
                                     </tr>
@@ -1215,7 +1218,7 @@ async function showHistoryDetails(operationId) {
 }
 
 async function undoImportOperation(operationId) {
-    if (!confirm('Êtes-vous sûr de vouloir annuler cette opération d\'import ?\n\nLes fichiers importés seront déplacés vers un dossier _undo.')) {
+    if (!confirm('Êtes-vous sûr de vouloir annuler cette opération d\'import ?\n\nLes fichiers retourneront dans le répertoire d\'import et les fichiers remplacés seront remis dans la bibliothèque.')) {
         return;
     }
     
@@ -1230,7 +1233,8 @@ async function undoImportOperation(operationId) {
         const data = await response.json();
         
         if (data.success) {
-            alert(`✅ Annulation réussie!\n\n${data.message}`);
+            const details = (data.errors && data.errors.length) ? `\n\n${data.errors.join('\n')}` : '';
+            alert(`✅ ${data.message}${details}`);
             loadImportHistory(); // Recharger l'historique
         } else {
             alert(`❌ Erreur: ${data.error}`);

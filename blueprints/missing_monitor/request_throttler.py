@@ -2,10 +2,9 @@
 Gestionnaire de throttling pour limiter les requêtes aux sources externes (Prowlarr, etc.)
 """
 import time
-from typing import Callable, Any, Dict, List
+from typing import Any, Dict, List
 from datetime import datetime, timedelta
 import threading
-from functools import wraps
 
 
 class RequestThrottler:
@@ -25,26 +24,22 @@ class RequestThrottler:
         self.lock = threading.Lock()
     
     def wait_if_needed(self, source: str):
-        """Attend si nécessaire avant d'effectuer une requête
-        
+        """Attend si nécessaire avant d'effectuer une requête.
+
+        Le créneau est réservé sous verrou, mais l'attente se fait HORS verrou :
+        un appel en attente ne bloque pas les autres sources.
+
         Args:
-            source: Nom de la source (prowlarr, ebdz, etc.)
+            source: Nom de la source (prowlarr, etc.)
         """
         with self.lock:
-            current_time = time.time()
-            
-            if source not in self.last_request_time:
-                self.last_request_time[source] = 0
-            
-            last_time = self.last_request_time[source]
-            time_since_last = current_time - last_time
-            
-            if time_since_last < self.min_interval:
-                wait_time = self.min_interval - time_since_last
-                time.sleep(wait_time)
-            
-            self.last_request_time[source] = time.time()
-    
+            now = time.time()
+            slot = max(now, self.last_request_time.get(source, 0) + self.min_interval)
+            self.last_request_time[source] = slot
+        wait_time = slot - time.time()
+        if wait_time > 0:
+            time.sleep(wait_time)
+
     def can_request(self, source: str) -> bool:
         """Vérifie si on peut faire une requête sans throttling
         
@@ -138,7 +133,12 @@ class SearchResultCache:
             results: Résultats à cacher
         """
         with self.lock:
-            self.cache[key] = (results, datetime.now())
+            now = datetime.now()
+            # Purger les entrées expirées pour que le cache ne grossisse pas sans fin
+            expired = [k for k, (_, ts) in self.cache.items() if now - ts > self.cache_duration]
+            for k in expired:
+                del self.cache[k]
+            self.cache[key] = (results, now)
     
     def clear(self):
         """Vide le cache"""
@@ -175,17 +175,9 @@ class SmartSearchOptimizer:
         if total_volumes < 20:
             return preferred_sources
         
-        # Si beaucoup de requêtes, utiliser d'abord les sources locales (EBDZ)
-        # puis Prowlarr, et éviter les surcharges sur les services externes
+        # Si beaucoup de requêtes, ne garder que les sources de téléchargement
+        # connues, et éviter les surcharges sur les services externes
         priority = []
-        
-        # EBDZ : local, pas de limite
-        if 'ebdz' in preferred_sources:
-            priority.append('ebdz')
-        
-        # Nautiljon : confirmation rapide de l'existence
-        if 'nautiljon' in preferred_sources:
-            priority.append('nautiljon')
         
         # Prowlarr : rate-limited
         if 'prowlarr' in preferred_sources:

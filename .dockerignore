@@ -42,3 +42,9 @@ Dockerfile
 docker-compose*.yml
 *.md
 *.log
+
+# Tests et intégration continue (inutiles dans l'image)
+tests/
+.github/
+pytest.ini
+requirements-dev.txt

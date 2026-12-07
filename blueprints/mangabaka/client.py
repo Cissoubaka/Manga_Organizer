@@ -7,9 +7,13 @@ Client pour l'API publique MangaBaka (https://mangabaka.org/developers/api)
   respecte l'en-tête Retry-After en cas de 429.
 - Données sous licence CC BY-NC-SA 4.0 (usage personnel, attribution requise).
 """
+import difflib
 import hashlib
 import logging
 import os
+import re
+import unicodedata
+
 import database
 import threading
 import time
@@ -61,9 +65,19 @@ class MangaBakaClient:
             self._last_call[kind] = time.monotonic()
 
     def _get(self, path, params=None, kind='other'):
+        network_errors = 0
         for attempt in range(3):
             self._throttle(kind)
-            response = self.session.get(f'{API_BASE}{path}', params=params, timeout=self.timeout)
+            try:
+                response = self.session.get(f'{API_BASE}{path}', params=params, timeout=self.timeout)
+            except (requests.ConnectionError, requests.Timeout) as e:
+                # Coupure réseau passagère : nouvel essai après une courte pause
+                network_errors += 1
+                logger.warning(f"MangaBaka injoignable (essai {attempt + 1}/3) : {type(e).__name__}")
+                if attempt < 2:
+                    time.sleep(2 * (attempt + 1))
+                    continue
+                raise MangaBakaError('MangaBaka injoignable (problème réseau), réessayez plus tard') from e
             if response.status_code == 429:
                 retry_after = _retry_after_seconds(response.headers.get('Retry-After'))
                 logger.warning(f"MangaBaka: limite atteinte, nouvel essai dans {retry_after}s")
@@ -74,6 +88,8 @@ class MangaBakaClient:
             if response.status_code != 200:
                 raise MangaBakaError(f'HTTP {response.status_code} sur {path}')
             return response.json()
+        if network_errors:
+            raise MangaBakaError('MangaBaka injoignable (problème réseau), réessayez plus tard')
         raise MangaBakaError('Limite de requêtes MangaBaka dépassée')
 
     # ------------------------------------------------------------- Public API
@@ -100,19 +116,56 @@ class MangaBakaClient:
     def search_best_match(self, title, exact=True):
         """Retourne la série dont un des titres correspond à title, ou None.
 
+        La comparaison ignore casse, accents et ponctuation. Si le titre complet
+        ne donne rien, des variantes sont essayées (sans précision entre
+        parenthèses, sans mention d'édition : « Ranma - Édition originale »
+        -> « Ranma »). Parmi plusieurs correspondances, le manga est préféré
+        au roman.
+
         exact=False : à défaut, renvoie le premier résultat (recherche manuelle,
         où l'utilisateur vérifie la fiche). Les traitements automatiques
         (enrichissement, surveillance) gardent exact=True pour ne jamais
         rattacher une série à une autre œuvre.
         """
-        results = self.search(title, limit=10)
-        if not results:
+        searched = []  # (variante, résultats)
+        for variant in title_variants(title):
+            results = self.search(variant, limit=10)
+            searched.append((variant, results))
+            matches = [r for r in results if _same_title(variant, r)]
+            if matches:
+                # Manga avant roman ; à égalité, le titre identique au caractère
+                # près (« Bastard!! » plutôt que le manhwa « Bastard »)
+                raw = _raw(variant)
+                return min(matches, key=lambda r: (r.get('type') in TEXT_TYPES,
+                                                   raw not in {_raw(t) for t in _all_titles(r)}))
+
+        # Pas de titre identique : accepter un titre quasi identique
+        # (« La voleuse de visage » / « La Voleuse de visages »)
+        best, best_score = None, 0.0
+        for variant, results in searched:
+            wanted = _simplify(variant)
+            for result in results:
+                score = max((_similarity(wanted, t) for t in _result_titles(result)), default=0.0)
+                if score > best_score:
+                    best, best_score = result, score
+        if best is not None and best_score >= FUZZY_MIN_SIMILARITY:
+            return best
+
+        # Titre qui en prolonge un autre, parmi les tout premiers résultats :
+        # « Crows Zero II » / « Crows Zero II: Suzuran × Housen »,
+        # « Bokkô - Stratège » / « Stratège »
+        for variant, results in searched:
+            wanted = _words(variant)
+            for result in results[:3]:
+                if result.get('type') in TEXT_TYPES:
+                    continue
+                if any(_extends(wanted, _words(t)) for t in _all_titles(result, brackets=True)):
+                    return result
+
+        first_results = searched[0][1] if searched else []
+        if exact or not first_results:
             return None
-        wanted = _simplify(title)
-        for result in results:
-            if wanted in {_simplify(t) for t in result['all_titles']}:
-                return result
-        return None if exact else results[0]
+        return first_results[0]
 
     # ----------------------------------------------------------------- Covers
     def download_cover(self, info):
@@ -159,8 +212,148 @@ def _retry_after_seconds(value, default=10):
         return default
 
 
+# Lettres que NFKD ne décompose pas
+_TRANSLIT = str.maketrans({'ø': 'o', 'Ø': 'O', 'æ': 'ae', 'Æ': 'AE', 'œ': 'oe', 'Œ': 'OE',
+                           'ß': 'ss', '×': 'x', 'đ': 'd', 'Đ': 'D', 'ł': 'l', 'Ł': 'L'})
+_ARTICLES = {'le', 'la', 'les', 'l', 'the'}
+_BRACKETS_RE = r'\s*[\(\[][^)\]]*[\)\]]'
+
+
+def _words(text):
+    """Mots comparables d'un titre : minuscules, sans accents ni ponctuation,
+    sans « et / and / & » ni article initial (« Enfants de la Mer (Les) » et
+    « Les Enfants de la mer » donnent les mêmes mots)"""
+    text = unicodedata.normalize('NFKD', (text or '').translate(_TRANSLIT)).lower()
+    text = ''.join(c for c in text if not unicodedata.combining(c))
+    text = re.sub(r"[\(\[]\s*(?:le|la|les|l'|the)\s*[\)\]]", ' ', text)
+    words = [w for w in re.findall(r'[^\W_]+', text) if w not in ('and', 'et')]
+    if len(words) > 1 and words[0] in _ARTICLES:
+        words = words[1:]
+    return words
+
+
 def _simplify(text):
-    return ''.join(c for c in (text or '').lower() if c.isalnum())
+    """Forme comparable d'un titre (voir _words), d'un seul tenant"""
+    return ''.join(_words(text))
+
+
+def _raw(text):
+    """Titre au caractère près, hors casse et espaces"""
+    return ''.join((text or '').casefold().split())
+
+
+def _all_titles(result, brackets=False):
+    """Titres de la série ; brackets=True ajoute ces titres sans leur
+    précision entre parenthèses (« Pour le pire (Glénat) »)"""
+    titles = [t for t in result['all_titles'] + [result.get('title')] if t]
+    if brackets:
+        titles += [re.sub(_BRACKETS_RE, '', t) for t in titles if re.search(_BRACKETS_RE, t)]
+    return titles
+
+
+def _extends(wanted, title):
+    """True si un titre MangaBaka prolonge le titre cherché (listes de mots).
+
+    - Le titre MangaBaka commence ou finit par le titre cherché :
+      « Kaguya-sama » / « Kaguya-sama: Love is War ».
+    - Le titre cherché finit par le titre MangaBaka : « Bokkô - Stratège » /
+      « Stratège ». Pas l'inverse : « Fairy Tail - La Grande Aventure de
+      Happy » est un spin-off, pas « Fairy Tail ».
+
+    Le titre le plus court doit faire au moins 8 lettres (« Shine » ne
+    suffit pas pour « Shine - Smile Down the Runway »). Le reste ne doit
+    contenir ni nombre ni mot très court : « Secret Desire Stories 2 » ou
+    « Dragon Ball Z » sont d'autres œuvres.
+    """
+    if len(wanted) < len(title):
+        short, long, allowed = wanted, title, ('start', 'end')
+    elif len(title) < len(wanted):
+        short, long, allowed = title, wanted, ('end',)
+    else:
+        return False
+    if len(''.join(short)) < 8:
+        return False
+    if 'start' in allowed and long[:len(short)] == short:
+        rest = long[len(short):]
+    elif long[-len(short):] == short:
+        rest = long[:-len(short)]
+    else:
+        return False
+    if any(w.isdigit() for w in rest):
+        return False
+    return not (len(rest) == 1 and len(rest[0]) <= 3)
+
+
+# Similarité minimale pour accepter un titre quasi identique (0 à 1)
+FUZZY_MIN_SIMILARITY = 0.92
+# Longueur minimale (caractères comparables) d'une variante raccourcie : en
+# dessous, le titre est trop générique (« And (&) » -> « And »)
+MIN_VARIANT_LENGTH = 4
+
+
+def _same_title(title, result):
+    """True si title est l'un des titres de la série MangaBaka result.
+
+    Titres très courts une fois simplifiés (« And (&) » -> « and ») : la
+    comparaison porte sur le titre complet, symboles compris, sinon
+    « ○ and × » correspondrait aussi.
+    """
+    wanted = _simplify(title)
+    if len(wanted) >= MIN_VARIANT_LENGTH:
+        return wanted in _result_titles(result)
+    raw = ' '.join(title.casefold().split())
+    return raw in {' '.join(t.casefold().split()) for t in _all_titles(result)}
+
+
+def _result_titles(result):
+    return {_simplify(t) for t in _all_titles(result, brackets=True)}
+
+
+def _similarity(a, b):
+    """Similarité de deux titres simplifiés (0 à 1).
+
+    0 si l'un est trop court pour en juger, ou si leurs nombres diffèrent :
+    « Dragon Ball » / « Dragon Ball Z » ou « Foo » / « Foo 2 » sont des
+    œuvres distinctes, pas des variantes d'écriture.
+    """
+    if min(len(a), len(b)) < 12 or re.findall(r'\d+', a) != re.findall(r'\d+', b):
+        return 0.0
+    return difflib.SequenceMatcher(None, a, b).ratio()
+
+
+# Types MangaBaka qui ne sont pas des mangas (moins prioritaires à titre égal)
+TEXT_TYPES = {'novel', 'other'}
+
+# Mentions d'édition qui ne font pas partie du titre de l'œuvre
+_EDITION_RE = (r"(?:(?:nouvelle|new)\s+)?(?:(?:(?!final\b)\w+\s+)?[ée]dition(?:\s+\w+)?|perfect(?:\s+edition)?|deluxe|"
+               r"int[ée]grale?|ultimate(?:\s+edition)?|kanzenban|couleurs?|collector|remaster(?:ed)?|"
+               r"bunko|omnibus|double|full\s+colou?r|vo|vf|vostfr)")
+
+
+def title_variants(title):
+    """Titres à essayer, du plus précis au plus large"""
+    variants = [title.strip()]
+    # Précision entre parenthèses/crochets : « Sky-High Survival (Miura-Oba) »
+    without_brackets = re.sub(_BRACKETS_RE, '', title).strip()
+    variants.append(without_brackets)
+    # Mentions d'édition en fin de titre, éventuellement plusieurs
+    # (« Monster - Intégrale Deluxe » -> « Monster »)
+    stripped, previous = without_brackets, None
+    while stripped != previous:
+        previous = stripped
+        stripped = re.sub(rf'(?:\s*[-–:]\s*|\s+){_EDITION_RE}\s*$', '', stripped,
+                          flags=re.IGNORECASE).strip(' -–:')
+    variants.append(stripped)
+
+    unique = []
+    for index, variant in enumerate(variants):
+        variant = variant.strip(' -–:')
+        if not variant or variant in unique:
+            continue
+        if index > 0 and len(_simplify(variant)) < MIN_VARIANT_LENGTH:
+            continue
+        unique.append(variant)
+    return unique
 
 
 def _pick_title(titles):

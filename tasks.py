@@ -27,6 +27,7 @@ _state = {
     'message': None,
     'result': None,
     'error': None,
+    'context': None,
 }
 
 
@@ -55,7 +56,7 @@ def progress(done=None, total=None, message=None):
             _state['message'] = message
 
 
-def _begin(name, label):
+def _begin(name, label, context=None):
     if not _lock.acquire(blocking=False):
         raise TaskBusy(status().get('label') or 'tâche inconnue')
     with _state_lock:
@@ -64,6 +65,7 @@ def _begin(name, label):
             'started_at': time.time(), 'finished_at': None,
             'done': 0, 'total': None, 'message': None,
             'result': None, 'error': None,
+            'context': context,
         })
 
 
@@ -77,11 +79,11 @@ def _end(result=None, error=None):
 class exclusive:
     """Contexte synchrone : `with exclusive('scan', 'Scan de X'):` (lève TaskBusy)"""
 
-    def __init__(self, name, label):
-        self.name, self.label = name, label
+    def __init__(self, name, label, context=None):
+        self.name, self.label, self.context = name, label, context
 
     def __enter__(self):
-        _begin(self.name, self.label)
+        _begin(self.name, self.label, self.context)
         return self
 
     def __exit__(self, exc_type, exc, tb):
@@ -89,12 +91,14 @@ class exclusive:
         return False
 
 
-def run_in_background(name, label, func, *args, **kwargs):
+def run_in_background(name, label, func, *args, task_context=None, **kwargs):
     """Lance func dans un thread si aucune tâche ne tourne (lève TaskBusy sinon).
 
     La valeur retournée par func devient status()['result'].
+    task_context (ex. {'library_id': 3}) est exposé dans status()['context'] :
+    une page rechargée retrouve ainsi la tâche qui la concerne.
     """
-    _begin(name, label)
+    _begin(name, label, task_context)
 
     def runner():
         try:

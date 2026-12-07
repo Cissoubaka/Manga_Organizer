@@ -240,7 +240,8 @@ def scan_library(library_id):
 
         tasks.run_in_background('scan', f'Scan de la bibliothèque « {library_name} »',
                                 _scan_library_task, current_app.config['DATABASE'],
-                                library_id, library_path)
+                                library_id, library_path,
+                                task_context={'library_id': library_id})
         return jsonify({'success': True, 'started': True}), 202
 
     except tasks.TaskBusy as e:
@@ -305,7 +306,8 @@ def enrich_library(library_id):
         tasks.run_in_background(
             'enrich', f'Enrichissement MangaBaka ({len(series_list)} séries)',
             enrich_many, current_app.config['DATABASE'],
-            [(row['id'], row['title']) for row in series_list]
+            [(row['id'], row['title']) for row in series_list],
+            task_context={'library_id': library_id}
         )
 
         return jsonify({

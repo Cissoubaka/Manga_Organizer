@@ -435,6 +435,42 @@ h2 {
     font-weight: 500;
 }
 
+/* Couverture dans les cartes de séries */
+.series-card-cover {
+    height: 200px;
+    margin: 4px 0 12px;
+    border-radius: 8px;
+    background: #eceef5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.series-card-cover img {
+    max-height: 100%;
+    max-width: 100%;
+    object-fit: contain;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.series-card-cover-empty {
+    display: none;
+    color: #8a8fa8;
+    font-size: 0.95em;
+    font-weight: 500;
+}
+
+.series-card-cover.missing {
+    border: 2px dashed #c9cde0;
+    background: #f3f4f9;
+}
+
+.series-card-cover.missing .series-card-cover-empty {
+    display: block;
+}
+
 /* Badges de statut MangaBaka */
 .series-badge {
     display: inline-block;

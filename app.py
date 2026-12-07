@@ -131,7 +131,7 @@ def create_app(config_name='default'):
     @app.route('/covers/<path:filename>')
     @login_required
     def serve_cover(filename):
-        return send_from_directory(app.config['COVERS_DIR'], filename)
+        return send_from_directory(app.config['COVERS_DIR'], filename, max_age=86400)
 
     # Enregistrer les blueprints APRÈS que login_manager soit initialisé
     from blueprints.library import library_bp

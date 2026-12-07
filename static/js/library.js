@@ -33,7 +33,8 @@ async function loadLibraryInfo() {
 }
 
 
-async function loadLibraryData() {
+async function loadLibraryData(options = {}) {
+    // options.quiet : rafraîchit sans afficher le chargement (garde la position de défilement)
     console.log('loadLibraryData appelée, libraryId:', libraryId);
     const grid = document.getElementById('series-grid');
     
@@ -43,8 +44,9 @@ async function loadLibraryData() {
         return;
     }
     
-    console.log('Affichage du loading...');
-    grid.innerHTML = '<div class="loading"><div class="spinner"></div><p>Chargement des données...</p></div>';
+    if (!options.quiet) {
+        grid.innerHTML = '<div class="loading"><div class="spinner"></div><p>Chargement des données...</p></div>';
+    }
 
     try {
         console.log('Appel API pour libraryId:', libraryId);
@@ -62,7 +64,8 @@ async function loadLibraryData() {
         
         seriesData = series;
         updateStats(stats);
-        displaySeries(series);
+        // Réappliquer la recherche et les filtres actifs
+        filterSeries();
     } catch (error) {
         console.error('Erreur dans loadLibraryData:', error);
         grid.innerHTML = `<div class="no-data"><h3>Erreur de chargement</h3><p>${escapeHtml(error.message)}</p></div>`;
@@ -100,6 +103,7 @@ function displaySeries(series) {
                 <div class="series-title">${escapeHtml(s.title)}</div>
                 ${badge}
             </div>
+            ${seriesCoverHtml(s)}
             ${s.mangabaka_total_volumes ? `
                 <div class="series-info" style="color: #667eea; font-weight: 500;">
                     🌊 ${s.mangabaka_total_volumes} volumes (MangaBaka)
@@ -117,6 +121,20 @@ function displaySeries(series) {
         </div>
     `;
     }).join('');
+}
+
+// Couverture de la carte : image MangaBaka, ou emplacement vide si la série n'est pas enrichie
+function seriesCoverHtml(s) {
+    const path = s.mangabaka_cover_path || '';
+    if (/^covers\/[^/]+$/.test(path)) {
+        return `<div class="series-card-cover">
+                    <img src="/${escapeHtml(path)}" alt="${escapeHtml(s.title)}" loading="lazy"
+                         onerror="this.parentElement.classList.add('missing'); this.remove();">
+                    <span class="series-card-cover-empty">🖼️ Image introuvable</span>
+                </div>`;
+    }
+    const label = s.mangabaka_url ? '🖼️ Pas d\'image' : '✨ Non enrichie';
+    return `<div class="series-card-cover missing"><span class="series-card-cover-empty">${label}</span></div>`;
 }
 
 // Fonction utilitaire pour déterminer le statut d'une série (pour le filtre)
@@ -284,29 +302,24 @@ async function scanLibrary(passedLibraryId) {
     // Vérifier si on est sur library.html en regardant si l'élément series-grid existe
     const isLibraryPage = document.getElementById('series-grid') !== null;
     
-    if (isLibraryPage && event?.target) {
+    if (isLibraryPage) {
         // Mode library.html: le bouton "Scanner" sur la page de détail
-        const button = event.target;
-        button.disabled = true;
-        button.textContent = '⏳ Scan en cours...';
-        
         try {
-            const data = await MangaBakaAPI.startScanAndWait(libId, st => {
-                if (st.message) button.textContent = '⏳ Scan en cours...';
+            const response = await fetch(`/api/scan/${libId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({})
             });
-            
-            if (data.success) {
-                alert(`✅ Scan terminé !\n${data.series_count} séries trouvées.\n\n💡 Utilisez le bouton "Enrichir la bibliothèque" pour récupérer les infos MangaBaka`);
-                await loadLibraryData();
-            } else {
-                alert('❌ Erreur: ' + (data.error || 'Erreur inconnue'));
+            const start = await response.json();
+            if (!start.success) {
+                alert('❌ Erreur: ' + (start.error || 'Erreur inconnue'));
+                return;
             }
         } catch (error) {
             alert('❌ Erreur de connexion: ' + error.message);
-        } finally {
-            button.disabled = false;
-            button.textContent = '🔄 Scanner';
+            return;
         }
+        await followLibraryTask('scan');
     } else {
         // Mode index.html: le bouton "Scanner" sur la liste des bibliothèques
         if (!confirm('Voulez-vous scanner cette bibliothèque ? Cela peut prendre du temps.')) {
@@ -387,19 +400,14 @@ async function enrichAllSeries() {
     if (!confirm('Enrichir toutes les séries sans infos MangaBaka?\n\nCette opération peut prendre du temps...')) {
         return;
     }
-    
-    const button = event.target;
-    button.disabled = true;
-    button.textContent = '⏳ Enrichissement en cours...';
 
     try {
         const response = await fetch(`/api/library/${libraryId}/enrich`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' }
         });
-        
         const data = await response.json();
-        
+
         if (!data.success) {
             alert('❌ Erreur: ' + (data.error || 'Erreur inconnue'));
             return;
@@ -408,24 +416,106 @@ async function enrichAllSeries() {
             alert('ℹ️ ' + (data.message || 'Aucune série à enrichir'));
             return;
         }
-        
-        // Tâche de fond : suivre la progression (environ 2 s par série)
-        const state = await MangaBakaAPI.waitForTask(st => {
-            if (st.total) button.textContent = `⏳ Enrichissement ${st.done}/${st.total}...`;
-        });
-        
-        if (state.error) {
-            alert('❌ Erreur: ' + state.error);
-        } else {
-            const r = state.result || {};
-            alert(`✅ Enrichissement terminé!\n${r.enriched_count} séries enrichies\n${r.failed_count} non trouvées`);
-        }
-        await loadLibraryData();
     } catch (error) {
         alert('❌ Erreur de connexion: ' + error.message);
+        return;
+    }
+
+    // Tâche de fond : suivre la progression (environ 2 s par série)
+    await followLibraryTask('enrich');
+}
+
+// ===== Suivi des tâches de fond (scan / enrichissement) =====
+// La tâche tourne sur le serveur : quitter la page ne l'interrompt pas.
+// Au retour sur la page, resumeLibraryTask() reprend l'affichage de la progression.
+
+const LIBRARY_TASKS = {
+    scan: {
+        buttonId: 'scan-btn',
+        idleText: '🔄 Scanner',
+        progressText: () => '⏳ Scan en cours...',
+        resultMessage: r => `✅ Scan terminé !\n${r.series_count} séries trouvées.\n\n💡 Utilisez le bouton "Enrichir" pour récupérer les infos MangaBaka`,
+    },
+    enrich: {
+        buttonId: 'enrich-btn',
+        idleText: '✨ Enrichir',
+        progressText: st => st.total ? `⏳ Enrichissement ${st.done}/${st.total}...` : '⏳ Enrichissement en cours...',
+        resultMessage: r => {
+            let msg = `✅ Enrichissement terminé!\n${r.enriched_count} séries enrichies\n${r.failed_count} non trouvées`;
+            const notFound = r.not_found || [];
+            if (notFound.length) {
+                msg += `\n\nNon trouvées (à enrichir manuellement) :\n- ${notFound.slice(0, 20).join('\n- ')}`;
+                if (notFound.length > 20) msg += `\n… et ${notFound.length - 20} autres (filtre « Séries non enrichies »)`;
+            }
+            const errors = r.errors || [];
+            if (errors.length) {
+                msg += `\n\n⚠️ ${errors.length} erreur(s), ex. : ${errors[0].title} — ${errors[0].error}`;
+            }
+            return msg;
+        },
+    },
+};
+
+function isTaskForThisLibrary(state) {
+    return state && LIBRARY_TASKS[state.name] && state.context
+        && Number(state.context.library_id) === Number(libraryId);
+}
+
+function markTaskSeen(state) {
+    // Évite de réafficher le résultat d'une tâche déjà vue
+    if (state && state.finished_at) localStorage.setItem('lastSeenTaskFinishedAt', String(state.finished_at));
+}
+
+function showTaskResult(name, state) {
+    markTaskSeen(state);
+    if (state.error) {
+        alert('❌ Erreur: ' + state.error);
+    } else {
+        alert(LIBRARY_TASKS[name].resultMessage(state.result || {}));
+    }
+}
+
+async function followLibraryTask(name, initialState = null) {
+    const task = LIBRARY_TASKS[name];
+    const button = document.getElementById(task.buttonId);
+    if (button) {
+        button.disabled = true;
+        button.textContent = task.progressText(initialState || {});
+    }
+    try {
+        const state = await MangaBakaAPI.waitForTask(st => {
+            if (button) button.textContent = task.progressText(st);
+        });
+        showTaskResult(name, state);
+        await loadLibraryData();
     } finally {
-        button.disabled = false;
-        button.textContent = '✨ Enrichir la bibliothèque';
+        if (button) {
+            button.disabled = false;
+            button.textContent = task.idleText;
+        }
+    }
+}
+
+async function resumeLibraryTask() {
+    let state;
+    try {
+        const response = await fetch('/api/tasks/status');
+        if (!response.ok) return;
+        state = await response.json();
+    } catch (error) {
+        return;
+    }
+    if (!isTaskForThisLibrary(state)) return;
+
+    if (state.running) {
+        await followLibraryTask(state.name, state);
+        return;
+    }
+    // Tâche terminée pendant l'absence (dans la dernière heure) : montrer son résultat une fois
+    const seen = Number(localStorage.getItem('lastSeenTaskFinishedAt') || 0);
+    const recent = state.finished_at && (Date.now() / 1000 - state.finished_at) < 3600;
+    if (recent && state.finished_at > seen) {
+        showTaskResult(state.name, state);
     }
 }
 
@@ -674,6 +764,8 @@ async function enrichSeriesFromModal(seriesId, seriesTitle, evt) {
             
             if (result.success) {
                 btn.textContent = '✅ Enrichi!';
+                // Mettre à jour la liste : la série peut ne plus correspondre au filtre actif
+                loadLibraryData({ quiet: true });
                 // Recharger le modal
                 setTimeout(() => {
                     viewSeries(seriesId);
@@ -1429,6 +1521,7 @@ if (libraryId) {
         console.log('Chargement des données de la bibliothèque:', libraryId);
         loadLibraryInfo();
         loadLibraryData();
+        resumeLibraryTask();
     });
 }
 function safeUrl(url) {

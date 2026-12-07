@@ -165,6 +165,10 @@ def enrich(series_id):
             return jsonify({'success': False, 'error': 'Impossible d\'enregistrer les infos'}), 500
     except ValueError as e:
         return jsonify({'success': False, 'error': str(e)}), 400
+    except MangaBakaError as e:
+        # Erreur attendue (réseau, limite de requêtes) : message clair, sans trace complète
+        logger.error(f"Erreur enrichissement MangaBaka #{series_id}: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 502
     except Exception as e:
         logger.error(f"Erreur enrichissement MangaBaka #{series_id}: {e}", exc_info=True)
         return jsonify({'success': False, 'error': 'Requête MangaBaka impossible'}), 502

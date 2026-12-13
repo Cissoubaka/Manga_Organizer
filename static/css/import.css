@@ -1,0 +1,130 @@
+/* ==========================================================================
+   Import
+   ========================================================================== */
+
+.import-columns {
+    display: grid;
+    grid-template-columns: minmax(340px, 1fr) minmax(0, 1.4fr);
+    gap: 20px;
+    margin-top: 24px;
+    align-items: start;
+}
+.import-columns .card + .card { margin-top: 0; }
+@media (max-width: 1500px) {
+    .import-columns { grid-template-columns: 1fr; }
+}
+
+.import-stats { margin-bottom: 18px; }
+
+/* ----- Groupes de fichiers (une série par groupe) ----- */
+.import-group {
+    margin-bottom: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border-strong);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+.import-group.group-assigned { border-left-color: var(--success); }
+.import-group.group-unassigned { border-left-color: var(--danger); }
+.import-group.group-mixed { border-left-color: var(--warning); }
+
+.import-group-header {
+    padding: 14px 18px;
+    cursor: pointer;
+    user-select: none;
+}
+.import-group-header:hover { background: var(--surface-2); }
+.import-group-info { display: flex; flex-direction: column; gap: 8px; }
+.import-group-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1rem;
+    font-weight: 650;
+}
+.group-toggle { color: var(--text-faint); font-size: 0.75rem; min-width: 14px; }
+.import-group-meta, .import-file-meta { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.import-group-quick-assign, .import-group-destination {
+    padding: 14px 18px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-2);
+}
+.import-group-destination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+.quick-assign-header { font-weight: 600; font-size: 0.88rem; color: var(--text-muted); margin-bottom: 10px; }
+.quick-assign-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.quick-assign-row { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 200px; }
+.quick-assign-row label { font-size: 0.8rem; font-weight: 600; color: var(--text-faint); }
+.quick-assign-row.quick-assign-buttons { flex: 0 0 auto; min-width: 0; flex-direction: row; }
+
+.import-group-files {
+    padding: 8px 18px 16px;
+    border-top: 1px solid var(--border);
+}
+
+/* ----- Fichier ----- */
+.import-file-card {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+}
+.import-file-card:last-child { border-bottom: none; }
+.import-file-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.import-file-name { font-weight: 600; font-size: 0.9rem; word-break: break-word; }
+.import-file-path {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--text-faint);
+    word-break: break-all;
+}
+.import-file-destination, .destination-info {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 0.86rem;
+}
+.destination-label { font-weight: 600; color: var(--success); }
+.destination-details { color: var(--text); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.destination-warning { color: var(--warning); font-weight: 600; }
+.import-file-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.import-file-actions .btn { padding: 6px 11px; font-size: 0.84rem; }
+
+.import-file-quick-assign {
+    margin-top: 10px;
+    padding: 12px 14px;
+    border: 1px dashed rgba(251, 191, 36, 0.45);
+    border-radius: var(--radius);
+    background: var(--warning-soft);
+}
+
+/* ----- Historique ----- */
+.table-scroll { overflow-x: auto; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.table td.actions { text-align: right; white-space: nowrap; }
+.table td.actions .btn + .btn { margin-left: 4px; }
+.table tr.clickable { cursor: pointer; }
+.file-cell { font-weight: 500; word-break: break-word; }
+.path-cell { font-family: var(--mono); font-size: 0.74rem; color: var(--text-faint); word-break: break-all; margin-top: 2px; }
+
+.history-details {
+    position: relative;
+    margin-top: 18px;
+    padding: 18px 20px;
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+}
+.history-details h3 { font-size: 1rem; margin-bottom: 12px; }
+#history-table td:first-child { white-space: nowrap; }
+.main #history-table th, .main #history-table td { padding-left: 10px; padding-right: 10px; }

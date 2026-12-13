@@ -17,18 +17,12 @@ const state = {
     alerts: [],
     userStats: {},
     actionStats: {},
-    feed: []
+    feed: [],
+    initialized: false
 };
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', function() {
-    console.log('🎯 Initializing monitor...');
-    
-    // Check authentication
-    checkAuth();
-    
-    // Setup event listeners
-    setupEventListeners();
     
     // Try to establish WebSocket connection
     setupWebSocketConnection();
@@ -38,37 +32,14 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 /**
- * Check if user is authenticated
- */
-function checkAuth() {
-    fetch('/auth/current-user')
-        .then(response => response.json())
-        .then(data => {
-            if (data.success && data.user) {
-                document.getElementById('current-user').textContent = `👤 ${data.user.username}`;
-            } else {
-                window.location.href = '/auth/login';
-            }
-        })
-        .catch(() => window.location.href = '/auth/login');
-}
-
-/**
- * Setup event listeners
- */
-function setupEventListeners() {
-    document.getElementById('logout-btn').addEventListener('click', logout);
-}
-
-/**
  * Setup WebSocket connection
  */
 function setupWebSocketConnection() {
-    console.log('🔌 Establishing WebSocket connection...');
     
     try {
         // For now, use polling instead of true WebSocket
         // In a full implementation, use Flask-SocketIO
+        pollForNewEvents();
         setInterval(pollForNewEvents, 5000);
         updateConnectionStatus(true);
     } catch (e) {
@@ -91,6 +62,7 @@ function pollForNewEvents() {
                 data.data.forEach(activity => {
                     addEventToFeed(activity);
                 });
+                state.initialized = true;
                 
                 // Check for alerts
                 checkForAlerts();
@@ -133,8 +105,8 @@ function addEventToFeed(activity) {
     rerenderFeed();
     updateLiveStats();
     
-    // Show toast notification
-    showNotification(activity);
+    // Notifier seulement les événements arrivés après le premier chargement
+    if (state.initialized) showNotification(activity);
 }
 
 /**
@@ -142,48 +114,36 @@ function addEventToFeed(activity) {
  */
 function rerenderFeed() {
     const feedContainer = document.getElementById('live-feed');
-    
+
     if (state.feed.length === 0) {
-        feedContainer.innerHTML = `
-            <div class="feed-placeholder">
-                <p>En attente des événements...</p>
-                <p style="font-size: 24px;">👀</p>
-            </div>
-        `;
+        feedContainer.innerHTML = '<div class="no-data">En attente d\'événements…</div>';
         return;
     }
-    
-    const limit = CONFIG.MAX_FEED_ITEMS;
-    const displayFeed = state.feed.slice(0, limit);
-    
-    feedContainer.innerHTML = displayFeed.map((activity, index) => {
+
+    const displayFeed = state.feed.slice(0, CONFIG.MAX_FEED_ITEMS);
+
+    feedContainer.innerHTML = displayFeed.map(activity => {
         const timestamp = new Date(activity.timestamp).toLocaleTimeString('fr-FR');
         const level = activity.level || 'INFO';
-        const levelIcon = getLevelIcon(level);
-        const actionEmoji = getActionEmoji(activity.action);
-        
+
         return `
-            <div class="feed-item ${level.toLowerCase()}" data-index="${index}">
-                <div class="feed-item-time">${timestamp}</div>
-                <div class="feed-item-content">
-                    <div class="feed-item-header">
-                        <span class="feed-item-emoji">${levelIcon}</span>
-                        <span class="feed-item-action">${actionEmoji} ${escapeHtml(activity.action || 'Unknown')}</span>
-                        <span class="feed-item-user">@${escapeHtml(activity.username || 'system')}</span>
-                    </div>
-                    <div class="feed-item-meta">
-                        <code>${escapeHtml(activity.ip_address || '-')}</code>
-                        <span class="level-badge ${level.toLowerCase()}">${level}</span>
-                    </div>
-                </div>
-            </div>
-        `;
+            <div class="feed-item level-${escapeHtml(level.toLowerCase())}">
+                <span class="feed-time mono">${timestamp}</span>
+                <span class="feed-action">${escapeHtml(activity.action || 'Inconnu')}</span>
+                <span class="feed-user">${escapeHtml(activity.username || 'système')}</span>
+                <span class="feed-ip mono">${escapeHtml(activity.ip_address || '–')}</span>
+                ${levelBadge(level)}
+            </div>`;
     }).join('');
-    
-    // Auto-scroll to top if enabled
+
     if (CONFIG.AUTO_SCROLL) {
         feedContainer.scrollTop = 0;
     }
+}
+
+function levelBadge(level) {
+    const cls = level === 'ERROR' ? 'badge-danger' : level === 'WARNING' ? 'badge-warning' : 'badge-info';
+    return `<span class="badge ${cls}">${escapeHtml(level)}</span>`;
 }
 
 /**
@@ -201,7 +161,8 @@ function updateLiveStats() {
         .sort((a, b) => b[1] - a[1])
         .slice(0, 5);
     
-    userStatsContainer.innerHTML = topUsers.map(([user, count]) => `
+    userStatsContainer.innerHTML = topUsers.length ? '' : '<p class="hint">Aucune donnée</p>';
+    userStatsContainer.innerHTML += topUsers.map(([user, count]) => `
         <div class="stat-item">
             <span>${escapeHtml(user)}</span>
             <span class="count">${count}</span>
@@ -214,7 +175,8 @@ function updateLiveStats() {
         .sort((a, b) => b[1] - a[1])
         .slice(0, 5);
     
-    actionStatsContainer.innerHTML = topActions.map(([action, count]) => `
+    actionStatsContainer.innerHTML = topActions.length ? '' : '<p class="hint">Aucune donnée</p>';
+    actionStatsContainer.innerHTML += topActions.map(([action, count]) => `
         <div class="stat-item">
             <span>${escapeHtml(action)}</span>
             <span class="count">${count}</span>
@@ -255,14 +217,9 @@ function displayAlerts(alerts) {
     section.classList.remove('hidden');
     
     container.innerHTML = alerts.map(alert => `
-        <div class="alert-box ${alert.severity.toLowerCase()}">
-            <div class="alert-header">
-                <span class="alert-type">${alert.type}</span>
-                <span class="alert-severity">${alert.severity}</span>
-            </div>
-            <div class="alert-body">
-                <p>${escapeHtml(alert.message)}</p>
-            </div>
+        <div class="alert ${String(alert.severity).toUpperCase() === 'CRITICAL' || String(alert.severity).toUpperCase() === 'HIGH' ? 'alert-error' : 'alert-warning'}">
+            <strong>${escapeHtml(alert.type)}</strong> · ${escapeHtml(alert.severity)}
+            <div>${escapeHtml(alert.message)}</div>
         </div>
     `).join('');
 }
@@ -279,14 +236,9 @@ function loadInitialAlerts() {
  * Show notification toast
  */
 function showNotification(activity) {
-    const toast = document.getElementById('toast');
     const level = activity.level || 'INFO';
-    
-    toast.textContent = `${getActionEmoji(activity.action)} ${activity.action}`;
-    toast.className = `toast ${level.toLowerCase()}`;
-    toast.classList.remove('hidden');
-    
-    setTimeout(() => toast.classList.add('hidden'), 3000);
+    const type = level === 'ERROR' ? 'error' : level === 'WARNING' ? 'warning' : 'info';
+    showMessage(activity.action || 'Nouvel événement', type);
 }
 
 /**
@@ -295,14 +247,14 @@ function showNotification(activity) {
 function toggleAutoScroll() {
     CONFIG.AUTO_SCROLL = !CONFIG.AUTO_SCROLL;
     document.getElementById('auto-scroll-btn').textContent = 
-        CONFIG.AUTO_SCROLL ? '📌 Auto-scroll ON' : '📌 Auto-scroll OFF';
+        CONFIG.AUTO_SCROLL ? 'Défilement auto : activé' : 'Défilement auto : désactivé';
 }
 
 /**
  * Clear live feed
  */
 function clearFeed() {
-    if (confirm('Êtes-vous sûr de vouloir effacer le flux?')) {
+    if (confirm('Vider le flux ?')) {
         state.feed = [];
         state.eventCount = 0;
         state.loginCount = 0;
@@ -319,7 +271,7 @@ function clearFeed() {
 function pauseMonitoring() {
     CONFIG.PAUSED = !CONFIG.PAUSED;
     const btn = document.getElementById('pause-btn');
-    btn.textContent = CONFIG.PAUSED ? '▶️ Reprendre' : '⏸️ Pause';
+    btn.textContent = CONFIG.PAUSED ? 'Reprendre' : 'Pause';
 }
 
 /**
@@ -330,40 +282,12 @@ function updateConnectionStatus(connected) {
     if (connected) {
         status.classList.remove('disconnected');
         status.classList.add('connected');
-        status.textContent = '● Connecté';
+        status.textContent = 'En direct';
     } else {
         status.classList.add('disconnected');
         status.classList.remove('connected');
-        status.textContent = '● Déconnecté';
+        status.textContent = 'Hors ligne';
     }
-}
-
-/**
- * Get emoji for action level
- */
-function getLevelIcon(level) {
-    const icons = {
-        'INFO': 'ℹ️',
-        'WARNING': '⚠️',
-        'ERROR': '🔴'
-    };
-    return icons[level] || 'ℹ️';
-}
-
-/**
- * Get emoji for action type
- */
-function getActionEmoji(action) {
-    if (!action) return '🎯';
-    const lower = action.toLowerCase();
-    
-    if (lower.includes('connexion')) return action.includes('échouée') ? '🔐❌' : '🔐✓';
-    if (lower.includes('déconnexion')) return '🚪';
-    if (lower.includes('utilisateur')) return '👤';
-    if (lower.includes('mot de passe')) return '🔑';
-    if (lower.includes('permission')) return '⚙️';
-    
-    return '🎯';
 }
 
 /**
@@ -380,27 +304,3 @@ function simplifyAction(action) {
     return action.substring(0, 30);
 }
 
-/**
- * Escape HTML special characters
- */
-function escapeHtml(text) {
-    const map = {
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;'
-    };
-    return String(text).replace(/[&<>"']/g, m => map[m]);
-}
-
-/**
- * Logout
- */
-function logout() {
-    if (confirm('Êtes-vous sûr de vouloir vous déconnecter?')) {
-        fetch('/auth/logout', { method: 'POST' })
-            .then(() => window.location.href = '/auth/login')
-            .catch(error => console.error('Logout error:', error));
-    }
-}

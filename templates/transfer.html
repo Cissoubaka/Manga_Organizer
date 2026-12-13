@@ -1,131 +1,48 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Transfert de Séries</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style-transfer.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
-</head>
-<body>
-    <div class="container">
-        <!-- Navigation verticale -->
-        <div class="sidebar-nav">
-            <a href="/" class="nav-link">📚 Bibliothèques</a>
-            <a href="/import" class="nav-link">📥 Import</a>
-            <a href="/discover" class="nav-link">🎯 Découvrir</a>
-            <a href="/search" class="nav-link">🔍 Recherche</a>
-            <a href="/transfer" class="nav-link active">↔️ Transfert</a>
-            <a href="/mangabaka" class="nav-link">🌊 MangaBaka</a>
-            <a href="/missing-monitor" class="nav-link">📊 Surveillance</a>
-            <a href="/settings" class="nav-link">⚙️ Configuration</a>
-        </div>
+{% extends 'base.html' %}
+{% block title %}Transfert{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/transfer.css') }}">{% endblock %}
+{% block page_title %}Transfert{% endblock %}
+{% block subtitle %}Déplacez des séries d'une bibliothèque à l'autre{% endblock %}
 
-        <div class="main-wrapper">
-            <header>
-                <div class="header-content">
-                    <div class="header-left">
-                        <h1>↔️ Transfert de Séries</h1>
-                        <p class="subtitle">Déplacez les séries entre bibliothèques</p>
-                    </div>
-                </div>
-            </header>
-
-            <div class="content-wrapper">
-                <div class="content">
-            <div class="transfer-panel">
-                <!-- PANEL GAUCHE -->
-                <div class="library-panel left-panel">
-                    <div class="panel-header">
-                        <h2>Bibliothèque Source</h2>
-                        <select id="left-library-select" class="library-select" onchange="loadLeftLibrary()">
-                            <option value="">-- Sélectionner une bibliothèque --</option>
-                        </select>
-                        <div class="badge-filter-section">
-                            <label>Filtrer par statut:</label>
-                            <div class="badge-buttons">
-                                <button class="badge-filter-btn active" onclick="toggleLeftBadgeFilter('all')" data-badge="all" style="background: #667eea; color: white;">Tous</button>
-                                <button class="badge-filter-btn" onclick="toggleLeftBadgeFilter('complete')" data-badge="complete" style="background: #10b981; color: white;">✅ Finie</button>
-                                <button class="badge-filter-btn" onclick="toggleLeftBadgeFilter('missing')" data-badge="missing" style="background: #3b82f6; color: white;">📚 Manquant</button>
-                                <button class="badge-filter-btn" onclick="toggleLeftBadgeFilter('incomplete')" data-badge="incomplete" style="background: #f59e0b; color: white;">⚠️ Incomplet</button>
-                                <button class="badge-filter-btn" onclick="toggleLeftBadgeFilter('ongoing')" data-badge="ongoing" style="background: #ef4444; color: white;">🔄 En cours</button>
-                            </div>
-                            <button class="btn-select-all" onclick="selectAllFiltered('left')" style="margin-top: 10px; background: #667eea; color: white; padding: 8px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.9em;">✓ Tous sélectionner</button>
-                        </div>
-                    </div>
-                    
-                    <div id="left-series-container" class="series-container">
-                        <p class="placeholder">Sélectionnez une bibliothèque source</p>
-                    </div>
-                </div>
-
-                <!-- BUTTON PANEL - CENTER -->
-                <div class="button-panel">
-                    <button id="move-right-btn" class="btn-move" onclick="moveSelectedRight()" title="Déplacer vers la droite">
-                        →
-                    </button>
-                    <button id="move-left-btn" class="btn-move" onclick="moveSelectedLeft()" title="Déplacer vers la gauche">
-                        ←
-                    </button>
-                </div>
-
-                <!-- PANEL DROITE -->
-                <div class="library-panel right-panel">
-                    <div class="panel-header">
-                        <h2>Bibliothèque Destination</h2>
-                        <select id="right-library-select" class="library-select" onchange="loadRightLibrary()">
-                            <option value="">-- Sélectionner une bibliothèque destination --</option>
-                        </select>
-                        <div class="badge-filter-section">
-                            <label>Filtrer par statut:</label>
-                            <div class="badge-buttons">
-                                <button class="badge-filter-btn active" onclick="toggleRightBadgeFilter('all')" data-badge="all" style="background: #667eea; color: white;">Tous</button>
-                                <button class="badge-filter-btn" onclick="toggleRightBadgeFilter('complete')" data-badge="complete" style="background: #10b981; color: white;">✅ Finie</button>
-                                <button class="badge-filter-btn" onclick="toggleRightBadgeFilter('missing')" data-badge="missing" style="background: #3b82f6; color: white;">📚 Manquant</button>
-                                <button class="badge-filter-btn" onclick="toggleRightBadgeFilter('incomplete')" data-badge="incomplete" style="background: #f59e0b; color: white;">⚠️ Incomplet</button>
-                                <button class="badge-filter-btn" onclick="toggleRightBadgeFilter('ongoing')" data-badge="ongoing" style="background: #ef4444; color: white;">🔄 En cours</button>
-                            </div>
-                            <button class="btn-select-all" onclick="selectAllFiltered('right')" style="margin-top: 10px; background: #667eea; color: white; padding: 8px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.9em;">✓ Tous sélectionner</button>
-                        </div>
-                    </div>
-                    
-                    <div id="right-series-container" class="series-container">
-                        <p class="placeholder">Sélectionnez une bibliothèque destination</p>
-                    </div>
-                </div>
+{% macro panel(side, label, placeholder) %}
+<section class="library-panel {{ side }}-panel">
+    <div class="panel-header">
+        <label class="form-label" for="{{ side }}-library-select">{{ label }}</label>
+        <select id="{{ side }}-library-select" class="library-select" onchange="load{{ side|capitalize }}Library()">
+            <option value="">Sélectionner une bibliothèque</option>
+        </select>
+        <div class="badge-filter-section">
+            <div class="segmented badge-buttons" role="group" aria-label="Filtrer par statut">
+                {% for key, text in [('all', 'Toutes'), ('complete', 'Finies'), ('missing', 'Manquant'), ('incomplete', 'Incomplètes'), ('ongoing', 'En cours')] %}
+                <button type="button" class="badge-filter-btn{% if key == 'all' %} active{% endif %}" data-badge="{{ key }}"
+                        onclick="toggle{{ side|capitalize }}BadgeFilter('{{ key }}')">{{ text }}</button>
+                {% endfor %}
             </div>
-
-            <!-- STATS -->
-            <div class="transfer-stats">
-                <div class="stat">
-                    <label>Séries sélectionnées (gauche):</label>
-                    <span id="left-selected-count">0</span>
-                </div>
-                <div class="stat">
-                    <label>Séries sélectionnées (droite):</label>
-                    <span id="right-selected-count">0</span>
-                </div>
-                <div class="stat">
-                    <label>Transferts réussis:</label>
-                    <span id="transfer-success-count">0</span>
-                </div>
-            </div>
-                </div>
-            </div>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="selectAllFiltered('{{ side }}')">Tout sélectionner</button>
         </div>
     </div>
+    <div id="{{ side }}-series-container" class="series-container">
+        <p class="placeholder">{{ placeholder }}</p>
+    </div>
+    <div class="panel-footer"><span id="{{ side }}-selected-count">0</span> sélectionnée(s)</div>
+</section>
+{% endmacro %}
 
-    <script src="{{ url_for('static', filename='js/transfer.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/nav.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
-    <script>
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', initAuthSystem);
-        } else {
-            initAuthSystem();
-        }
-    </script>
-</body>
-</html>
+{% block content %}
+<div class="transfer-panel">
+    {{ panel('left', 'Bibliothèque A', 'Sélectionnez une bibliothèque') }}
+
+    <div class="button-panel">
+        <button id="move-right-btn" class="btn-move" onclick="moveSelectedRight()" title="Déplacer la sélection vers B">→</button>
+        <button id="move-left-btn" class="btn-move" onclick="moveSelectedLeft()" title="Déplacer la sélection vers A">←</button>
+    </div>
+
+    {{ panel('right', 'Bibliothèque B', 'Sélectionnez une bibliothèque') }}
+</div>
+
+<p class="transfer-stats text-faint">Transferts réussis pendant cette session : <span id="transfer-success-count">0</span></p>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/transfer.js') }}"></script>
+{% endblock %}

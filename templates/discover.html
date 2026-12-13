@@ -1,162 +1,96 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Découvrir et ajouter des séries</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style-discover.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
-</head>
-<body>
-    <div class="container">
-        <!-- Navigation verticale -->
-        <div class="sidebar-nav">
-            <a href="/" class="nav-link">📚 Bibliothèques</a>
-            <a href="/import" class="nav-link">📥 Import</a>
-            <a href="/discover" class="nav-link active">🎯 Découvrir</a>
-            <a href="/search" class="nav-link">🔍 Recherche</a>
-            <a href="/transfer" class="nav-link">↔️ Transfert</a>
-            <a href="/mangabaka" class="nav-link">🌊 MangaBaka</a>
-            <a href="/missing-monitor" class="nav-link">📊 Surveillance</a>
-            <a href="/settings" class="nav-link">⚙️ Configuration</a>
-        </div>
+{% extends 'base.html' %}
 
-        <div class="main-wrapper">
-            <header>
-                <div class="header-content">
-                    <div class="header-left">
-                        <h1>🎯 Découvrir et ajouter des séries</h1>
-                        <p class="subtitle">Cherchez, sélectionnez une bibliothèque, puis trouvez des sources · Données <a href="https://mangabaka.org" target="_blank" rel="noopener" style="color: inherit;">MangaBaka</a> (<a href="https://mangabaka.org/about/data-license" target="_blank" rel="noopener" style="color: inherit;">CC BY-NC-SA 4.0</a>)</p>
-                    </div>
-                </div>
-            </header>
+{% block title %}Découvrir{% endblock %}
+{% block page_title %}Découvrir{% endblock %}
+{% block subtitle %}Trouver une nouvelle série, l'ajouter à une bibliothèque et chercher ses volumes · Données <a href="https://mangabaka.org" target="_blank" rel="noopener">MangaBaka</a> (<a href="https://mangabaka.org/about/data-license" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>){% endblock %}
 
-            <div class="content-wrapper">
-                <div class="content">
-            <!-- ÉTAPE 1: Recherche sur MangaBaka -->
-            <section class="step" id="step-1">
-                <div class="step-header">
-                    <h2>📖 Étape 1: Rechercher une série</h2>
-                </div>
-                
-                <div class="search-box">
-                    <input 
-                        type="text" 
-                        id="seriesNameInput" 
-                        class="search-input" 
-                        placeholder="Entrez le nom d'une série..."
-                        onkeypress="if(event.key === 'Enter') searchMangaBaka()"
-                    >
-                    <button class="btn-primary" onclick="searchMangaBaka()">🔍 Chercher sur MangaBaka</button>
-                </div>
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/discover.css') }}">
+{% endblock %}
 
-                <div id="mangabaka-loading" class="loading" style="display:none;">
-                    Recherche en cours sur MangaBaka...
-                </div>
+{% block content %}
+<ol class="stepper" id="stepper">
+    <li data-step="1" class="active"><span class="step-num">1</span>Série</li>
+    <li data-step="2"><span class="step-num">2</span>Bibliothèque</li>
+    <li data-step="3"><span class="step-num">3</span>Sources</li>
+</ol>
 
-                <div id="mangabaka-results" class="results-box" style="display:none;">
-                    <div class="results-header">
-                        <h3>Résultats trouvés</h3>
-                        <span id="results-count" class="results-count"></span>
-                    </div>
-                    <div id="results-list" class="results-list"></div>
-                </div>
-
-                <div id="mangabaka-error" class="error-box" style="display:none;"></div>
-            </section>
-
-            <!-- ÉTAPE 2: Sélectionner une série et une bibliothèque -->
-            <section class="step" id="step-2" style="display:none;">
-                <div class="step-header">
-                    <h2>📚 Étape 2: Choisir une bibliothèque</h2>
-                    <button class="btn-secondary" onclick="resetToStep1()">Changer de série</button>
-                </div>
-
-                <div class="selection-info">
-                    <div class="selected-series">
-                        <h3>Série sélectionnée</h3>
-                        <div id="selected-series-display" class="series-display"></div>
-                    </div>
-
-                    <div class="library-selection">
-                        <h3>Choisir une bibliothèque</h3>
-                        <div id="libraries-list" class="libraries-list"></div>
-                    </div>
-                </div>
-
-                <div id="library-loading" class="loading" style="display:none;">
-                    Chargement des bibliothèques...
-                </div>
-
-                <div id="series-verification-loading" class="loading" style="display:none;">
-                    📁 Vérification de la série...
-                </div>
-
-                <div id="library-error" class="error-box" style="display:none;"></div>
-            </section>
-
-            <!-- ÉTAPE 3: Recherche dans les sources (Prowlarr) -->
-            <section class="step" id="step-3" style="display:none;">
-                <div class="step-header">
-                    <h2>🔗 Étape 3: Chercher les sources</h2>
-                    <button class="btn-secondary" onclick="resetToStep2()">Changer de bibliothèque</button>
-                </div>
-
-                <div class="sources-info">
-                    <div class="selected-summary">
-                        <h3>Résumé</h3>
-                        <div id="selection-summary" class="summary-box"></div>
-                    </div>
-
-                    <div class="sources-search">
-                        <h3>Recherche dans les sources</h3>
-                        <div class="source-controls">
-                            <input 
-                                type="number" 
-                                id="volume-override" 
-                                min="1"
-                                placeholder="Numéro de volume (optionnel)"
-                                class="volume-input"
-                            >
-                            <button class="btn-primary" onclick="searchSources()">🔎 Chercher les sources</button>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="sources-loading" class="loading" style="display:none;">
-                    Recherche en cours...
-                </div>
-
-                <div id="sources-results" class="results-box" style="display:none;">
-                    <div class="results-header">
-                        <h3>Résultats des sources</h3>
-                    </div>
-                    
-                    <div id="prowlarr-results" class="source-results" style="display:none;">
-                        <h4>🔎 Résultats Prowlarr</h4>
-                        <div id="prowlarr-list" class="results-list"></div>
-                    </div>
-                </div>
-
-                <div id="sources-error" class="error-box" style="display:none;"></div>
-            </section>
-                </div>
+<!-- Étape 1 : recherche sur MangaBaka -->
+<section class="step" id="step-1">
+    <div class="card">
+        <form class="discover-search" onsubmit="event.preventDefault(); searchMangaBaka();">
+            <div class="search-field">
+                {{ icon('search') }}
+                <input type="text" id="seriesNameInput" placeholder="Nom d'une série…" autocomplete="off" autofocus>
             </div>
-        </div>
+            <button type="submit" class="btn btn-primary">Chercher sur MangaBaka</button>
+        </form>
     </div>
 
-    <script src="{{ url_for('static', filename='js/search.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/discover.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/nav.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
-    <script>
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', initAuthSystem);
-        } else {
-            initAuthSystem();
-        }
-    </script>
-</body>
-</html>
+    <div id="mangabaka-loading" class="loading" hidden><div class="spinner"></div>Recherche sur MangaBaka…</div>
+    <div id="mangabaka-error" class="alert alert-error" hidden></div>
+
+    <div id="mangabaka-results" hidden>
+        <div class="section-heading">
+            <h2>Résultats</h2>
+            <span class="badge" id="results-count"></span>
+        </div>
+        <div id="results-list" class="discover-grid"></div>
+    </div>
+</section>
+
+<!-- Étape 2 : choix de la bibliothèque -->
+<section class="step" id="step-2" hidden>
+    <div class="discover-columns">
+        <div class="card selected-series">
+            <div class="section-heading">
+                <h2>Série choisie</h2>
+                <button class="btn btn-ghost btn-sm" onclick="resetToStep1()">{{ icon('arrow-left') }}<span>Changer</span></button>
+            </div>
+            <div id="selected-series-display"></div>
+        </div>
+
+        <div class="card">
+            <div class="section-heading">
+                <h2>Ajouter à la bibliothèque</h2>
+            </div>
+            <p class="hint">Le dossier de la série est créé dans la bibliothèque choisie.</p>
+            <div id="library-loading" class="loading" hidden><div class="spinner"></div>Chargement des bibliothèques…</div>
+            <div id="libraries-list" class="libraries-list"></div>
+            <div id="series-verification-loading" class="loading" hidden><div class="spinner"></div>Création du dossier…</div>
+            <div id="library-error" class="alert alert-error" hidden></div>
+        </div>
+    </div>
+</section>
+
+<!-- Étape 3 : recherche des volumes (Prowlarr) -->
+<section class="step" id="step-3" hidden>
+    <div class="card sources-card">
+        <div id="selection-summary" class="selection-summary"></div>
+        <form class="sources-form" onsubmit="event.preventDefault(); searchSources();">
+            <div class="form-group">
+                <label for="volume-override">Volume (facultatif)</label>
+                <input type="number" id="volume-override" min="1" placeholder="Tous">
+            </div>
+            <button type="submit" class="btn btn-primary">{{ icon('search') }}<span>Chercher sur Prowlarr</span></button>
+            <button type="button" class="btn btn-ghost" onclick="resetToStep2()">{{ icon('arrow-left') }}<span>Changer de bibliothèque</span></button>
+        </form>
+    </div>
+
+    <div id="sources-loading" class="loading" hidden><div class="spinner"></div>Recherche sur Prowlarr…</div>
+    <div id="sources-error" class="alert alert-error" hidden></div>
+
+    <div id="sources-results" hidden>
+        <div class="section-heading">
+            <h2>Résultats Prowlarr</h2>
+            <span class="badge" id="sources-count"></span>
+        </div>
+        <div id="prowlarr-list" class="result-list"></div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/search.js') }}"></script>
+<script src="{{ url_for('static', filename='js/discover.js') }}"></script>
+{% endblock %}

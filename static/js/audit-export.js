@@ -19,31 +19,10 @@ const exportState = {
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', function() {
-    console.log('🎯 Initializing export page...');
-    
-    checkAuth();
     loadFilters();
     loadRecentExports();
     setDefaultDates();
 });
-
-/**
- * Check authentication
- */
-function checkAuth() {
-    fetch('/auth/current-user')
-        .then(response => response.json())
-        .then(data => {
-            if (data.success && data.user) {
-                document.getElementById('current-user').textContent = `👤 ${data.user.username}`;
-            } else {
-                window.location.href = '/auth/login';
-            }
-        })
-        .catch(() => window.location.href = '/auth/login');
-        
-    document.getElementById('logout-btn').addEventListener('click', logout);
-}
 
 /**
  * Set default dates (last 7 days)
@@ -137,7 +116,7 @@ function previewData() {
             exportState.previewData = data.data;
             displayPreview(data);
         } else {
-            alert(`Erreur: ${data.error}`);
+            showMessage('Erreur : ' + data.error, 'error', 6000);
         }
     })
     .catch(error => console.error('Preview error:', error))
@@ -156,11 +135,11 @@ function displayPreview(data) {
     
     tbody.innerHTML = data.data.map(record => `
         <tr>
-            <td>${escapeHtml(record.timestamp.substring(0, 19))}</td>
-            <td>${escapeHtml(record.username || '-')}</td>
-            <td>${escapeHtml(record.action || '-')}</td>
-            <td><code>${escapeHtml(record.ip_address || '-')}</code></td>
-            <td><span class="level-badge">${record.level || 'INFO'}</span></td>
+            <td class="nowrap text-muted">${escapeHtml(new Date(record.timestamp).toLocaleString('fr-FR'))}</td>
+            <td>${escapeHtml(record.username || '–')}</td>
+            <td>${escapeHtml(record.action || '–')}</td>
+            <td class="mono">${escapeHtml(record.ip_address || '–')}</td>
+            <td>${levelBadge(record.level || 'INFO')}</td>
         </tr>
     `).join('');
     
@@ -237,12 +216,12 @@ function downloadReport() {
             
             addToRecentExports(format, data.filename);
         } else {
-            alert(`Erreur: ${data.error}`);
+            showMessage('Erreur : ' + data.error, 'error', 6000);
         }
     })
     .catch(error => {
         console.error('Download error:', error);
-        alert('Erreur lors du téléchargement');
+        showMessage('Erreur lors du téléchargement', 'error', 6000);
     })
     .finally(() => showLoadingSpinner(false));
 }
@@ -275,8 +254,7 @@ function addToRecentExports(format, filename) {
     const export_item = {
         format: format,
         filename: filename,
-        timestamp: new Date().toLocaleString('fr-FR'),
-        size: '~2.5 MB'
+        timestamp: new Date().toLocaleString('fr-FR')
     };
     
     exportState.recentExports.unshift(export_item);
@@ -301,19 +279,15 @@ function renderRecentExports() {
     const container = document.getElementById('downloads-list');
     
     if (exportState.recentExports.length === 0) {
-        container.innerHTML = '<p style="color: #999;">Aucun export récent</p>';
+        container.innerHTML = '<p class="hint">Aucun export récent</p>';
         return;
     }
     
     container.innerHTML = exportState.recentExports.map((item, index) => `
         <div class="export-item">
-            <div class="export-info">
-                <span class="export-format badge-${item.format}">${item.format.toUpperCase()}</span>
-                <span class="export-name">${escapeHtml(item.filename.substring(0, 40))}</span>
-            </div>
-            <div class="export-meta">
-                <span>${item.timestamp}</span>
-            </div>
+            <span class="badge badge-accent">${escapeHtml(String(item.format).toUpperCase())}</span>
+            <span class="export-name mono">${escapeHtml(item.filename)}</span>
+            <span class="export-meta">${escapeHtml(item.timestamp)}</span>
         </div>
     `).join('');
 }
@@ -343,27 +317,8 @@ function showLoadingSpinner(show) {
     }
 }
 
-/**
- * Escape HTML
- */
-function escapeHtml(text) {
-    const map = {
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;'
-    };
-    return String(text).replace(/[&<>"']/g, m => map[m]);
-}
 
-/**
- * Logout
- */
-function logout() {
-    if (confirm('Êtes-vous sûr de vouloir vous déconnecter?')) {
-        fetch('/auth/logout', { method: 'POST' })
-            .then(() => window.location.href = '/auth/login')
-            .catch(error => console.error('Logout error:', error));
-    }
+function levelBadge(level) {
+    const cls = level === 'ERROR' ? 'badge-danger' : level === 'WARNING' ? 'badge-warning' : 'badge-info';
+    return `<span class="badge ${cls}">${escapeHtml(level)}</span>`;
 }

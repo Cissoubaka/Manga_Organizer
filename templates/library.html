@@ -1,111 +1,77 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Bibliothèque Manga</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style-library-search.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
-</head>
-<body>
-    <div class="container">
-        <!-- Navigation verticale -->
-        <div class="sidebar-nav">
-            <a href="/" class="nav-link">📚 Bibliothèques</a>
-            <a href="/import" class="nav-link">📥 Import</a>
-            <a href="/discover" class="nav-link">🎯 Découvrir</a>
-            <a href="/search" class="nav-link">🔍 Recherche</a>
-            <a href="/transfer" class="nav-link">↔️ Transfert</a>
-            <a href="/mangabaka" class="nav-link">🌊 MangaBaka</a>
-            <a href="/missing-monitor" class="nav-link">📊 Surveillance</a>
-            <a href="/settings" class="nav-link">⚙️ Configuration</a>
-        </div>
+{% extends 'base.html' %}
+{% block title %}Bibliothèque{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/library.css') }}">{% endblock %}
+{% block heading %}
+<h1 id="library-title">Bibliothèque</h1>
+<p class="subtitle mono" id="library-path">Chargement…</p>
+{% endblock %}
+{% block header_actions %}
+<button class="btn btn-secondary" id="scan-btn" onclick="scanLibrary()">{{ icon('refresh') }}<span>Scanner</span></button>
+<button class="btn" id="enrich-btn" onclick="enrichAllSeries()">{{ icon('sparkles') }}<span>Enrichir</span></button>
+{% endblock %}
 
-        <div class="main-wrapper">
-            <header>
-                <div class="header-content">
-                    <div class="header-left">
-                        <h1 id="library-title">📚 Bibliothèque</h1>
-                        <p class="subtitle" id="library-path">Chargement...</p>
-                    </div>
-                </div>
-            </header>
-
-            <div class="content-wrapper">
-                <div class="content">
-            <div class="controls">
-                <button class="btn" id="scan-btn" onclick="scanLibrary()">🔄 Scanner</button>
-                <button class="btn" id="enrich-btn" onclick="enrichAllSeries()" style="background: #10b981;">✨ Enrichir</button>
-                <button class="btn" onclick="loadLibraryData()">📖 Recharger les données</button>
-                <button class="btn" id="filter-status-btn" onclick="toggleStatusFilter()">📚 Toutes les séries</button>
-                <button class="btn" id="filter-btn" onclick="toggleMissingFilter()">⚠️ Volumes manquants uniquement</button>
-                <button class="btn" id="filter-unenriched-btn" onclick="toggleUnenrichedFilter()">🔍 Séries non enrichies</button>
-            </div>
-
-            <div class="stats">
-                <div class="stat-card">
-                    <div class="stat-label">Séries</div>
-                    <div class="stat-value" id="series-count">-</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-label">Volumes</div>
-                    <div class="stat-value" id="volumes-count">-</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-label">Taille totale</div>
-                    <div class="stat-value" id="total-size">-</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-label">Pages moyennes</div>
-                    <div class="stat-value" id="avg-pages">-</div>
-                </div>
-            </div>
-
-            <input type="text" class="search-box" id="search" 
-                   placeholder="🔍 Rechercher une série..." 
-                   onkeyup="filterSeries()">
-
-            <div class="series-grid" id="series-grid">
-                <div class="loading">
-                    <div class="spinner"></div>
-                    <p>Chargement des données...</p>
-                </div>
-            </div>
-                </div>
-            </div>
-        </div>
+{% block content %}
+<div class="stats">
+    <div class="stat-card">
+        <div class="stat-label">Séries</div>
+        <div class="stat-value" id="series-count">–</div>
     </div>
-
-    <div class="modal" id="series-modal">
-        <div class="modal-content">
-            <span class="close-modal" onclick="closeModal()">×</span>
-            <div id="modal-body"></div>
-        </div>
+    <div class="stat-card">
+        <div class="stat-label">Volumes</div>
+        <div class="stat-value" id="volumes-count">–</div>
     </div>
-
-    <!-- Modal de recherche ED2K -->
-    <div class="modal" id="search-ed2k-modal">
-        <div class="modal-content" style="max-width: 900px;">
-            <span class="close-modal" onclick="closeSearchModal()">×</span>
-            <div id="search-modal-body"></div>
-        </div>
+    <div class="stat-card">
+        <div class="stat-label">Taille totale</div>
+        <div class="stat-value" id="total-size">–</div>
     </div>
+    <div class="stat-card">
+        <div class="stat-label">Pages en moyenne</div>
+        <div class="stat-value" id="avg-pages">–</div>
+    </div>
+</div>
 
-   <script>
-        const libraryId = {{ library_id }};
-   </script>
-    <script src="{{ url_for('static', filename='js/mangabaka.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/library.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/nav.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
-    <script>
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', initAuthSystem);
-        } else {
-            initAuthSystem();
-        }
-    </script>
-</body>
-</html>
+<div class="library-toolbar">
+    <div class="search-field">
+        {{ icon('search') }}
+        <input type="search" class="search-box" id="search" placeholder="Filtrer les séries…" oninput="filterSeries()" autocomplete="off">
+    </div>
+    <div class="segmented" id="status-filter" role="group" aria-label="Statut">
+        <button type="button" data-status="all" class="active" onclick="setStatusFilter('all')">Toutes</button>
+        <button type="button" data-status="ongoing" onclick="setStatusFilter('ongoing')">En cours</button>
+        <button type="button" data-status="completed" onclick="setStatusFilter('completed')">Terminées</button>
+    </div>
+    <button type="button" class="chip" id="filter-btn" onclick="toggleMissingFilter()">Volumes manquants</button>
+    <button type="button" class="chip" id="filter-unenriched-btn" onclick="toggleUnenrichedFilter()">Non enrichies</button>
+    <button type="button" class="icon-btn" onclick="loadLibraryData()" title="Recharger les données">{{ icon('refresh') }}</button>
+    <span class="result-count" id="result-count"></span>
+</div>
+
+<div class="series-grid" id="series-grid">
+    <div class="loading">
+        <div class="spinner"></div>
+        <p>Chargement des données…</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<div class="modal" id="series-modal">
+    <div class="modal-content">
+        <button class="close-modal" type="button" onclick="closeModal()" aria-label="Fermer">×</button>
+        <div id="modal-body"></div>
+    </div>
+</div>
+
+<div class="modal" id="search-ed2k-modal">
+    <div class="modal-content">
+        <button class="close-modal" type="button" onclick="closeSearchModal()" aria-label="Fermer">×</button>
+        <div id="search-modal-body"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>const libraryId = {{ library_id }};</script>
+<script src="{{ url_for('static', filename='js/mangabaka.js') }}"></script>
+<script src="{{ url_for('static', filename='js/library.js') }}"></script>
+{% endblock %}

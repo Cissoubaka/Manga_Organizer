@@ -1,0 +1,127 @@
+/* ==========================================================================
+   Surveillance des volumes manquants
+   ========================================================================== */
+
+.tab-pane { display: none; animation: pane-in 0.2s ease; }
+.tab-pane.active { display: block; }
+@keyframes pane-in { from { opacity: 0; transform: translateY(4px); } }
+
+/* ----- Bibliothèques surveillées ----- */
+.libraries-selection {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 10px;
+}
+.library-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+.library-card:hover { border-color: var(--border-strong); }
+.library-card.selected { border-color: rgba(139, 124, 246, 0.6); background: var(--accent-soft); }
+.library-card > span { display: flex; flex-direction: column; min-width: 0; }
+.library-name { font-weight: 600; }
+.library-info { font-size: 0.8rem; color: var(--text-faint); }
+
+/* ----- Séries ----- */
+.monitor-list {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+.monitor-list > .no-data { padding: 40px 20px; }
+.monitor-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+}
+.monitor-row:last-child { border-bottom: none; }
+.monitor-row:hover { background: var(--surface-2); }
+.monitor-row.off .series-title { color: var(--text-muted); }
+.monitor-row-info { flex: 1; min-width: 0; }
+.series-title { font-weight: 600; font-size: 0.92rem; }
+.series-info { font-size: 0.8rem; color: var(--text-faint); }
+.series-missing { color: var(--warning); }
+
+/* Interrupteur suivi / non suivi */
+.switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.switch::after {
+    content: "";
+    width: 36px;
+    height: 20px;
+    border-radius: 999px;
+    background: var(--surface-3) radial-gradient(circle at 10px 50%, var(--text-faint) 6px, transparent 7px);
+    transition: background 0.15s;
+}
+.switch[aria-checked="true"] { color: var(--success); }
+.switch[aria-checked="true"]::after {
+    background: rgba(52, 211, 153, 0.35) radial-gradient(circle at 26px 50%, #fff 6px, transparent 7px);
+}
+.switch:focus-visible { outline: none; }
+.switch:focus-visible::after { box-shadow: var(--ring); }
+
+/* ----- Recherche manuelle ----- */
+.search-form-row { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
+.search-form-row .form-group { flex: 1; min-width: 160px; margin: 0; }
+
+.results-list, .downloads-list, .history-list { display: flex; flex-direction: column; gap: 8px; }
+.source-group { display: flex; flex-direction: column; gap: 8px; }
+.source-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin: 4px 0;
+}
+.result-item, .download-item, .history-item {
+    padding: 12px 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border-strong);
+    border-radius: var(--radius);
+}
+.download-item.success, .history-item.success { border-left-color: var(--success); }
+.download-item.error, .history-item.error { border-left-color: var(--danger); }
+.result-title { font-weight: 600; font-size: 0.92rem; word-break: break-word; }
+.result-meta {
+    display: flex;
+    gap: 6px 14px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 4px;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+.result-message { margin-top: 6px; font-size: 0.8rem; color: var(--text-faint); }
+.result-actions { display: flex; gap: 8px; margin-top: 10px; }
+
+.history-item { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.history-info { flex: 1; min-width: 0; }
+.history-title { font-weight: 600; font-size: 0.9rem; }
+.history-meta, .history-date { font-size: 0.8rem; color: var(--text-faint); }
+.history-date { white-space: nowrap; }
+
+.modal-header { position: relative; }
+.modal-header .modal-close { top: -4px; right: -8px; }

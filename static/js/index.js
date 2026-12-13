@@ -10,9 +10,9 @@ async function loadLibraries() {
         if (libraries.length === 0) {
             container.innerHTML = `
                 <div class="no-data">
-                    <div class="no-data-icon">📚</div>
                     <h3>Aucune bibliothèque</h3>
-                    <p>Créez votre première bibliothèque pour commencer</p>
+                    <p>Créez votre première bibliothèque pour commencer.</p>
+                    <button class="btn" style="margin-top: 16px" onclick="openCreateModal()">Nouvelle bibliothèque</button>
                 </div>
             `;
             return;
@@ -31,52 +31,45 @@ async function loadLibraries() {
 
 function displayLibraries(libs) {
     const container = document.getElementById('libraries-container');
-    
+
     const cardsHtml = libs.map(lib => {
+        const scanned = lib.last_scanned
+            ? `<span class="dot"></span>Analysée le ${new Date(lib.last_scanned).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`
+            : '<span class="dot never"></span>Jamais analysée';
         return `
             <div class="library-card">
-                <div class="library-header">
-                    <div style="flex: 1;">
-                        <div class="library-name">${escapeHtml(lib.name)}</div>
+                <div class="library-card-head">
+                    <div class="library-card-icon">${uiIcon('library')}</div>
+                    <div style="min-width: 0">
+                        <div class="library-name"><a href="/library/${lib.id}">${escapeHtml(lib.name)}</a></div>
                         ${lib.description ? `<div class="library-description">${escapeHtml(lib.description)}</div>` : ''}
+                        <div class="library-path">${escapeHtml(lib.path)}</div>
                     </div>
                 </div>
-                
-                <div class="library-path">${escapeHtml(lib.path)}</div>
-                
+
                 <div class="library-stats">
                     <div class="stat-item">
-                        <div class="stat-value">${lib.series_count}</div>
-                        <div class="stat-label">Séries</div>
+                        <div class="stat-value">${lib.series_count.toLocaleString('fr-FR')}</div>
+                        <div class="stat-label">séries</div>
                     </div>
                     <div class="stat-item">
-                        <div class="stat-value">${lib.volumes_count}</div>
-                        <div class="stat-label">Volumes</div>
+                        <div class="stat-value">${lib.volumes_count.toLocaleString('fr-FR')}</div>
+                        <div class="stat-label">volumes</div>
                     </div>
                 </div>
 
-                <div class="library-actions">
-                    <button class="btn" onclick="window.location.href='/library/${lib.id}'">
-                        📖 Ouvrir
-                    </button>
-                    <button class="btn" onclick="scanLibrary(${lib.id})">
-                        🔄 Scanner
-                    </button>
-                    <button class="btn btn-danger" onclick="deleteLibraryConfirm(${lib.id})">
-                        🗑️ Supprimer
-                    </button>
-                </div>
+                <div class="library-footer">${scanned}</div>
 
-                <div class="library-footer">
-                    ${lib.last_scanned ? 
-                        `<span class="badge badge-success">Dernière analyse: ${new Date(lib.last_scanned).toLocaleString('fr-FR')}</span>` :
-                        `<span class="badge badge-warning">Jamais analysée</span>`
-                    }
+                <div class="library-actions">
+                    <a class="btn" href="/library/${lib.id}">Ouvrir</a>
+                    <button class="btn btn-secondary" onclick="scanLibrary(${lib.id})">${uiIcon('refresh')}Scanner</button>
+                    <span class="spacer"></span>
+                    <button class="btn btn-danger-ghost btn-sm" onclick="deleteLibraryConfirm(${lib.id})">Supprimer</button>
                 </div>
             </div>
         `;
     }).join('');
-    
+
     container.innerHTML = `<div class="libraries-grid">${cardsHtml}</div>`;
 }
 
@@ -190,9 +183,37 @@ function handleFolderSelect(event) {
     }
 }
 
-async function searchSeriesGlobal() {
+let globalSearchTimer = null;
+let globalSearchSeq = 0;
+let allSeriesCache = null;
+
+// Recherche dans toutes les bibliothèques (séries chargées une fois, puis filtrées localement)
+function searchSeriesGlobal() {
+    clearTimeout(globalSearchTimer);
+    globalSearchTimer = setTimeout(runGlobalSearch, 250);
+}
+
+async function loadAllSeries() {
+    if (allSeriesCache) return allSeriesCache;
+    const perLibrary = await Promise.all(libraries.map(async library => {
+        try {
+            const response = await fetch(`/api/library/${library.id}/series`);
+            if (!response.ok) return [];
+            const series = await response.json();
+            return series.map(s => ({ ...s, library_id: library.id, library_name: library.name }));
+        } catch (error) {
+            console.error(`Erreur recherche bibliothèque ${library.id}:`, error);
+            return [];
+        }
+    }));
+    allSeriesCache = perLibrary.flat();
+    return allSeriesCache;
+}
+
+async function runGlobalSearch() {
     const query = document.getElementById('global-search').value.trim().toLowerCase();
     const resultsContainer = document.getElementById('search-results-container');
+    const seq = ++globalSearchSeq;
 
     if (!query) {
         resultsContainer.innerHTML = '';
@@ -200,89 +221,41 @@ async function searchSeriesGlobal() {
     }
 
     try {
-        // Récupérer toutes les séries de toutes les bibliothèques
-        const results = [];
+        const results = (await loadAllSeries()).filter(s => s.title.toLowerCase().includes(query));
+        if (seq !== globalSearchSeq) return;  // une frappe plus récente a pris le relais
 
-        for (const library of libraries) {
-            try {
-                const response = await fetch(`/api/library/${library.id}/series`);
-                if (!response.ok) continue;
-                
-                const series = await response.json();
-                
-                // Filtrer les séries qui correspondent à la recherche
-                const matching = series.filter(s => s.title.toLowerCase().includes(query));
-                
-                matching.forEach(s => {
-                    results.push({
-                        ...s,
-                        library_id: library.id,
-                        library_name: library.name
-                    });
-                });
-            } catch (error) {
-                console.error(`Erreur recherche bibliothèque ${library.id}:`, error);
-            }
-        }
-
-        // Afficher les résultats
         if (results.length === 0) {
-            resultsContainer.innerHTML = `
-                <div style="background: #f3f4f6; padding: 20px; border-radius: 8px; text-align: center; color: #666;">
-                    Aucune série trouvée
-                </div>
-            `;
+            resultsContainer.innerHTML = '<div class="text-muted">Aucune série trouvée</div>';
             return;
         }
 
-        // Grouper par bibliothèque
         const grouped = {};
         results.forEach(series => {
-            if (!grouped[series.library_name]) {
-                grouped[series.library_name] = [];
-            }
-            grouped[series.library_name].push(series);
+            (grouped[series.library_name] = grouped[series.library_name] || []).push(series);
         });
 
-        let html = `
-            <div style="background: white; border-radius: 8px; padding: 20px;">
-                <h3 style="margin: 0 0 15px 0; color: #333;">📚 ${results.length} série(s) trouvée(s)</h3>
-        `;
-
+        let html = `<h3>${results.length} série${results.length > 1 ? 's' : ''} trouvée${results.length > 1 ? 's' : ''}</h3>`;
         for (const [libraryName, seriesList] of Object.entries(grouped)) {
-            html += `
-                <div style="margin-bottom: 20px;">
-                    <h4 style="color: #667eea; margin: 0 0 10px 0;">📖 ${escapeHtml(libraryName)}</h4>
-                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px;">
-            `;
-            
-            seriesList.forEach(series => {
+            html += `<h4>${escapeHtml(libraryName)}</h4><div class="search-hit-list">`;
+            seriesList.slice(0, 60).forEach(series => {
+                const cover = /^covers\/[^/]+$/.test(series.mangabaka_cover_path || '')
+                    ? `<img src="/${escapeHtml(series.mangabaka_cover_path)}" alt="" loading="lazy">`
+                    : '<span class="thumb-empty"></span>';
                 html += `
-                    <div style="background: #f9fafb; padding: 12px; border-radius: 6px; cursor: pointer; border: 1px solid #e5e7eb; transition: all 0.2s;" 
-                         onmouseover="this.style.borderColor='#667eea'; this.style.boxShadow='0 2px 8px rgba(102, 126, 234, 0.1)';"
-                         onmouseout="this.style.borderColor='#e5e7eb'; this.style.boxShadow='none';" 
-                         onclick="viewSeries(${series.id})">
-                        <div style="font-weight: 600; color: #333; margin-bottom: 5px;">${escapeHtml(series.title)}</div>
-                        <div style="font-size: 0.85em; color: #666;">📖 ${series.total_volumes} volume(s)</div>
-                    </div>
-                `;
+                    <button type="button" class="search-hit" onclick="viewSeries(${series.id})">
+                        ${cover}
+                        <span>
+                            <div class="search-hit-title">${escapeHtml(series.title)}</div>
+                            <div class="search-hit-meta">${series.total_volumes} volume${series.total_volumes > 1 ? 's' : ''}</div>
+                        </span>
+                    </button>`;
             });
-            
-            html += `
-                    </div>
-                </div>
-            `;
+            html += '</div>';
         }
-
-        html += `</div>`;
         resultsContainer.innerHTML = html;
     } catch (error) {
         console.error('Erreur recherche:', error);
-        resultsContainer.innerHTML = `
-            <div style="background: #fee2e2; padding: 15px; border-radius: 8px; color: #991b1b;">
-                ❌ Erreur lors de la recherche
-            </div>
-        `;
+        resultsContainer.innerHTML = '<div class="error-message">Erreur lors de la recherche</div>';
     }
 }
 

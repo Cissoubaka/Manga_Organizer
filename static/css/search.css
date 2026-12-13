@@ -1,0 +1,22 @@
+/* ==========================================================================
+   Recherche Prowlarr
+   ========================================================================== */
+
+.search-card { margin-bottom: 20px; }
+.search-form {
+    display: grid;
+    grid-template-columns: 1fr 120px auto;
+    gap: 14px;
+    align-items: end;
+}
+.search-form .form-group { margin: 0; }
+
+.results-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+.results-toolbar .search-field { width: 340px; }
+.results-count { font-size: 0.85rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.results-count strong { color: var(--text); }

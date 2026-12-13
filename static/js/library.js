@@ -25,8 +25,9 @@ async function loadLibraryInfo() {
         const response = await fetch(`/api/libraries/${libraryId}`);
         const library = await response.json();
         
-        titleEl.textContent = `📚 ${library.name}`;
+        titleEl.textContent = library.name;
         pathEl.textContent = library.path;
+        document.title = `${library.name} · Manga Organizer`;
     } catch (error) {
         console.error('Erreur chargement bibliothèque:', error);
     }
@@ -87,55 +88,63 @@ function updateStats(stats) {
 
 function displaySeries(series) {
     const grid = document.getElementById('series-grid');
-    
+    const counter = document.getElementById('result-count');
+    if (counter) {
+        counter.textContent = series.length === seriesData.length
+            ? `${series.length} série${series.length > 1 ? 's' : ''}`
+            : `${series.length} / ${seriesData.length} séries`;
+    }
+
     if (series.length === 0) {
-        grid.innerHTML = '<div class="no-data"><span class="no-data-icon">📚</span><h3>Aucune série trouvée</h3><p>Scannez votre bibliothèque pour commencer</p></div>';
+        grid.innerHTML = seriesData.length
+            ? '<div class="no-data"><h3>Aucune série ne correspond</h3><p>Modifiez la recherche ou les filtres.</p></div>'
+            : '<div class="no-data"><h3>Aucune série</h3><p>Scannez la bibliothèque pour détecter vos séries.</p></div>';
         return;
     }
 
     grid.innerHTML = series.map(s => {
-        // Calculer le badge en fonction de la logique complexe
-        const badge = calculateSeriesBadge(s);
-        
+        const missing = s.is_oneshot ? [] : (s.missing_volumes || []);
+        const total = s.mangabaka_total_volumes;
+        const count = s.is_oneshot ? 'One-shot'
+            : total ? `${s.total_volumes} / ${total}` : `${s.total_volumes} vol.`;
+        let meta;
+        if (s.is_oneshot) {
+            meta = 'One-shot';
+        } else if (missing.length) {
+            meta = `<span class="warn">${missing.length} manquant${missing.length > 1 ? 's' : ''}</span> · ${s.total_volumes} vol.`;
+        } else {
+            meta = `${s.total_volumes} volume${s.total_volumes > 1 ? 's' : ''}`;
+        }
         return `
-        <div class="series-card" onclick="viewSeries(${s.id})">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
-                <div class="series-title">${escapeHtml(s.title)}</div>
-                ${badge}
+        <button type="button" class="series-card" onclick="viewSeries(${s.id})">
+            <div class="series-cover">
+                ${seriesCoverHtml(s)}
+                <div class="cover-badges">${calculateSeriesBadge(s)}</div>
+                <span class="cover-count${missing.length ? ' has-missing' : ''}">${count}</span>
             </div>
-            ${seriesCoverHtml(s)}
-            ${s.mangabaka_total_volumes ? `
-                <div class="series-info" style="color: #667eea; font-weight: 500;">
-                    🌊 ${s.mangabaka_total_volumes} volumes (MangaBaka)
-                </div>
-            ` : ''}
-            <div class="series-info">📖 ${s.total_volumes} volume(s) local</div>
-            <div class="series-info">📅 Dernier scan: ${new Date(s.last_scanned).toLocaleDateString('fr-FR')}</div>
-            ${s.is_oneshot ? 
-                `<div class="complete">⭕ One-shot</div>` :
-                (s.missing_volumes.length > 0 ? 
-                    `<div class="missing-volumes">⚠️ Volumes manquants: ${s.missing_volumes.join(', ')}</div>` :
-                    `<div class="complete">✅ Collection complète</div>`
-                )
-            }
-        </div>
-    `;
+            <div class="series-card-title" title="${escapeHtml(s.title)}">${escapeHtml(s.title)}</div>
+            <div class="series-card-meta">${meta}</div>
+        </button>`;
     }).join('');
 }
 
-// Couverture de la carte : image MangaBaka, ou emplacement vide si la série n'est pas enrichie
+function seriesInitials(title) {
+    return String(title || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/)
+        .slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+}
+
+// Couverture : image MangaBaka, ou emplacement vide si la série n'est pas enrichie
 function seriesCoverHtml(s) {
     const path = s.mangabaka_cover_path || '';
+    const label = s.mangabaka_url ? 'Pas d\'image'
+        : s.mangabaka_not_found ? 'Introuvable sur MangaBaka' : 'Non enrichie';
+    const empty = `<div class="series-cover-empty"><span class="initials">${escapeHtml(seriesInitials(s.title))}</span>${label}</div>`;
     if (/^covers\/[^/]+$/.test(path)) {
-        return `<div class="series-card-cover">
-                    <img src="/${escapeHtml(path)}" alt="${escapeHtml(s.title)}" loading="lazy"
-                         onerror="this.parentElement.classList.add('missing'); this.remove();">
-                    <span class="series-card-cover-empty">🖼️ Image introuvable</span>
-                </div>`;
+        return `<img src="/${escapeHtml(path)}" alt="" loading="lazy"
+                     onerror="this.insertAdjacentHTML('afterend', this.dataset.empty); this.remove();"
+                     data-empty="${escapeHtml(empty)}">`;
     }
-    const label = s.mangabaka_url ? '🖼️ Pas d\'image'
-        : s.mangabaka_not_found ? '🔍 Introuvable sur MangaBaka' : '✨ Non enrichie';
-    return `<div class="series-card-cover missing"><span class="series-card-cover-empty">${label}</span></div>`;
+    return empty;
 }
 
 // Fonction utilitaire pour déterminer le statut d'une série (pour le filtre)
@@ -168,49 +177,38 @@ function getSeriesStatus(series) {
     return 'unknown';
 }
 
-// Fonction pour calculer le badge d'une série
+// Pastille de statut d'une série (couleurs personnalisables dans la configuration)
+const BADGE_DEFAULT_COLORS = {
+    complete: '#10b981',    // vert
+    ongoing: '#ef4444',     // rouge
+    incomplete: '#f59e0b',  // orange
+    missing: '#3b82f6'      // bleu
+};
+
 function calculateSeriesBadge(series) {
-    // Récupérer les couleurs depuis le localStorage ou utiliser les défauts
-    const colors = JSON.parse(localStorage.getItem('badgeColors')) || {
-        complete: '#10b981',    // vert
-        ongoing: '#ef4444',     // rouge
-        incomplete: '#f59e0b',  // orange
-        missing: '#3b82f6'      // bleu
-    };
-    
+    let colors = BADGE_DEFAULT_COLORS;
+    try {
+        colors = { ...BADGE_DEFAULT_COLORS, ...(JSON.parse(localStorage.getItem('badgeColors')) || {}) };
+    } catch (e) { /* valeur illisible : couleurs par défaut */ }
+    const badge = (color, label) =>
+        `<span class="status-badge" style="--badge: ${escapeHtml(color)}">${label}</span>`;
+
     const hasMangaBakaInfo = series.mangabaka_total_volumes;
     const hasMissingVolumes = series.missing_volumes && series.missing_volumes.length > 0;
     const isMangaBakaComplete = series.mangabaka_status && (
-        series.mangabaka_status.toLowerCase().includes('terminé') || 
+        series.mangabaka_status.toLowerCase().includes('terminé') ||
         series.mangabaka_status.toLowerCase().includes('termin')
     );
-    const isMangaBakaOngoing = series.mangabaka_status && 
+    const isMangaBakaOngoing = series.mangabaka_status &&
         series.mangabaka_status.toLowerCase().includes('en cours');
     const volumesMatch = hasMangaBakaInfo && series.total_volumes === series.mangabaka_total_volumes;
     const volumesDontMatch = hasMangaBakaInfo && series.total_volumes !== series.mangabaka_total_volumes;
-    
-    // Logique des badges - IMPORTANT: Checker "Manquant" AVANT "Finie" pour donner la priorité aux volumes manquants
-    // 2. "Manquant" : série terminée sur MangaBaka ET volumes manquants
-    if (isMangaBakaComplete && hasMissingVolumes) {
-        return `<span class="series-badge" style="background: ${colors.missing}; color: white;">📚 Manquant</span>`;
-    }
-    
-    // 1. "Finie" : volumes locaux = volumes MangaBaka ET série terminée sur MangaBaka
-    if (volumesMatch && isMangaBakaComplete) {
-        return `<span class="series-badge" style="background: ${colors.complete}; color: white;">✅ Finie</span>`;
-    }
-    
-    // 3. "Incomplet" : volumes manquants ET série pas terminée sur MangaBaka
-    if (hasMissingVolumes && !isMangaBakaComplete) {
-        return `<span class="series-badge" style="background: ${colors.incomplete}; color: white;">⚠️ Incomplet</span>`;
-    }
-    
-    // 4. "En cours" : (volumes ne correspondent pas) OU (série en cours sur MangaBaka)
-    if (volumesDontMatch || isMangaBakaOngoing) {
-        return `<span class="series-badge" style="background: ${colors.ongoing}; color: white;">🔄 En cours</span>`;
-    }
-    
-    // Pas de badge si pas d'info MangaBaka
+
+    // « Manquant » est testé avant « Finie » : les volumes manquants sont prioritaires
+    if (isMangaBakaComplete && hasMissingVolumes) return badge(colors.missing, 'Manquant');
+    if (volumesMatch && isMangaBakaComplete) return badge(colors.complete, 'Finie');
+    if (hasMissingVolumes && !isMangaBakaComplete) return badge(colors.incomplete, 'Incomplet');
+    if (volumesDontMatch || isMangaBakaOngoing) return badge(colors.ongoing, 'En cours');
     return '';
 }
 
@@ -238,53 +236,29 @@ function filterSeries() {
     displaySeries(filtered);
 }
 
-function toggleStatusFilter() {
-    const btn = document.getElementById('filter-status-btn');
-    
-    if (seriesStatusFilter === 'all') {
-        seriesStatusFilter = 'completed';
-        btn.textContent = '✅ Séries terminées uniquement';
-        btn.style.background = '#10b981';
-    } else if (seriesStatusFilter === 'completed') {
-        seriesStatusFilter = 'ongoing';
-        btn.textContent = '📖 Séries en cours uniquement';
-        btn.style.background = '#f59e0b';
-    } else {
-        seriesStatusFilter = 'all';
-        btn.textContent = '📚 Toutes les séries';
-        btn.style.background = '#667eea';
-    }
-    
+function setStatusFilter(status) {
+    seriesStatusFilter = status;
+    document.querySelectorAll('#status-filter button').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.status === status);
+    });
     filterSeries();
+}
+
+// Conservé pour compatibilité : fait défiler Toutes → Terminées → En cours
+function toggleStatusFilter() {
+    const next = { all: 'completed', completed: 'ongoing', ongoing: 'all' };
+    setStatusFilter(next[seriesStatusFilter] || 'all');
 }
 
 function toggleMissingFilter() {
     showOnlyMissing = !showOnlyMissing;
-    const btn = document.getElementById('filter-btn');
-    
-    if (showOnlyMissing) {
-        btn.textContent = '✅ Afficher toutes les séries';
-        btn.style.background = '#10b981';
-    } else {
-        btn.textContent = '⚠️ Volumes manquants uniquement';
-        btn.style.background = '#667eea';
-    }
-    
+    document.getElementById('filter-btn').classList.toggle('active', showOnlyMissing);
     filterSeries();
 }
 
 function toggleUnenrichedFilter() {
     showOnlyUnenriched = !showOnlyUnenriched;
-    const btn = document.getElementById('filter-unenriched-btn');
-    
-    if (showOnlyUnenriched) {
-        btn.textContent = '✅ Afficher toutes les séries';
-        btn.style.background = '#10b981';
-    } else {
-        btn.textContent = '🔍 Séries non enrichies';
-        btn.style.background = '#667eea';
-    }
-    
+    document.getElementById('filter-unenriched-btn').classList.toggle('active', showOnlyUnenriched);
     filterSeries();
 }
 
@@ -456,14 +430,14 @@ async function enrichAllSeries() {
 const LIBRARY_TASKS = {
     scan: {
         buttonId: 'scan-btn',
-        idleText: '🔄 Scanner',
-        progressText: () => '⏳ Scan en cours...',
+        idleText: 'Scanner',
+        progressText: () => 'Scan en cours…',
         resultMessage: r => `✅ Scan terminé !\n${r.series_count} séries trouvées.\n\n💡 Utilisez le bouton "Enrichir" pour récupérer les infos MangaBaka`,
     },
     enrich: {
         buttonId: 'enrich-btn',
-        idleText: '✨ Enrichir',
-        progressText: st => st.total ? `⏳ Enrichissement ${st.done}/${st.total}...` : '⏳ Enrichissement en cours...',
+        idleText: 'Enrichir',
+        progressText: st => st.total ? `Enrichissement ${st.done}/${st.total}…` : 'Enrichissement en cours…',
         resultMessage: r => {
             let msg = `✅ Enrichissement terminé!\n${r.enriched_count} séries enrichies\n${r.failed_count} non trouvées`;
             const notFound = r.not_found || [];
@@ -502,20 +476,22 @@ function showTaskResult(name, state) {
 async function followLibraryTask(name, initialState = null) {
     const task = LIBRARY_TASKS[name];
     const button = document.getElementById(task.buttonId);
+    // Le libellé est dans un <span> à côté de l'icône
+    const label = button && (button.querySelector('span') || button);
     if (button) {
         button.disabled = true;
-        button.textContent = task.progressText(initialState || {});
+        label.textContent = task.progressText(initialState || {});
     }
     try {
         const state = await MangaBakaAPI.waitForTask(st => {
-            if (button) button.textContent = task.progressText(st);
+            if (button) label.textContent = task.progressText(st);
         });
         showTaskResult(name, state);
         await loadLibraryData();
     } finally {
         if (button) {
             button.disabled = false;
-            button.textContent = task.idleText;
+            label.textContent = task.idleText;
         }
     }
 }
@@ -543,233 +519,157 @@ async function resumeLibraryTask() {
     }
 }
 
+function volumeRowHtml(v, isOneshot) {
+    const details = [v.author, v.year, v.resolution].filter(Boolean).map(escapeHtml).join(' · ');
+    return `
+        <div class="volume-item">
+            <div class="volume-number">${isOneshot ? 'OS' : (v.volume_number ?? '?')}</div>
+            <div style="min-width: 0">
+                <div class="volume-filename" title="${escapeHtml(v.filename)}">${escapeHtml(v.filename)}</div>
+                ${details ? `<div class="volume-sub">${details}</div>` : ''}
+            </div>
+            <div class="volume-meta">
+                <span>${v.page_count} p.</span>
+                <span>${formatBytes(v.file_size)}</span>
+                <span class="fmt">${escapeHtml((v.format || '').toUpperCase())}</span>
+            </div>
+        </div>`;
+}
+
 async function viewSeries(seriesId) {
     const modal = document.getElementById('series-modal');
     const modalBody = document.getElementById('modal-body');
-    
+
     modal.classList.add('active');
-    modalBody.innerHTML = '<div class="loading"><div class="spinner"></div><p>Chargement des détails...</p></div>';
+    modalBody.innerHTML = '<div class="loading"><div class="spinner"></div><p>Chargement des détails…</p></div>';
 
     try {
         const response = await fetch(`/api/series/${seriesId}`);
-        
         if (!response.ok) {
             const text = await response.text();
             throw new Error(`Erreur serveur ${response.status}: ${text.substring(0, 200)}`);
         }
-        
         const data = await response.json();
-        
-        console.log('Données reçues:', data);
-        
-        // Sauvegarder le titre de la série pour la recherche
         currentSeriesTitle = data.title;
 
-        // ===== SECTION MANGABAKA =====
-        let mangabakaHtml = '';
-        if (data.mangabaka && data.mangabaka.url) {
-            mangabakaHtml = `
-                <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
-                    <div style="display: flex; justify-content: space-between; align-items: start; gap: 20px;">
-                        ${data.mangabaka.cover_path ? `
-                            <div style="flex-shrink: 0;">
-                                <img src="/${escapeHtml(data.mangabaka.cover_path)}" alt="${escapeHtml(data.title)}" style="max-width: 120px; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.3);">
-                            </div>
-                        ` : ''}
-                        <div>
-                            <h3 style="margin: 0 0 15px 0;">🌊 Informations MangaBaka</h3>
-                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; font-size: 0.95em;">
-                                ${data.mangabaka.total_volumes ? `
-                                    <div>
-                                        <strong>Volumes Totaux:</strong>
-                                        <div>${data.mangabaka.total_volumes}</div>
-                                    </div>
-                                ` : ''}
-                                ${data.mangabaka.editor ? `
-                                    <div style="grid-column: 1/-1;">
-                                        <strong>Éditeur:</strong>
-                                        <div>${escapeHtml(data.mangabaka.editor)}</div>
-                                    </div>
-                                ` : ''}
-                                ${data.mangabaka.mangaka ? `
-                                    <div style="grid-column: 1/-1;">
-                                        <strong>Mangaka:</strong>
-                                        <div>${escapeHtml(data.mangabaka.mangaka)}</div>
-                                    </div>
-                                ` : ''}
-                                ${data.mangabaka.status ? `
-                                    <div>
-                                        <strong>Statut:</strong>
-                                        <div>${data.mangabaka.status}</div>
-                                    </div>
-                                ` : ''}
-                                ${data.mangabaka.year_start ? `
-                                    <div>
-                                        <strong>Années:</strong>
-                                        <div>${data.mangabaka.year_start}${data.mangabaka.year_end ? ` - ${data.mangabaka.year_end}` : ''}</div>
-                                    </div>
-                                ` : ''}
-                            </div>
-                        </div>
-                        <div style="display: flex; flex-direction: column; gap: 8px;">
-                            <a href="${safeUrl(data.mangabaka.url)}" target="_blank" class="btn" style="background: white; color: #667eea; white-space: nowrap;">
-                                ↗️ MangaBaka
-                            </a>
-                            <button class="btn" onclick="searchMangaBakaManually(${seriesId}, ${data.library.id})" style="background: rgba(255,255,255,0.2); white-space: nowrap; font-size: 0.9em;">
-                                🔍 Chercher un autre titre
-                            </button>
-                            <button class="btn" onclick="scanSeries(${seriesId})" style="background: rgba(255,255,255,0.2); white-space: nowrap; font-size: 0.9em;">
-                                🔄 Scanner cette série
-                            </button>
-                            <button class="btn" onclick="openRenameModal(${seriesId}, '${data.title.replace(/'/g, "\\'")}')\" style="background: rgba(255,255,255,0.2); white-space: nowrap; font-size: 0.9em;">
-                                ✏️ Renommer fichiers
-                            </button>
-                            <button class="btn" id="oneshot-btn-${seriesId}" onclick="toggleOneshot(${seriesId})" style="background: rgba(255,255,255,0.2); white-space: nowrap; font-size: 0.9em;">
-                                ${data.is_oneshot ? '✅ One-shot (pas de volumes)' : '⭕ Marquer comme one-shot'}
-                            </button>
-                        </div>
-                    </div>
-                    ${mangabakaLinkFormHtml(seriesId, 'Mauvaise série ? Collez le bon lien MangaBaka')}
-                </div>
-            `;
-        } else {
-            mangabakaHtml = `
-                <div style="background: #f3f4f6; padding: 15px; border-radius: 8px; margin-bottom: 20px; text-align: center;">
-                    <p style="margin: 0;">
-                        ⚠️ Pas d'informations MangaBaka
-                        <button class="btn" onclick="enrichSeriesFromModal(${seriesId}, '${data.title.replace(/'/g, "\\'")}', event)">
-                            ✨ Enrichir
-                        </button>
-                        <button class="btn" onclick="searchMangaBakaManually(${seriesId}, ${data.library.id})" style="background: #f59e0b;">
-                            🔍 Chercher manuellement
-                        </button>
-                        <button class="btn" onclick="scanSeries(${seriesId})" style="background: #10b981;">
-                            🔄 Scanner cette série
-                        </button>
-                        <button class="btn" onclick="openRenameModal(${seriesId}, '${data.title.replace(/'/g, "\\'")}')" style="background: #8b5cf6;">
-                            ✏️ Renommer fichiers
-                        </button>
-                        <button class="btn" id="oneshot-btn-${seriesId}" onclick="toggleOneshot(${seriesId})" style="background: ${data.is_oneshot ? '#06b6d4' : '#a78bfa'};">
-                            ${data.is_oneshot ? '✅ One-shot (pas de volumes)' : '⭕ Marquer comme one-shot'}
-                        </button>
-                    </p>
-                    ${mangabakaLinkFormHtml(seriesId, 'Ou collez le lien de la série sur MangaBaka')}
-                </div>
-            `;
-        }
+        const mb = data.mangabaka || {};
+        const enriched = Boolean(mb.url);
+        const cover = /^covers\/[^/]+$/.test(mb.cover_path || '') ? `/${escapeHtml(mb.cover_path)}` : '';
+        const missing = data.is_oneshot ? [] : (data.missing_volumes || []);
 
+        // ----- En-tête : couverture et informations -----
+        const metaItems = [
+            ['Volumes', data.is_oneshot ? 'One-shot'
+                : `${data.total_volumes} dans la collection${mb.total_volumes ? ` sur ${mb.total_volumes}` : ''}`],
+            ['Statut', mb.status],
+            ['Années', mb.year_start ? `${mb.year_start}${mb.year_end ? ` – ${mb.year_end}` : ''}` : ''],
+            ['Mangaka', mb.mangaka, true],
+            ['Éditeur', mb.editor, true],
+        ].filter(([, value]) => value);
+
+        const tags = [
+            calculateSeriesBadge({ ...data, mangabaka_total_volumes: mb.total_volumes, mangabaka_status: mb.status }),
+            data.is_oneshot ? '<span class="badge badge-accent">One-shot</span>' : '',
+            data.has_parts ? '<span class="badge">Arcs / parties</span>' : '',
+            enriched ? '' : '<span class="badge badge-warning">Non enrichie</span>',
+        ].join('');
+
+        const actions = `
+            ${enriched
+                ? `<a href="${safeUrl(mb.url)}" target="_blank" rel="noopener" class="btn btn-sm">Voir sur MangaBaka ↗</a>`
+                : `<button class="btn btn-sm" onclick="enrichSeriesFromModal(${seriesId}, currentSeriesTitle, event)">Enrichir</button>`}
+            <button class="btn btn-secondary btn-sm" onclick="searchMangaBakaManually(${seriesId}, ${data.library.id})">
+                ${enriched ? 'Chercher un autre titre' : 'Chercher manuellement'}
+            </button>
+            <button class="btn btn-secondary btn-sm" onclick="scanSeries(${seriesId})">Scanner la série</button>
+            <button class="btn btn-secondary btn-sm" onclick="openRenameModal(${seriesId}, currentSeriesTitle)">Renommer les fichiers</button>
+            <button class="btn btn-secondary btn-sm" id="oneshot-btn-${seriesId}" onclick="toggleOneshot(${seriesId})">
+                ${data.is_oneshot ? 'Ce n\'est pas un one-shot' : 'Marquer comme one-shot'}
+            </button>`;
+
+        const hero = `
+            <div class="series-detail-hero">
+                ${cover ? `<div class="series-detail-backdrop" style="background-image: url('${cover}')"></div>` : ''}
+                <div class="series-detail-cover">
+                    ${cover ? `<img src="${cover}" alt="">`
+                        : `<div class="series-cover-empty"><span class="initials">${escapeHtml(seriesInitials(data.title))}</span></div>`}
+                </div>
+                <div class="series-detail-info">
+                    <div class="text-faint" style="font-size: 0.8rem">${escapeHtml(data.library.name || '')}</div>
+                    <h2 class="series-detail-title">${escapeHtml(data.title)}</h2>
+                    ${tags.trim() ? `<div class="series-detail-tags">${tags}</div>` : ''}
+                    <dl class="meta-grid">
+                        ${metaItems.map(([label, value, wide]) => `
+                            <div class="meta-item${wide ? ' wide' : ''}"><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>
+                        `).join('')}
+                    </dl>
+                    <div class="series-detail-actions">${actions}</div>
+                    ${mangabakaLinkFormHtml(seriesId, enriched
+                        ? 'Mauvaise série ? Collez le bon lien MangaBaka'
+                        : 'Ou collez le lien de la série sur MangaBaka')}
+                </div>
+            </div>`;
+
+        // ----- Volumes -----
         let volumesHtml = '';
-        
         if (data.has_parts && data.parts) {
             const partNumbers = Object.keys(data.parts).sort((a, b) => parseInt(a) - parseInt(b));
-            
-            if (partNumbers.length > 0) {
-                volumesHtml = partNumbers.map(partNum => {
-                    const part = data.parts[partNum];
-                    return `
-                        <div class="part-section">
-                            <div class="part-header">
-                                <h3>📖 ${escapeHtml(part.name)}</h3>
-                                <span class="part-count">${part.volumes.length} volume(s)</span>
-                            </div>
-                            <div class="volume-list">
-                                ${part.volumes.map(v => `
-                                    <div class="volume-item">
-                                        <div class="volume-number">${data.is_oneshot ? 'OS' : (v.volume_number || '?')}</div>
-                                        <div class="volume-details">
-                                            <div class="volume-filename">${escapeHtml(v.filename)}</div>
-                                            <div class="volume-meta">
-                                                ${v.author ? `<span class="badge">👤 ${escapeHtml(v.author)}</span>` : ''}
-                                                ${v.year ? `<span class="badge">📅 ${v.year}</span>` : ''}
-                                                ${v.resolution ? `<span class="badge">🖼️ ${v.resolution}</span>` : ''}
-                                                <span class="badge">📄 ${v.page_count} pages</span>
-                                                <span class="badge">💾 ${formatBytes(v.file_size)}</span>
-                                                <span class="badge">.${v.format.toUpperCase()}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                `).join('')}
-                            </div>
+            volumesHtml = partNumbers.map(partNum => {
+                const part = data.parts[partNum];
+                return `
+                    <div class="part-section">
+                        <div class="part-header">
+                            <h4>${escapeHtml(part.name)}</h4>
+                            <span class="part-count">${part.volumes.length} volume${part.volumes.length > 1 ? 's' : ''}</span>
                         </div>
-                    `;
-                }).join('');
-            }
+                        <div class="volume-list">${part.volumes.map(v => volumeRowHtml(v, data.is_oneshot)).join('')}</div>
+                    </div>`;
+            }).join('');
         }
-        
-        // Si pas de parties ou pas de volumes, afficher la liste simple
         if (!volumesHtml) {
-            volumesHtml = `
-                <div class="volume-list">
-                    ${(data.volumes || []).map(v => `
-                        <div class="volume-item">
-                            <div class="volume-number">${data.is_oneshot ? 'OS' : (v.volume_number || '?')}</div>
-                            <div class="volume-details">
-                                <div class="volume-filename">${escapeHtml(v.filename)}</div>
-                                <div class="volume-meta">
-                                    ${v.author ? `<span class="badge">👤 ${escapeHtml(v.author)}</span>` : ''}
-                                    ${v.year ? `<span class="badge">📅 ${v.year}</span>` : ''}
-                                    ${v.resolution ? `<span class="badge">🖼️ ${v.resolution}</span>` : ''}
-                                    <span class="badge">📄 ${v.page_count} pages</span>
-                                    <span class="badge">💾 ${formatBytes(v.file_size)}</span>
-                                    <span class="badge">.${v.format.toUpperCase()}</span>
-                                </div>
-                            </div>
-                        </div>
-                    `).join('')}
-                </div>
-            `;
+            const volumes = data.volumes || [];
+            volumesHtml = volumes.length
+                ? `<div class="volume-list">${volumes.map(v => volumeRowHtml(v, data.is_oneshot)).join('')}</div>`
+                : '<p class="text-faint">Aucun fichier détecté.</p>';
         }
 
+        const missingHtml = missing.length
+            ? `<div class="missing-volumes-grid">
+                   ${missing.map(volNum => `
+                       <button type="button" class="missing-volume-card" data-volume-number="${volNum}"
+                               title="Rechercher le volume ${volNum}">${volNum}</button>`).join('')}
+               </div>
+               <p class="missing-hint">Cliquez sur un numéro pour le rechercher sur Prowlarr.</p>`
+            : `<span class="collection-state">${data.is_oneshot ? 'One-shot' : 'Collection complète'}</span>`;
+
         modalBody.innerHTML = `
-            ${mangabakaHtml}
-            <div class="modal-header">
-                <h2 class="modal-title">${escapeHtml(data.title)}</h2>
-                <p class="modal-subtitle">
-                    ${data.total_volumes} volume(s) dans la collection${data.is_oneshot ? ' 🔸 One-shot' : ''}
-                    ${data.has_parts ? ' • Série avec arcs/parties' : ''}
-                </p>
-                <!-- Tags Management Section -->
-                <div style="margin-top: 15px; padding: 15px; background: #f9fafb; border-radius: 6px;">
-                    <h4 style="margin: 0 0 10px 0; font-size: 0.95em;">🏷️ Tags</h4>
-                    <div id="tags-list-${seriesId}" style="display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px;">
-                        <!-- Les tags seront chargés ici -->
-                    </div>
-                    <div style="display: flex; gap: 5px;">
-                        <input type="text" id="new-tag-input-${seriesId}" placeholder="Ajouter un tag..." style="flex: 1; padding: 6px 10px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 0.9em;">
-                        <button onclick="addTagToSeries(${seriesId})" class="btn" style="padding: 6px 12px; font-size: 0.9em;">Ajouter</button>
-                    </div>
-                </div>
-                ${!data.is_oneshot && data.missing_volumes.length > 0 ? 
-                    `<div class="missing-volumes-section" style="margin-top: 20px;">
-                        <h3 class="missing-volumes-title">⚠️ Volumes manquants</h3>
-                        <div class="missing-volumes-grid">
-                            ${data.missing_volumes.map(volNum => `
-                                <div class="missing-volume-card" data-series-title="${encodeURIComponent(data.title)}" data-volume-number="${volNum}" style="cursor: pointer;">
-                                    <div class="missing-volume-number">${volNum}</div>
-                                    <div class="missing-volume-label">Vol. ${volNum}</div>
-                                    <div style="font-size: 0.7em; color: #667eea; margin-top: 5px;">🔍 Rechercher</div>
-                                </div>
-                            `).join('')}
-                        </div>
-                    </div>` : 
-                    `<div class="complete" style="margin-top: 15px;">
-                        ✅ ${data.is_oneshot ? 'One-shot - Pas de volumes' : 'Collection complète'}
-                    </div>`
-                }
+            ${hero}
+            <div class="series-detail-body">
+                <section class="detail-section">
+                    <h3>Volumes manquants${missing.length ? ` <span class="count">${missing.length}</span>` : ''}</h3>
+                    ${missingHtml}
+                </section>
+                <section class="detail-section">
+                    <h3>Tags</h3>
+                    <div class="tags-editor" id="tags-list-${seriesId}"></div>
+                    <form class="tag-add" onsubmit="event.preventDefault(); addTagToSeries(${seriesId})">
+                        <input type="text" id="new-tag-input-${seriesId}" placeholder="Ajouter un tag…">
+                        <button type="submit" class="btn btn-secondary btn-sm">Ajouter</button>
+                    </form>
+                </section>
+                <section class="detail-section">
+                    <h3>Fichiers <span class="count">${data.total_volumes}</span></h3>
+                    ${volumesHtml}
+                </section>
             </div>
-            ${volumesHtml}
         `;
-        
-        // Charger et afficher les tags
+
         await loadAndDisplayTags(seriesId);
-        
-        // Attacher écouteurs aux cartes de volumes manquants (évite handlers inline cassés par apostrophes)
+
         modalBody.querySelectorAll('.missing-volume-card').forEach(card => {
             card.addEventListener('click', (e) => {
                 e.stopPropagation();
-                const title = decodeURIComponent(card.getAttribute('data-series-title'));
-                const vol = parseInt(card.getAttribute('data-volume-number'));
-                searchMissingVolume(title, vol);
+                searchMissingVolume(data.title, parseInt(card.dataset.volumeNumber));
             });
         });
     } catch (error) {
@@ -781,7 +681,7 @@ async function viewSeries(seriesId) {
 async function enrichSeriesFromModal(seriesId, seriesTitle, evt) {
     const btn = evt.target;
     btn.disabled = true;
-    btn.textContent = '⏳ Enrichissement...';
+    btn.textContent = 'Enrichissement…';
 
     try {
         // Importe l'API MangaBaka si disponible
@@ -789,7 +689,7 @@ async function enrichSeriesFromModal(seriesId, seriesTitle, evt) {
             const result = await MangaBakaAPI.enrichSeries(seriesId, seriesTitle, 'title');
             
             if (result.success) {
-                btn.textContent = '✅ Enrichi!';
+                btn.textContent = 'Enrichie';
                 // Mettre à jour la liste : la série peut ne plus correspondre au filtre actif
                 loadLibraryData({ quiet: true });
                 // Recharger le modal
@@ -817,13 +717,11 @@ async function enrichSeriesFromModal(seriesId, seriesTitle, evt) {
 // pour les titres que la recherche ne trouve pas ou pour corriger une erreur
 function mangabakaLinkFormHtml(seriesId, label) {
     return `
-        <form onsubmit="linkSeriesToMangaBaka(event, ${seriesId})"
-              style="display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin-top: 12px;">
-            <label for="mb-link-${seriesId}" style="font-size: 0.9em;">${escapeHtml(label)} :</label>
+        <form class="mb-link-form" onsubmit="linkSeriesToMangaBaka(event, ${seriesId})">
+            <label for="mb-link-${seriesId}">${escapeHtml(label)}</label>
             <input type="text" id="mb-link-${seriesId}" required
-                   placeholder="https://mangabaka.org/manga/12345 ou 12345"
-                   style="flex: 1; min-width: 240px; max-width: 420px; padding: 6px 10px; border: 1px solid #d1d5db; border-radius: 6px; color: #111;">
-            <button type="submit" class="btn" style="white-space: nowrap;">🔗 Associer</button>
+                   placeholder="https://mangabaka.org/manga/12345 ou 12345">
+            <button type="submit" class="btn btn-secondary btn-sm">Associer</button>
         </form>
     `;
 }
@@ -836,7 +734,7 @@ async function linkSeriesToMangaBaka(evt, seriesId) {
     if (!value) return;
 
     btn.disabled = true;
-    btn.textContent = '⏳ Association...';
+    btn.textContent = 'Association…';
     try {
         const response = await fetch(`/api/mangabaka/enrich/${seriesId}`, {
             method: 'POST',
@@ -853,7 +751,7 @@ async function linkSeriesToMangaBaka(evt, seriesId) {
     } catch (error) {
         showMessage(`❌ ${error.message}`, 'error', 6000);
         btn.disabled = false;
-        btn.textContent = '🔗 Associer';
+        btn.textContent = 'Associer';
     }
 }
 
@@ -883,21 +781,19 @@ async function searchMissingVolume(seriesTitle, volumeNumber) {
         } else {
             searchModalBody.innerHTML = `
                 <div class="search-header">
-                    <h2>🔍 Recherche: ${escapeHtml(seriesTitle)} - Volume ${volumeNumber}</h2>
+                    <h2>${escapeHtml(seriesTitle)} — volume ${volumeNumber}</h2>
                 </div>
                 <div class="no-data">
-                    <h3>😕 Aucun résultat</h3>
-                    <p>Aucun résultat Prowlarr pour ce volume</p>
-                    <button class="btn" onclick="closeSearchModal()" style="margin-top: 20px;">Fermer</button>
+                    <h3>Aucun résultat</h3>
+                    <p>Prowlarr n'a rien trouvé pour ce volume.</p>
                 </div>
             `;
         }
     } catch (error) {
         searchModalBody.innerHTML = `
             <div class="no-data">
-                <h3>❌ Erreur</h3>
+                <h3>Erreur</h3>
                 <p>${escapeHtml(error.message)}</p>
-                <button class="btn" onclick="closeSearchModal()" style="margin-top: 20px;">Fermer</button>
             </div>
         `;
     }
@@ -905,96 +801,55 @@ async function searchMissingVolume(seriesTitle, volumeNumber) {
 
 function displaySearchResults(seriesTitle, volumeNumber, results) {
     const searchModalBody = document.getElementById('search-modal-body');
-    
-    const prowlarrResults = results;
-    
-    let html = `
-        <div class="search-header">
-            <h2>🔍 ${escapeHtml(seriesTitle)} - Volume ${volumeNumber}</h2>
-            <p style="color: #666; margin-top: 10px;">${results.length} résultat(s) trouvé(s)</p>
-        </div>
-    `;
 
-    // ===== SECTION PROWLARR =====
-    if (prowlarrResults.length > 0) {
-        html += `
-            <div style="margin-top: 30px; padding: 20px; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; border-radius: 8px; margin-bottom: 20px;">
-                <h3 style="margin: 0 0 15px 0;">🔍 Résultats Prowlarr (${prowlarrResults.length})</h3>
-            </div>
-        `;
-
-        prowlarrResults.forEach((result, index) => {
-            const publishDate = result.publish_date ? new Date(result.publish_date).toLocaleDateString('fr-FR') : 'N/A';
-            const seeders = result.seeders !== null ? result.seeders : 'N/A';
-            const peers = result.peers !== null ? result.peers : 'N/A';
-            
-            html += `
-                <div class="result-card" style="margin-top: 20px;">
-                    <div class="result-content" style="width: 100%;">
-                        <div class="result-title">${escapeHtml(result.title)}</div>
-                        <span class="result-category">${result.indexer || 'Prowlarr'}</span>
-                        
-                        <div style="margin-top: 10px; font-size: 0.9em;">
-                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 10px;">
-                                <div>
-                                    <strong>Taille:</strong> ${formatBytes(result.size)}
-                                </div>
-                                <div>
-                                    <strong>Date:</strong> ${publishDate}
-                                </div>
-                                <div>
-                                    <strong>Seeders:</strong> ${seeders}
-                                </div>
-                                <div>
-                                    <strong>Peers:</strong> ${peers}
-                                </div>
-                            </div>
-                        </div>
-                        
-                        ${result.description ? 
-                            `<div class="description">${escapeHtml(result.description)}</div>` 
-                            : ''
-                        }
-                        
-                        <div class="file-info" style="margin-top: 15px;">
-                            <div class="file-item">
-                                <div style="display: flex; align-items: center; gap: 10px; flex: 1;">
-                                    <div class="file-name">${escapeHtml(result.title)}</div>
-                                </div>
-                                <button class="copy-button" onclick="copyLink('${escapeForAttribute(result.link || result.download_url)}', this)">📋 Copier lien</button>
-                                ${result.download_url ? `
-                                    <button class="add-button" style="background: #f5576c;" onclick="addTorrentToQbittorrent('${escapeForAttribute(result.download_url)}', this)">
-                                        ⚡ qBittorrent
-                                    </button>
-                                ` : ''}
-                            </div>
-                        </div>
-                    </div>
+    const cards = results.map(result => {
+        const publishDate = result.publish_date ? new Date(result.publish_date).toLocaleDateString('fr-FR') : null;
+        const meta = [
+            formatBytes(result.size),
+            publishDate,
+            result.seeders != null ? `${result.seeders} seeders` : null,
+            result.peers != null ? `${result.peers} peers` : null,
+        ].filter(Boolean).map(m => `<span>${escapeHtml(m)}</span>`).join('');
+        return `
+            <div class="result-card">
+                <div class="result-content">
+                    <div class="result-title">${escapeHtml(result.title)}</div>
+                    <div class="result-meta"><span class="result-category">${escapeHtml(result.indexer || 'Prowlarr')}</span>${meta}</div>
+                    ${result.description ? `<div class="description">${escapeHtml(result.description)}</div>` : ''}
                 </div>
-            `;
-        });
-    }
+                <div class="result-actions">
+                    <button class="copy-button" data-link="${escapeHtml(result.link || result.download_url || '')}"
+                            onclick="copyLink(this.dataset.link, this)">Copier le lien</button>
+                    ${result.download_url ? `
+                        <button class="add-button" data-link="${escapeHtml(result.download_url)}"
+                                onclick="addTorrentToQbittorrent(this.dataset.link, this)">qBittorrent</button>
+                    ` : ''}
+                </div>
+            </div>`;
+    }).join('');
 
-    // Si aucun résultat
-    if (results.length === 0) {
-        html += `
-            <div class="no-data">
-                <h3>😕 Aucun résultat</h3>
-                <p>Aucun lien trouvé pour ce volume dans Prowlarr</p>
-            </div>
-        `;
-    }
-
-    html += `
-        <div style="text-align: center; margin-top: 30px;">
-            <button class="btn" onclick="closeSearchModal()">Fermer</button>
+    searchModalBody.innerHTML = `
+        <div class="search-header">
+            <h2>${escapeHtml(seriesTitle)} — volume ${volumeNumber}</h2>
+            <p>${results.length} résultat${results.length > 1 ? 's' : ''} sur Prowlarr</p>
         </div>
+        ${results.length ? `<div class="result-list">${cards}</div>`
+            : '<div class="no-data"><h3>Aucun résultat</h3><p>Aucun lien trouvé pour ce volume.</p></div>'}
     `;
 
-    searchModalBody.innerHTML = html;
-    
     // Vérifier si aMule est activé pour afficher/cacher les boutons
     checkEmuleStatus();
+}
+
+// Retour visuel temporaire sur un bouton (succès / erreur)
+function flashButton(button, text, ok, originalText) {
+    button.textContent = text;
+    button.classList.add(ok ? 'btn-feedback-ok' : 'btn-feedback-error');
+    setTimeout(() => {
+        button.textContent = originalText;
+        button.disabled = false;
+        button.classList.remove('btn-feedback-ok', 'btn-feedback-error');
+    }, 3000);
 }
 
 function decodeFilename(filename) {
@@ -1005,17 +860,14 @@ function decodeFilename(filename) {
     }
 }
 
-function escapeForAttribute(text) {
-    return text.replace(/'/g, "\\'").replace(/"/g, '&quot;');
-}
-
 async function copyLink(link, button) {
     try {
         await navigator.clipboard.writeText(link);
-        button.textContent = '✓ Copié!';
+        const original = button.textContent;
+        button.textContent = 'Copié';
         button.classList.add('copied');
         setTimeout(() => {
-            button.textContent = '📋 Copier';
+            button.textContent = original;
             button.classList.remove('copied');
         }, 2000);
     } catch (error) {
@@ -1025,7 +877,7 @@ async function copyLink(link, button) {
 
 async function addToEmule(link, button) {
     const originalText = button.textContent;
-    button.textContent = '⏳ Envoi...';
+    button.textContent = 'Envoi…';
     button.disabled = true;
 
     try {
@@ -1034,29 +886,12 @@ async function addToEmule(link, button) {
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({link: link})
         });
-
         const data = await response.json();
-        
-        if (data.success) {
-            button.textContent = '✓ Ajouté!';
-            button.style.background = '#28a745';
-            setTimeout(() => {
-                button.textContent = originalText;
-                button.disabled = false;
-                button.style.background = '';
-            }, 3000);
-        } else {
-            throw new Error(data.error || 'Erreur inconnue');
-        }
+        if (!data.success) throw new Error(data.error || 'Erreur inconnue');
+        flashButton(button, 'Ajouté', true, originalText);
     } catch (error) {
-        button.textContent = '✗ Erreur';
-        button.style.background = '#dc3545';
-        alert('Erreur: ' + error.message);
-        setTimeout(() => {
-            button.textContent = originalText;
-            button.disabled = false;
-            button.style.background = '';
-        }, 3000);
+        flashButton(button, 'Erreur', false, originalText);
+        showMessage('Erreur : ' + error.message, 'error', 6000);
     }
 }
 
@@ -1126,18 +961,18 @@ async function loadAndDisplayTags(seriesId) {
             data.tags.forEach(tag => {
                 const tagElement = document.createElement('span');
                 tagElement.className = 'tag-badge';
-                tagElement.style.cssText = 'display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; background: #dbeafe; color: #1e40af; border-radius: 12px; font-size: 0.85em; font-weight: 500; border: 1px solid #93c5fd;';
                 // Construction DOM : le tag n'est jamais interprété comme du HTML/JS
                 tagElement.appendChild(document.createTextNode(tag));
                 const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
                 removeBtn.textContent = '×';
-                removeBtn.style.cssText = 'background: none; border: none; color: #1e40af; cursor: pointer; font-weight: bold; padding: 0; margin-left: 3px;';
+                removeBtn.title = 'Retirer ce tag';
                 removeBtn.addEventListener('click', (e) => removeTagFromSeries(seriesId, tag, e));
                 tagElement.appendChild(removeBtn);
                 tagsList.appendChild(tagElement);
             });
         } else {
-            tagsList.innerHTML = '<p style="margin: 0; color: #6b7280; font-size: 0.9em;">Aucun tag</p>';
+            tagsList.innerHTML = '<span class="tags-empty">Aucun tag</span>';
         }
     } catch (error) {
         console.error('Erreur lors du chargement des tags:', error);
@@ -1239,51 +1074,29 @@ async function removeTagFromSeries(seriesId, tag, event) {
 // Ajouter un torrent à qBittorrent avec la catégorie par défaut
 async function addTorrentToQbittorrent(torrentUrl, button) {
     const originalText = button.textContent;
-    button.textContent = '⏳ Envoi...';
+    button.textContent = 'Envoi…';
     button.disabled = true;
 
     try {
-        // Charger la config pour obtenir la catégorie par défaut
+        // Catégorie par défaut de la configuration qBittorrent
         const configResponse = await fetch('/api/qbittorrent/config');
         const config = await configResponse.json();
-        
-        const payload = {
-            torrent_url: torrentUrl
-        };
-        
-        // Ajouter la catégorie par défaut si elle est configurée
+        const payload = { torrent_url: torrentUrl };
         if (config.default_category) {
             payload.category = config.default_category;
         }
-        
+
         const response = await fetch('/api/qbittorrent/add', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(payload)
         });
-
         const data = await response.json();
-        
-        if (data.success) {
-            button.textContent = '✓ Ajouté!';
-            button.style.background = '#10b981';
-            setTimeout(() => {
-                button.textContent = originalText;
-                button.disabled = false;
-                button.style.background = '';
-            }, 3000);
-        } else {
-            throw new Error(data.error || 'Erreur inconnue');
-        }
+        if (!data.success) throw new Error(data.error || 'Erreur inconnue');
+        flashButton(button, 'Ajouté', true, originalText);
     } catch (error) {
-        button.textContent = '✗ Erreur';
-        button.style.background = '#dc3545';
-        alert('Erreur: ' + error.message);
-        setTimeout(() => {
-            button.textContent = originalText;
-            button.disabled = false;
-            button.style.background = '';
-        }, 3000);
+        flashButton(button, 'Erreur', false, originalText);
+        showMessage('Erreur : ' + error.message, 'error', 6000);
     }
 }
 
@@ -1321,9 +1134,9 @@ async function openRenameModal(seriesId, seriesTitle) {
     
     renameModal.innerHTML = `
         <div class="modal-content rename-modal-content">
-            <span class="close-modal" onclick="closeRenameModal()">×</span>
+            <button type="button" class="close-modal" onclick="closeRenameModal()" aria-label="Fermer">×</button>
             <div class="rename-modal-header">
-                <h2>✏️ Renommer les fichiers</h2>
+                <h2>Renommer les fichiers</h2>
                 <p class="rename-modal-subtitle">Série: <strong>${escapeHtml(seriesTitle)}</strong></p>
             </div>
             
@@ -1354,14 +1167,14 @@ async function openRenameModal(seriesId, seriesTitle) {
                     </div>
                     
                     <label>Exemple de patterns:</label>
-                    <ul style="margin: 10px 0; font-size: 0.9em; color: #666;">
+                    <ul class="rename-examples">
                         <li><code>[T] - Vol [V].[E]</code> → "Mon Manga - Vol 1.pdf"</li>
                         <li><code>[T] [C:01:3].[E]</code> → "Mon Manga 001.pdf"</li>
                         <li><code>[C:01:2] - [N].[E]</code> → "01 - Original Name.pdf"</li>
                     </ul>
                     
-                    <div style="margin-top: 15px;">
-                        <label for="rename-pattern-input">Votre pattern:</label>
+                    <div class="form-group" style="margin: 0">
+                        <label for="rename-pattern-input">Votre pattern</label>
                         <input 
                             type="text" 
                             id="rename-pattern-input" 
@@ -1374,15 +1187,13 @@ async function openRenameModal(seriesId, seriesTitle) {
                 <div class="rename-section">
                     <h3>Aperçu du renommage</h3>
                     <div id="rename-preview-container" class="rename-preview-container">
-                        <p style="color: #999; text-align: center; padding: 20px;">
-                            Entrez un pattern pour voir l'aperçu du renommage
-                        </p>
+                        <p class="rename-preview-empty">Entrez un pattern pour voir l'aperçu du renommage</p>
                     </div>
                 </div>
                 
-                <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
-                    <button onclick="closeRenameModal()" class="btn" style="background: #e5e7eb; color: #333;">Annuler</button>
-                    <button onclick="executeRename()" class="btn" style="background: #10b981;">✅ Appliquer le renommage</button>
+                <div class="modal-actions">
+                    <button onclick="closeRenameModal()" class="btn btn-secondary">Annuler</button>
+                    <button onclick="executeRename(event)" class="btn">Appliquer le renommage</button>
                 </div>
             </div>
         </div>
@@ -1406,15 +1217,13 @@ async function updateRenamePreview() {
     
     if (!pattern.trim()) {
         previewContainer.innerHTML = `
-            <p style="color: #999; text-align: center; padding: 20px;">
-                Entrez un pattern pour voir l'aperçu du renommage
-            </p>
+            <p class="rename-preview-empty">Entrez un pattern pour voir l'aperçu du renommage</p>
         `;
         return;
     }
     
     previewContainer.innerHTML = `
-        <div class="loading" style="padding: 20px;">
+        <div class="loading" style="padding: 24px">
             <div class="spinner"></div>
             <p>Calcul de l'aperçu...</p>
         </div>
@@ -1440,8 +1249,8 @@ async function updateRenamePreview() {
         
         if (data.error) {
             previewContainer.innerHTML = `
-                <div class="error-message" style="padding: 15px; background: #fee; border: 1px solid #f99; border-radius: 4px; color: #c33;">
-                    ❌ ${escapeHtml(data.error)}
+                <div class="error-message">
+                    ${escapeHtml(data.error)}
                 </div>
             `;
             return;
@@ -1460,7 +1269,7 @@ async function updateRenamePreview() {
                             <div class="rename-preview-new">
                                 <span class="rename-preview-label">Après:</span>
                                 <code>${escapeHtml(item.new_name)}</code>
-                                ${item.error ? `<div style="color: #c33; font-size: 12px;">⚠️ ${escapeHtml(item.error)} — non renommé</div>` : ''}
+                                ${item.error ? `<div class="rename-preview-error">${escapeHtml(item.error)} — non renommé</div>` : ''}
                             </div>
                         </div>
                     `).join('')}
@@ -1468,21 +1277,19 @@ async function updateRenamePreview() {
             `;
         } else {
             previewContainer.innerHTML = `
-                <p style="color: #999; text-align: center; padding: 20px;">
-                    Aucun fichier à renommer
-                </p>
+                <p class="rename-preview-empty">Aucun fichier à renommer</p>
             `;
         }
     } catch (error) {
         previewContainer.innerHTML = `
-            <div class="error-message" style="padding: 15px; background: #fee; border: 1px solid #f99; border-radius: 4px; color: #c33;">
-                ❌ Erreur: ${escapeHtml(error.message)}
+            <div class="error-message">
+                Erreur : ${escapeHtml(error.message)}
             </div>
         `;
     }
 }
 
-async function executeRename() {
+async function executeRename(event) {
     const pattern = document.getElementById('rename-pattern-input').value;
     
     if (!pattern.trim()) {
@@ -1496,7 +1303,7 @@ async function executeRename() {
     
     const btn = event.target;
     btn.disabled = true;
-    btn.textContent = '⏳ Renommage en cours...';
+    btn.textContent = 'Renommage en cours…';
     
     try {
         // D'abord récupérer les fichiers via l'aperçu
@@ -1520,7 +1327,7 @@ async function executeRename() {
         if (previewData.error) {
             alert(`Erreur: ${previewData.error}`);
             btn.disabled = false;
-            btn.textContent = '✅ Appliquer le renommage';
+            btn.textContent = 'Appliquer le renommage';
             return;
         }
         
@@ -1549,7 +1356,7 @@ async function executeRename() {
         if (executeData.error) {
             alert(`Erreur: ${executeData.error}`);
             btn.disabled = false;
-            btn.textContent = '✅ Appliquer le renommage';
+            btn.textContent = 'Appliquer le renommage';
             return;
         }
         
@@ -1572,7 +1379,7 @@ async function executeRename() {
     } catch (error) {
         alert(`Erreur: ${escapeHtml(error.message)}`);
         btn.disabled = false;
-        btn.textContent = '✅ Appliquer le renommage';
+        btn.textContent = 'Appliquer le renommage';
     }
 }
 

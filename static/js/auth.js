@@ -133,50 +133,24 @@ function handleUnauthorized() {
  * @param {number} duration - Durée en millisecondes (0 = permanent)
  */
 function showMessage(message, type = 'info', duration = 3000) {
-    // Créer un conteneur s'il n'existe pas
     let container = document.getElementById('message-container-auth')
     if (!container) {
         container = document.createElement('div')
         container.id = 'message-container-auth'
-        container.style.cssText = `
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            z-index: 10000;
-            max-width: 400px;
-            font-family: sans-serif;
-        `
         document.body.appendChild(container)
     }
 
-    // Créer l'élément du message
     const messageEl = document.createElement('div')
-    const colors = {
-        'success': '#10b981',
-        'error': '#ef4444',
-        'warning': '#f59e0b',
-        'info': '#3b82f6'
-    }
-    const bg = colors[type] || colors['info']
-
-    messageEl.style.cssText = `
-        background-color: ${bg};
-        color: white;
-        padding: 16px 20px;
-        border-radius: 6px;
-        margin-bottom: 10px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        animation: slideIn 0.3s ease-out;
-    `
+    const kind = ['success', 'error', 'warning', 'info'].includes(type) ? type : 'info'
+    messageEl.className = `toast toast-${kind}`
+    messageEl.setAttribute('role', kind === 'error' ? 'alert' : 'status')
     messageEl.textContent = message
-
     container.appendChild(messageEl)
 
-    // Retirer le message après la durée
     if (duration > 0) {
         setTimeout(() => {
-            messageEl.style.animation = 'slideOut 0.3s ease-in forwards'
-            setTimeout(() => messageEl.remove(), 300)
+            messageEl.classList.add('leaving')
+            setTimeout(() => messageEl.remove(), 250)
         }, duration)
     }
 }
@@ -189,62 +163,11 @@ function showMessage(message, type = 'info', duration = 3000) {
  * Affiche le menu utilisateur dans le header
  * @param {Object} user - Objet utilisateur avec propriété 'username'
  */
-function showUserMenu(user) {
-    try {
-        // Créer ou récupérer le conteneur du menu utilisateur
-        let userMenu = document.getElementById('user-menu-container')
-        
-        if (!userMenu) {
-            // Chercher un header ou créer un conteneur
-            const header = document.querySelector('header') || document.querySelector('.header-content')
-            if (!header) return
-            
-            userMenu = document.createElement('div')
-            userMenu.id = 'user-menu-container'
-            userMenu.style.cssText = `
-                display: flex;
-                align-items: center;
-                gap: 12px;
-                position: absolute;
-                right: 20px;
-                top: 50%;
-                transform: translateY(-50%);
-            `
-            
-            // Insérer dans le header
-            header.style.position = 'relative'
-            header.appendChild(userMenu)
-        }
-        
-        // Créer le contenu du menu
-        userMenu.innerHTML = `
-            <span style="color: #666; font-size: 14px;">
-                👤 ${escapeHtml(user.username)}
-            </span>
-            <a href="/auth/change-password?next=${encodeURIComponent(window.location.pathname)}"
-               style="color: #666; font-size: 14px;">Mot de passe</a>
-            <button id="logout-btn" style="
-                background: #ef4444;
-                color: white;
-                border: none;
-                padding: 8px 16px;
-                border-radius: 4px;
-                cursor: pointer;
-                font-size: 14px;
-                font-weight: 500;
-            ">
-                Déconnexion
-            </button>
-        `
-        
-        // Ajouter l'événement de déconnexion
-        const logoutBtn = document.getElementById('logout-btn')
-        if (logoutBtn) {
-            logoutBtn.addEventListener('click', logout)
-        }
-        
-    } catch (error) {
-        console.warn('Erreur lors de l\'affichage du menu utilisateur:', error)
+function showUserMenu() {
+    const logoutBtn = document.getElementById('logout-btn')
+    if (logoutBtn && !logoutBtn.dataset.bound) {
+        logoutBtn.dataset.bound = '1'
+        logoutBtn.addEventListener('click', logout)
     }
 }
 
@@ -275,6 +198,13 @@ async function logout() {
 }
 
 /**
+ * Icône SVG du jeu défini dans templates/_icons.html
+ */
+function uiIcon(name, cls = 'icon') {
+    return `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`
+}
+
+/**
  * Échappe les caractères HTML pour éviter les injections XSS
  * @param {string} text - Texte à échapper
  * @returns {string} Texte échappé
@@ -295,60 +225,15 @@ function escapeHtml(text) {
 // ============================================================================
 
 /**
- * Initialise le système CSRF et affiche le user connecté
- * À appeler au chargement de la page
+ * Conservé pour compatibilité : le menu utilisateur est rendu par le serveur
  */
-async function initAuthSystem() {
-    try {
-        // Vérifier l'authentification
-        const user = await getCurrentUser()
-        
-        if (user) {
-            console.log('✓ Utilisateur connecté:', user.username)
-            // Afficher le menu utilisateur si la fonction existe
-            if (typeof showUserMenu === 'function') {
-                showUserMenu(user)
-            }
-        } else {
-            console.log('Aucun utilisateur connecté')
-        }
-    } catch (error) {
-        console.error('Erreur lors de l\'initialisation du système d\'auth:', error)
-    }
+function initAuthSystem() {
+    showUserMenu()
 }
 
-// JS CSS pour les animations
-function addAuthStyles() {
-    const style = document.createElement('style')
-    style.textContent = `
-        @keyframes slideIn {
-            from {
-                transform: translateX(400px);
-                opacity: 0;
-            }
-            to {
-                transform: translateX(0);
-                opacity: 1;
-            }
-        }
-        
-        @keyframes slideOut {
-            from {
-                transform: translateX(0);
-                opacity: 1;
-            }
-            to {
-                transform: translateX(400px);
-                opacity: 0;
-            }
-        }
-    `
-    document.head.appendChild(style)
-}
-
-// Initialiser les styles dès que le script est chargé
+// Le bouton de déconnexion de la barre latérale
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', addAuthStyles)
+    document.addEventListener('DOMContentLoaded', showUserMenu)
 } else {
-    addAuthStyles()
+    showUserMenu()
 }

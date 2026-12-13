@@ -222,14 +222,13 @@ const MangaBakaAPI = {
     async showEnrichmentProgress(seriesIds) {
         // Create progress modal
         const modal = document.createElement('div');
-        modal.className = 'modal mangabaka-progress';
+        modal.className = 'modal active mangabaka-progress';
         modal.innerHTML = `
-            <div class="modal-content">
-                <h2>🔍 Enriching Series with MangaBaka Data</h2>
-                <div class="progress-bar">
-                    <div class="progress-fill" style="width: 0%"></div>
-                </div>
-                <p class="progress-text">Starting enrichment... <span class="count">0/${seriesIds.length}</span></p>
+            <div class="modal-content" style="max-width: 520px">
+                <div class="modal-header"><h2>Enrichissement MangaBaka</h2></div>
+                <div class="progress"><div class="progress-fill" style="width: 0%"></div></div>
+                <p class="progress-text text-muted" style="margin-top: 12px">Démarrage… <span class="count">0/${seriesIds.length}</span></p>
+                <div class="modal-actions"></div>
             </div>
         `;
         document.body.appendChild(modal);
@@ -241,29 +240,29 @@ const MangaBakaAPI = {
         const start = await this.batchEnrichSeries(seriesIds);
         let results;
         if (!start.success) {
-            progressText.textContent = `❌ ${start.error || 'Erreur inconnue'}`;
+            progressText.textContent = start.error || 'Erreur inconnue';
             results = { success: false, error: start.error };
         } else {
             const state = await this.waitForTask(st => {
                 if (st.total) {
                     progressFill.style.width = `${Math.round((st.done / st.total) * 100)}%`;
-                    progressText.textContent = `⏳ ${st.done}/${st.total}${st.message ? ` — ${st.message}` : ''}`;
+                    progressText.textContent = `${st.done}/${st.total}${st.message ? ` — ${st.message}` : ''}`;
                 }
             });
             results = state.result || {};
             progressFill.style.width = '100%';
             progressText.innerHTML = state.error
-                ? `❌ Erreur : ${mbEscape(state.error)}`
-                : `✅ Terminé ! <strong>${results.enriched_count}/${results.total}</strong> séries enrichies
-                   ${results.failed_count > 0 ? `<br>❌ ${results.failed_count} non trouvées` : ''}`;
+                ? `<span class="text-danger">Erreur : ${mbEscape(state.error)}</span>`
+                : `Terminé : <strong>${results.enriched_count}/${results.total}</strong> séries enrichies
+                   ${results.failed_count > 0 ? `<br><span class="text-warning">${results.failed_count} non trouvée(s)</span>` : ''}`;
         }
 
         // Add close button
         const closeBtn = document.createElement('button');
-        closeBtn.textContent = 'Close';
+        closeBtn.textContent = 'Fermer';
         closeBtn.className = 'btn btn-secondary';
         closeBtn.onclick = () => modal.remove();
-        modal.querySelector('.modal-content').appendChild(closeBtn);
+        modal.querySelector('.modal-actions').appendChild(closeBtn);
 
         return results;
     },

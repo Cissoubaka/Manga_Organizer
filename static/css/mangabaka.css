@@ -1,0 +1,109 @@
+/* ==========================================================================
+   MangaBaka
+   ========================================================================== */
+
+.mb-columns {
+    display: grid;
+    grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+.mb-columns .card + .card { margin-top: 0; }
+#library .mb-columns { grid-template-columns: 1fr 1fr; }
+@media (max-width: 1150px) {
+    .mb-columns, #library .mb-columns { grid-template-columns: 1fr; }
+}
+
+.or-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 20px 0;
+    color: var(--text-faint);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+.or-divider::before, .or-divider::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
+
+/* ----- Résultats de recherche ----- */
+.mb-results { min-height: 320px; }
+.mb-results-empty { padding: 60px 20px; text-align: center; font-size: 0.9rem; }
+.mb-results:has(#enrich-result:not(:empty)) .mb-results-empty,
+.mb-results:has(#search-results[style*="block"]) .mb-results-empty { display: none; }
+
+.results-heading { font-weight: 650; margin-bottom: 4px; }
+.results-container { display: flex; flex-direction: column; gap: 8px; }
+.result-item {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+.result-item:hover { border-color: var(--accent); background: var(--surface-3); }
+.result-item img, .result-item .thumb-empty {
+    width: 54px;
+    height: 80px;
+    object-fit: cover;
+    border-radius: 5px;
+    flex-shrink: 0;
+    background: var(--surface-3);
+}
+.result-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.result-title { font-weight: 650; }
+.result-url { font-size: 0.84rem; color: var(--text-muted); }
+.result-meta { font-size: 0.8rem; color: var(--text-faint); }
+
+/* ----- Série associée ----- */
+.enriched-card { display: flex; gap: 22px; align-items: flex-start; }
+.enriched-card img {
+    width: 150px;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    flex-shrink: 0;
+}
+.enriched-body { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.enriched-body h3 { font-size: 1.3rem; }
+
+/* ----- Par lot ----- */
+.series-select-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 8px;
+    margin-bottom: 20px;
+}
+.series-select-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+.series-select-item span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.series-select-item:hover { border-color: var(--border-strong); }
+.series-select-item.selected { border-color: rgba(139, 124, 246, 0.6); background: var(--accent-soft); }
+
+.refresh-pending { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 12px; }
+.refresh-pending:empty { display: none; }
+
+/* ----- Aide ----- */
+.prose { max-width: 760px; line-height: 1.65; }
+.prose h2 { font-size: 1.25rem; margin-bottom: 10px; }
+.prose h3 { font-size: 1rem; margin: 22px 0 6px; }
+.prose p, .prose li { color: var(--text-muted); }
+.prose ul { padding-left: 20px; }

@@ -1,0 +1,128 @@
+/* ==========================================================================
+   Découvrir : étapes série → bibliothèque → sources
+   ========================================================================== */
+
+.stepper {
+    display: flex;
+    gap: 8px;
+    list-style: none;
+    margin: 0 0 22px;
+    padding: 0;
+}
+.stepper li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px 8px 8px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-faint);
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+.step-num {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--surface-3);
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+}
+.stepper li.active { color: var(--text); border-color: var(--accent); }
+.stepper li.active .step-num { background: var(--accent); color: #fff; }
+.stepper li.done { color: var(--text-muted); }
+.stepper li.done .step-num { background: var(--success-soft); color: var(--success); }
+
+.step > * + * { margin-top: 20px; }
+
+/* Étape 1 */
+.discover-search { display: flex; gap: 12px; }
+.discover-search .search-field { flex: 1; }
+
+.discover-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 12px;
+}
+.discover-result {
+    display: flex;
+    gap: 14px;
+    padding: 12px;
+    text-align: left;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+.discover-result:hover { border-color: var(--accent); background: var(--surface-2); }
+.discover-result:focus-visible { outline: none; box-shadow: var(--ring); }
+
+.discover-cover, .selected-cover, .summary-cover {
+    flex-shrink: 0;
+    width: 64px;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border-radius: 6px;
+    background: var(--surface-3);
+}
+.selected-cover { width: 96px; }
+.summary-cover { width: 48px; }
+
+.discover-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.discover-title { font-weight: 650; line-height: 1.3; }
+.discover-sub { font-size: 0.84rem; color: var(--text-muted); }
+.discover-meta { margin-top: auto; font-size: 0.8rem; color: var(--text-faint); }
+
+/* Étape 2 */
+.discover-columns {
+    display: grid;
+    grid-template-columns: minmax(280px, 360px) 1fr;
+    gap: 20px;
+    align-items: start;
+}
+.selected-series-body { display: flex; gap: 16px; }
+.selected-title { font-size: 1.08rem; font-weight: 650; margin-bottom: 4px; }
+.selected-series-body a { display: inline-block; margin-top: 10px; font-size: 0.88rem; }
+
+.libraries-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.library-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    text-align: left;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+.library-item:hover { border-color: var(--accent); }
+.library-item.selected { border-color: var(--accent); background: var(--accent-soft); }
+.library-item-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+}
+.library-item-info { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.library-name { font-weight: 600; }
+.library-path { font-size: 0.78rem; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-stats { font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Étape 3 */
+.sources-card { display: flex; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
+.selection-summary { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 260px; }
+.sources-form { display: flex; align-items: flex-end; gap: 10px; }
+.sources-form .form-group { margin: 0; width: 150px; }
+.discover-columns > .card { margin-top: 0; }

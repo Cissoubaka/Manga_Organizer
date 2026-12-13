@@ -1,302 +1,170 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Surveillance des Volumes Manquants - Manga Organizer</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style-missing-monitor.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
-</head>
-<body>
-    <div class="container">
-        <!-- Navigation verticale -->
-        <div class="sidebar-nav">
-            <a href="/" class="nav-link">📚 Bibliothèques</a>
-            <a href="/import" class="nav-link">📥 Import</a>
-            <a href="/discover" class="nav-link">🎯 Découvrir</a>
-            <a href="/search" class="nav-link">🔍 Recherche</a>
-            <a href="/transfer" class="nav-link">↔️ Transfert</a>
-            <a href="/mangabaka" class="nav-link">🌊 MangaBaka</a>
-            <a href="/missing-monitor" class="nav-link active">📊 Surveillance</a>
-            <a href="/settings" class="nav-link">⚙️ Configuration</a>
+{% extends 'base.html' %}
+{% block title %}Surveillance{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/missing-monitor.css') }}">{% endblock %}
+{% block page_title %}Surveillance{% endblock %}
+{% block subtitle %}Recherche automatique des volumes manquants de vos séries{% endblock %}
+{% block header_actions %}
+<a href="/settings#monitoring" class="btn btn-ghost">{{ icon('sliders') }}Réglages</a>
+<button class="btn" onclick="runManualCheck()">{{ icon('refresh') }}Vérifier maintenant</button>
+{% endblock %}
+
+{% block content %}
+<div class="tabs">
+    <button class="tab-button active" data-tab="overview">Aperçu</button>
+    <button class="tab-button" data-tab="series">Séries suivies</button>
+    <button class="tab-button" data-tab="search">Recherche manuelle</button>
+    <button class="tab-button" data-tab="history">Historique</button>
+</div>
+
+<div class="tabs-content">
+    <!-- Aperçu -->
+    <div class="tab-pane active" id="overview">
+        <div class="stats stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Séries suivies</div>
+                <div class="stat-value" id="monitored-count">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Volumes manquants</div>
+                <div class="stat-value" id="missing-count">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Téléchargements</div>
+                <div class="stat-value" id="download-count">0</div>
+            </div>
         </div>
 
-        <div class="main-wrapper">
-            <!-- Header -->
-            <header>
-                <div class="header-content">
-                    <div class="header-left">
-                        <h1>📊 Surveillance des Volumes Manquants</h1>
-                        <p class="subtitle">Gérez la surveillance automatique des volumes manquants de vos séries</p>
-                    </div>
-                </div>
-            </header>
-
-            <div class="content-wrapper">
-                <!-- Main Content -->
-                <main class="content">
-            <!-- Tabs -->
-            <div class="tabs">
-                <button class="tab-button active" data-tab="overview">
-                    <span class="emoji">📊</span> Aperçu
-                </button>
-                <button class="tab-button" data-tab="series">
-                    <span class="emoji">📖</span> Séries en Surveillance
-                </button>
-                <button class="tab-button" data-tab="search">
-                    <span class="emoji">🔍</span> Recherche Manuelle
-                </button>
-                <button class="tab-button" data-tab="history">
-                    <span class="emoji">📜</span> Historique
-                </button>
-                <a href="/settings#monitoring" class="tab-button" style="display: inline-flex; align-items: center; gap: 5px; text-decoration: none; color: inherit;">
-                    <span class="emoji">⚙️</span> Configuration
-                </a>
+        <section class="card">
+            <div class="card-header">
+                <div class="card-title">Derniers téléchargements</div>
+                <button class="btn btn-ghost btn-sm" onclick="refreshStats()">{{ icon('refresh') }}Actualiser</button>
             </div>
-
-            <!-- Tab Content -->
-            <div class="tabs-content">
-                <!-- Overview Tab -->
-                <div class="tab-pane active" id="overview">
-                    <div class="stats-grid">
-                        <div class="stat-card">
-                            <div class="stat-icon">📚</div>
-                            <div class="stat-content">
-                                <div class="stat-label">Séries en Surveillance</div>
-                                <div class="stat-value" id="monitored-count">0</div>
-                            </div>
-                        </div>
-                        <div class="stat-card">
-                            <div class="stat-icon">⚠️</div>
-                            <div class="stat-content">
-                                <div class="stat-label">Volumes Manquants</div>
-                                <div class="stat-value" id="missing-count">0</div>
-                            </div>
-                        </div>
-                        <div class="stat-card">
-                            <div class="stat-icon">✅</div>
-                            <div class="stat-content">
-                                <div class="stat-label">Téléchargements</div>
-                                <div class="stat-value" id="download-count">0</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Quick Actions -->
-                    <div class="quick-actions">
-                        <button class="btn btn-primary" onclick="runManualCheck()">
-                            <span class="emoji">▶️</span> Vérifier Maintenant
-                        </button>
-                        <button class="btn btn-secondary" onclick="refreshStats()">
-                            <span class="emoji">🔄</span> Rafraîchir
-                        </button>
-                    </div>
-
-                    <!-- Recent Downloads -->
-                    <div class="section">
-                        <h2><span class="emoji">📥</span> Derniers Téléchargements</h2>
-                        <div class="downloads-list" id="recent-downloads">
-                            <p class="no-data">Chargement...</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Series Tab -->
-                <div class="tab-pane" id="series">
-                    <!-- Bibliothèques Section -->
-                    <div class="section">
-                        <h2><span class="emoji">📚</span> Sélectionner les Bibliothèques</h2>
-                        <div class="libraries-selection" id="libraries-selection">
-                            <p class="no-data">Chargement des bibliothèques...</p>
-                        </div>
-                    </div>
-
-                    <!-- Séries Section -->
-                    <div class="section">
-                        <h2><span class="emoji">📖</span> Séries en Surveillance</h2>
-                        
-                        <!-- Filtres rapides -->
-                        <div class="filter-group" style="margin-bottom: 15px; display: flex; gap: 8px; flex-wrap: wrap;">
-                            <button class="btn btn-small" id="filter-all-series" onclick="filterByMonitoredStatus('all')" style="flex: none;">
-                                📋 Toutes
-                            </button>
-                            <button class="btn btn-success btn-small" id="filter-monitored" onclick="filterByMonitoredStatus('monitored')" style="flex: none;">
-                                ✅ Suivies
-                            </button>
-                            <button class="btn btn-danger btn-small" id="filter-not-monitored" onclick="filterByMonitoredStatus('not-monitored')" style="flex: none;">
-                                ❌ Non suivies
-                            </button>
-                        </div>
-                        
-                        <div class="filter-group">
-                            <input type="text" id="series-search" placeholder="🔍 Rechercher une série..." class="search-input">
-                            <select id="series-status-filter" class="filter-select">
-                                <option value="all">Tous les statuts</option>
-                                <option value="missing">Volumes manquants</option>
-                                <option value="incomplete">À compléter</option>
-                            </select>
-                        </div>
-
-                        <div class="series-grid" id="series-grid">
-                            <p class="no-data">Sélectionnez une bibliothèque pour voir ses séries</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Search Tab -->
-                <div class="tab-pane" id="search">
-                    <div class="section">
-                        <h2><span class="emoji">🔍</span> Recherche Manuelle de Volumes</h2>
-                        <p style="color: #6b7280; margin-bottom: 20px;">Recherchez manuellement un volume spécifique sur différentes sources</p>
-                        
-                        <div class="search-form" style="background: #f9fafb; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
-                            <!-- Title Input -->
-                            <div style="margin-bottom: 15px;">
-                                <label for="search-title" style="display: block; margin-bottom: 5px; font-weight: 600;">
-                                    Titre du Manga
-                                </label>
-                                <input 
-                                    type="text" 
-                                    id="search-title" 
-                                    placeholder="Ex: Dragon Ball, One Piece, etc."
-                                    class="search-input"
-                                    style="width: 100%;"
-                                >
-                            </div>
-                            
-                            <!-- Volume Input -->
-                            <div style="margin-bottom: 15px;">
-                                <label for="search-volume" style="display: block; margin-bottom: 5px; font-weight: 600;">
-                                    Numéro de Volume
-                                </label>
-                                <input 
-                                    type="number" 
-                                    id="search-volume" 
-                                    placeholder="Ex: 5"
-                                    min="1"
-                                    class="search-input"
-                                    style="width: 100%;"
-                                >
-                            </div>
-                            
-                            <!-- Sources Selection -->
-                            <div style="margin-bottom: 20px;">
-                                <label style="display: block; margin-bottom: 10px; font-weight: 600;">
-                                    Sources de Recherche
-                                </label>
-                                <div style="display: flex; gap: 15px; flex-wrap: wrap;">
-                                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                                        <input type="checkbox" name="search-source" value="prowlarr" checked>
-                                        <span>🔗 Prowlarr</span>
-                                    </label>
-                                </div>
-                            </div>
-                            
-                            <!-- Search Button -->
-                            <button class="btn btn-primary" onclick="searchVolume()" style="width: 100%; padding: 12px;">
-                                <span class="emoji">🔍</span> Rechercher
-                            </button>
-                        </div>
-                        
-                        <!-- Search Results -->
-                        <div id="search-results-section" style="display: none;">
-                            <h3 style="margin-bottom: 15px;">Résultats de Recherche</h3>
-                            <div id="search-results" class="results-list">
-                                <!-- Les résultats seront affichés ici -->
-                            </div>
-                        </div>
-                        
-                        <div id="no-search-yet" style="text-align: center; padding: 40px; color: #9ca3af;">
-                            <p style="font-size: 48px; margin-bottom: 10px;">🔍</p>
-                            <p>Entrez un titre et un numéro de volume pour commencer la recherche</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Search Tab -->
-                <!-- History Tab -->
-                <div class="tab-pane" id="history">
-                    <div class="filter-group">
-                        <select id="history-filter" class="filter-select">
-                            <option value="all">Tous les événements</option>
-                            <option value="success">✅ Succès</option>
-                            <option value="error">❌ Erreurs</option>
-                        </select>
-                    </div>
-
-                    <div class="history-list" id="history-list">
-                        <p class="no-data">Chargement...</p>
-                    </div>
-                </div>
-
+            <div class="downloads-list" id="recent-downloads">
+                <p class="no-data">Chargement…</p>
             </div>
-        </main>
+        </section>
     </div>
 
-    <!-- Toast Notifications -->
-    <div id="toast-container"></div>
+    <!-- Séries suivies -->
+    <div class="tab-pane" id="series">
+        <div class="section-title" style="margin-top: 0">Bibliothèques surveillées</div>
+        <div class="libraries-selection" id="libraries-selection">
+            <p class="no-data">Chargement des bibliothèques…</p>
+        </div>
 
-    <!-- Download Modal -->
-    <div id="download-modal" class="modal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2>📥 Télécharger le Volume</h2>
-                <button class="modal-close" onclick="closeDownloadModal()">✕</button>
+        <div class="section-title">Séries</div>
+        <div class="toolbar">
+            <div class="search-field" style="flex: 1; max-width: 380px">
+                {{ icon('search') }}
+                <input type="search" id="series-search" placeholder="Filtrer les séries…" class="search-input">
             </div>
-            <div class="modal-body">
-                <div style="margin-bottom: 15px;">
-                    <label for="modal-title" style="display: block; margin-bottom: 5px; font-weight: 600;">
-                        Titre
-                    </label>
-                    <input type="text" id="modal-title" class="search-input" style="width: 100%;" readonly>
-                </div>
-                
-                <div style="margin-bottom: 15px;">
-                    <label for="modal-volume" style="display: block; margin-bottom: 5px; font-weight: 600;">
-                        Volume
-                    </label>
-                    <input type="text" id="modal-volume" class="search-input" style="width: 100%;" readonly>
-                </div>
-                
-                <div style="margin-bottom: 15px;">
-                    <label for="modal-link" style="display: block; margin-bottom: 5px; font-weight: 600;">
-                        Lien Magnet/Torrent
-                    </label>
-                    <input type="text" id="modal-link" class="search-input" style="width: 100%;" readonly>
-                </div>
-                
-                <div style="margin-bottom: 15px;">
-                    <label for="modal-client" style="display: block; margin-bottom: 5px; font-weight: 600;">
-                        Client de Téléchargement
-                    </label>
-                    <select id="modal-client" class="filter-select" style="width: 100%;">
-                        <option value="">Auto-détection</option>
-                        <option value="qbittorrent">qBittorrent</option>
-                        <option value="transmission">Transmission</option>
-                        <option value="deluge">Deluge</option>
-                    </select>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-secondary" onclick="closeDownloadModal()">Annuler</button>
-                <button class="btn btn-primary" onclick="confirmDownload()">📥 Télécharger</button>
+            <select id="series-status-filter" class="filter-select" style="max-width: 220px">
+                <option value="all">Tous les états</option>
+                <option value="missing">Volumes manquants</option>
+                <option value="incomplete">À compléter</option>
+            </select>
+            <div class="segmented" role="group" aria-label="Surveillance">
+                <button type="button" id="filter-all-series" onclick="filterByMonitoredStatus('all')">Toutes</button>
+                <button type="button" id="filter-monitored" onclick="filterByMonitoredStatus('monitored')">Suivies</button>
+                <button type="button" id="filter-not-monitored" onclick="filterByMonitoredStatus('not-monitored')">Non suivies</button>
             </div>
         </div>
-                </main>
-            </div>
+
+        <div class="monitor-list" id="series-grid">
+            <p class="no-data">Sélectionnez une bibliothèque pour voir ses séries</p>
         </div>
     </div>
 
-    <script src="{{ url_for('static', filename='js/missing-monitor.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/nav.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
-    <script>
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', initAuthSystem);
-        } else {
-            initAuthSystem();
-        }
-    </script>
-</body></html>
+    <!-- Recherche manuelle -->
+    <div class="tab-pane" id="search">
+        <section class="card search-form">
+            <div class="search-form-row">
+                <div class="form-group">
+                    <label for="search-title">Titre</label>
+                    <input type="text" id="search-title" placeholder="Ex. : Dragon Ball, One Piece…" class="search-input"
+                           onkeydown="if (event.key === 'Enter') searchVolume()">
+                </div>
+                <div class="form-group" style="max-width: 140px">
+                    <label for="search-volume">Volume</label>
+                    <input type="number" id="search-volume" placeholder="5" min="1" class="search-input"
+                           onkeydown="if (event.key === 'Enter') searchVolume()">
+                </div>
+                <div class="form-group" style="flex: 0 0 auto">
+                    <label>Source</label>
+                    <label class="checkbox-label" style="height: 40px">
+                        <input type="checkbox" name="search-source" value="prowlarr" checked>
+                        <span>Prowlarr</span>
+                    </label>
+                </div>
+                <button class="btn" onclick="searchVolume()">{{ icon('search') }}Rechercher</button>
+            </div>
+        </section>
+
+        <div id="search-results-section" style="display: none; margin-top: 20px">
+            <div id="search-results" class="results-list"></div>
+        </div>
+
+        <div id="no-search-yet" class="no-data">
+            Saisissez un titre et un numéro de volume pour lancer une recherche.
+        </div>
+    </div>
+
+    <!-- Historique -->
+    <div class="tab-pane" id="history">
+        <div class="toolbar">
+            <select id="history-filter" class="filter-select" style="max-width: 240px">
+                <option value="all">Tous les événements</option>
+                <option value="success">Succès</option>
+                <option value="error">Erreurs</option>
+            </select>
+        </div>
+        <div class="history-list" id="history-list">
+            <p class="no-data">Chargement…</p>
+        </div>
+    </div>
+</div>
+
+<div id="toast-container" hidden></div>
+{% endblock %}
+
+{% block modals %}
+<div id="download-modal" class="modal">
+    <div class="modal-content" style="max-width: 520px">
+        <div class="modal-header">
+            <h2>Télécharger le volume</h2>
+            <button class="modal-close" onclick="closeDownloadModal()" aria-label="Fermer">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="modal-title">Titre</label>
+                <input type="text" id="modal-title" readonly>
+            </div>
+            <div class="form-group">
+                <label for="modal-volume">Volume</label>
+                <input type="text" id="modal-volume" readonly>
+            </div>
+            <div class="form-group">
+                <label for="modal-link">Lien magnet / torrent</label>
+                <input type="text" id="modal-link" class="mono" readonly>
+            </div>
+            <div class="form-group">
+                <label for="modal-client">Client de téléchargement</label>
+                <select id="modal-client">
+                    <option value="">Détection automatique</option>
+                    <option value="qbittorrent">qBittorrent</option>
+                    <option value="transmission">Transmission</option>
+                    <option value="deluge">Deluge</option>
+                </select>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeDownloadModal()">Annuler</button>
+            <button class="btn" onclick="confirmDownload()">Télécharger</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/missing-monitor.js') }}"></script>
+{% endblock %}

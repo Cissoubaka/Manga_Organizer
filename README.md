@@ -2,6 +2,19 @@
 
 Application web pour gérer une collection de mangas numériques : inventaire des bibliothèques, métadonnées, import des nouveaux fichiers et suivi des volumes manquants.
 
+![Une bibliothèque : couvertures, état de chaque série et volumes possédés](docs/screenshots/bibliotheque.jpg)
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/fiche-serie.jpg" alt="Fiche d'une série"><br><sub>Fiche d'une série : métadonnées MangaBaka, volumes manquants, fichiers</sub></td>
+    <td width="50%"><img src="docs/screenshots/bibliotheques.jpg" alt="Liste des bibliothèques"><br><sub>Les bibliothèques et la recherche globale</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/decouvrir.jpg" alt="Page Découvrir"><br><sub>Découvrir : trouver une nouvelle série et l'ajouter</sub></td>
+    <td width="50%"><img src="docs/screenshots/surveillance.jpg" alt="Surveillance des volumes manquants"><br><sub>Surveillance des volumes manquants et téléchargements</sub></td>
+  </tr>
+</table>
+
 ## Fonctionnalités
 
 **Bibliothèques**

@@ -1,4 +1,4 @@
-// 👥 User Management JavaScript
+// Gestion des utilisateurs
 // Handles CRUD operations for user management interface
 
 let currentDeleteUserId = null;
@@ -15,7 +15,7 @@ document.addEventListener('DOMContentLoaded', function() {
  */
 async function loadUsers() {
     try {
-        const response = await apiCall('/auth/users', 'GET');
+        const response = await usersApi('/auth/users', 'GET');
         
         if (!response.success) {
             showError('Erreur lors du chargement des utilisateurs');
@@ -26,8 +26,6 @@ async function loadUsers() {
         renderUsersTable(users);
         updateStats(users);
 
-        // Preserve main admin button state
-        setTimeout(() => updateButtonStates(users), 100);
     } catch (error) {
         console.error('Error loading users:', error);
         showError('Impossible de charger les utilisateurs');
@@ -39,50 +37,47 @@ async function loadUsers() {
  */
 function renderUsersTable(users) {
     const tbody = document.getElementById('users-tbody');
-    
+
     if (users.length === 0) {
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="5" class="no-users">
-                    Aucun utilisateur - Créez-en un nouveau
-                </td>
-            </tr>
-        `;
+        tbody.innerHTML = '<tr><td colspan="4" class="no-data">Aucun utilisateur</td></tr>';
         return;
     }
 
-    tbody.innerHTML = users.map(user => `
+    tbody.innerHTML = users.map(user => {
+        const isMainAdmin = String(user.id) === '1';
+        const lock = isMainAdmin ? 'disabled title="Le compte administrateur principal ne peut pas être modifié"' : '';
+        const data = `data-id="${escapeHtml(user.id)}" data-username="${escapeHtml(user.username)}"`;
+        return `
         <tr>
-            <td><span class="user-id">#${user.id}</span></td>
-            <td>${escapeHtml(user.username)}</td>
             <td>
-                <span class="admin-badge ${user.is_admin}">
-                    ${user.is_admin ? '🔒 Admin' : '👤 Utilisateur'}
-                </span>
+                <div class="user-cell">
+                    <span class="user-avatar">${escapeHtml((user.username || '?').charAt(0).toUpperCase())}</span>
+                    <span class="user-name">${escapeHtml(user.username)}</span>
+                    <span class="user-id">#${escapeHtml(user.id)}</span>
+                </div>
             </td>
             <td>
-                ${user.is_admin ? 'Accès complèt' : 'Accès limité'}
+                <span class="badge ${user.is_admin ? 'badge-accent' : ''}">${user.is_admin ? 'Administrateur' : 'Utilisateur'}</span>
             </td>
+            <td class="text-muted">${user.is_admin ? 'Accès complet' : 'Accès limité'}</td>
             <td>
                 <div class="user-actions">
-                    <button class="btn-action btn-edit" 
-                            onclick="openEditModal('${user.id}', '${escapeHtml(user.username)}', ${user.is_admin})"
-                            ${user.id === '1' ? 'disabled' : ''}>
-                        ✏️ Éditer
+                    <button class="btn btn-ghost btn-sm" ${data} data-admin="${user.is_admin ? 1 : 0}"
+                            onclick="openEditModal(this.dataset.id, this.dataset.username, this.dataset.admin === '1')" ${lock}>
+                        Modifier
                     </button>
-                    <button class="btn-action btn-reset-pwd" 
-                            onclick="openResetPwdModal('${user.id}', '${escapeHtml(user.username)}')">
-                        🔑 Pwd
+                    <button class="btn btn-ghost btn-sm" ${data}
+                            onclick="openResetPwdModal(this.dataset.id, this.dataset.username)">
+                        Mot de passe
                     </button>
-                    <button class="btn-action btn-delete" 
-                            onclick="openDeleteModal('${user.id}', '${escapeHtml(user.username)}')"
-                            ${user.id === '1' ? 'disabled' : ''}>
-                        🗑️ Supp.
+                    <button class="btn btn-danger-ghost btn-sm" ${data}
+                            onclick="openDeleteModal(this.dataset.id, this.dataset.username)" ${lock}>
+                        Supprimer
                     </button>
                 </div>
             </td>
-        </tr>
-    `).join('');
+        </tr>`;
+    }).join('');
 }
 
 /**
@@ -91,25 +86,10 @@ function renderUsersTable(users) {
 function updateStats(users) {
     const totalUsers = users.length;
     const adminUsers = users.filter(u => u.is_admin).length;
-    const normalUsers = totalUsers - adminUsers;
 
     document.getElementById('total-users').textContent = totalUsers;
     document.getElementById('admin-users').textContent = adminUsers;
-    document.getElementById('normal-users').textContent = normalUsers;
-}
-
-/**
- * Update button states for main admin
- */
-function updateButtonStates(users) {
-    const mainAdminButtons = document.querySelectorAll('button[onclick*="\'1\'"]');
-    mainAdminButtons.forEach(btn => {
-        if (btn.classList.contains('btn-edit') || btn.classList.contains('btn-delete')) {
-            btn.disabled = true;
-            btn.classList.add('btn-disabled');
-            btn.title = 'Cannot modify main admin user';
-        }
-    });
+    document.getElementById('normal-users').textContent = totalUsers - adminUsers;
 }
 
 /**
@@ -155,10 +135,8 @@ function closeResetPwdModal() {
 function openDeleteModal(userId, username) {
     currentDeleteUserId = userId;
     document.getElementById('delete-message').innerHTML = `
-        Êtes-vous sûr de vouloir supprimer l'utilisateur <strong>${escapeHtml(username)}</strong> ?<br>
-        <span style="color: #f44336; font-size: 12px; margin-top: 10px; display: block;">
-            Cette action est irréversible.
-        </span>
+        Supprimer l'utilisateur <strong>${escapeHtml(username)}</strong> ?
+        <span class="text-danger delete-warning">Cette action est irréversible.</span>
     `;
     document.getElementById('deleteModal').classList.add('active');
 }
@@ -193,7 +171,7 @@ async function handleCreateUser(event) {
     }
 
     try {
-        const response = await apiCall('/auth/users', 'POST', {
+        const response = await usersApi('/auth/users', 'POST', {
             username,
             password,
             is_admin: isAdmin
@@ -228,7 +206,7 @@ async function handleEditUser(event) {
     }
 
     try {
-        const response = await apiCall(`/auth/users/${userId}`, 'PUT', {
+        const response = await usersApi(`/auth/users/${userId}`, 'PUT', {
             is_admin: isAdmin
         });
 
@@ -260,7 +238,7 @@ async function handleResetPassword(event) {
     }
 
     try {
-        const response = await apiCall(`/auth/users/${userId}/reset-password`, 'POST', {
+        const response = await usersApi(`/auth/users/${userId}/reset-password`, 'POST', {
             password
         });
 
@@ -291,7 +269,7 @@ async function confirmDelete() {
     }
 
     try {
-        const response = await apiCall(`/auth/users/${currentDeleteUserId}`, 'DELETE');
+        const response = await usersApi(`/auth/users/${currentDeleteUserId}`, 'DELETE');
 
         if (response.success) {
             showSuccess('Utilisateur supprimé avec succès');
@@ -312,15 +290,11 @@ async function confirmDelete() {
  * Error/Success Message Handlers
  */
 function showError(message) {
-    const container = document.getElementById('error-container');
-    container.innerHTML = `<div class="error-message">${escapeHtml(message)}</div>`;
-    setTimeout(() => container.innerHTML = '', 5000);
+    showMessage(message, 'error', 6000);
 }
 
 function showSuccess(message) {
-    const container = document.getElementById('success-container');
-    container.innerHTML = `<div class="success-message">${escapeHtml(message)}</div>`;
-    setTimeout(() => container.innerHTML = '', 5000);
+    showMessage(message, 'success');
 }
 
 function showCreateError(message) {
@@ -344,7 +318,7 @@ function showResetError(message) {
 /**
  * Utility: API Call Wrapper with CSRF Token
  */
-async function apiCall(endpoint, method = 'GET', data = null) {
+async function usersApi(endpoint, method = 'GET', data = null) {
     const options = {
         method,
         headers: {
@@ -369,15 +343,6 @@ function getCookie(name) {
     const parts = value.split(`; ${name}=`);
     if (parts.length === 2) return parts.pop().split(';').shift();
     return '';
-}
-
-/**
- * Utility: Escape HTML to prevent XSS
- */
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
 }
 
 // Allow closing modals by clicking outside

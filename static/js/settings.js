@@ -16,7 +16,7 @@ async function loadSettings() {
             document.getElementById('emulePassword').value = config.password;
         }
     } catch (error) {
-        showMessage('settingsMessage', '❌ Erreur lors du chargement de la configuration', 'error');
+        showSettingsMessage('settingsMessage', 'Erreur lors du chargement de la configuration', 'error');
     }
 }
 
@@ -30,7 +30,7 @@ async function saveSettings() {
     };
 
     if (config.enabled && !config.password) {
-        showMessage('settingsMessage', '⚠️ Veuillez entrer un mot de passe EC', 'warning');
+        showSettingsMessage('settingsMessage', 'Veuillez entrer un mot de passe EC', 'warning');
         return;
     }
 
@@ -43,27 +43,27 @@ async function saveSettings() {
         const data = await response.json();
         
         if (data.success) {
-            showMessage('settingsMessage', '✅ Configuration enregistrée avec succès !', 'success');
+            showSettingsMessage('settingsMessage', 'Configuration enregistrée avec succès !', 'success');
         } else {
-            showMessage('settingsMessage', '❌ Erreur: ' + data.error, 'error');
+            showSettingsMessage('settingsMessage', 'Erreur: ' + data.error, 'error');
         }
     } catch (error) {
-        showMessage('settingsMessage', '❌ Erreur de connexion: ' + error.message, 'error');
+        showSettingsMessage('settingsMessage', 'Erreur de connexion: ' + error.message, 'error');
     }
 }
 
 async function testConnection() {
-    showMessage('settingsMessage', '⏳ Test de connexion en cours...', 'info');
+    showSettingsMessage('settingsMessage', 'Test de connexion en cours...', 'info');
     try {
         const response = await fetch('/api/emule/test');
         const data = await response.json();
         if (data.success) {
-            showMessage('settingsMessage', '✅ Connexion réussie à aMule/eMule !', 'success');
+            showSettingsMessage('settingsMessage', 'Connexion réussie à aMule/eMule !', 'success');
         } else {
-            showMessage('settingsMessage', '❌ Échec de la connexion: ' + data.error, 'error');
+            showSettingsMessage('settingsMessage', 'Échec de la connexion: ' + data.error, 'error');
         }
     } catch (error) {
-        showMessage('settingsMessage', '❌ Erreur: ' + error.message, 'error');
+        showSettingsMessage('settingsMessage', 'Erreur: ' + error.message, 'error');
     }
 }
 
@@ -74,7 +74,7 @@ function resetSettings() {
     document.getElementById('emuleHost').value = '127.0.0.1';
     document.getElementById('emuleEcPort').value = '4712';
     document.getElementById('emulePassword').value = '';
-    showMessage('settingsMessage', '🔄 Configuration réinitialisée', 'info');
+    showSettingsMessage('settingsMessage', 'Configuration réinitialisée', 'info');
 }
 
 function togglePassword() {
@@ -82,7 +82,7 @@ function togglePassword() {
     const toggleButton = passwordInput.closest('.password-input-group').querySelector('.btn-toggle-password');
     passwordVisible = !passwordVisible;
     passwordInput.type = passwordVisible ? 'text' : 'password';
-    toggleButton.textContent = passwordVisible ? '🙈 Masquer' : '👁️ Afficher';
+    toggleButton.textContent = passwordVisible ? 'Masquer' : 'Afficher';
 }
 
 // ===== PROWLARR =====
@@ -101,7 +101,7 @@ async function loadProwlarrSettings() {
             document.getElementById('prowlarrApiKey').value = config.api_key;
         }
     } catch (error) {
-        showMessage('prowlarrMessage', '❌ Erreur lors du chargement de la configuration Prowlarr', 'error');
+        showSettingsMessage('prowlarrMessage', 'Erreur lors du chargement de la configuration Prowlarr', 'error');
     }
 }
 
@@ -114,12 +114,12 @@ async function saveProwlarrSettings() {
     };
 
     if (config.enabled && !config.url) {
-        showMessage('prowlarrMessage', '⚠️ Veuillez entrer l\'URL du serveur Prowlarr', 'warning');
+        showSettingsMessage('prowlarrMessage', 'Veuillez entrer l\'URL du serveur Prowlarr', 'warning');
         return;
     }
 
     if (config.enabled && !config.api_key) {
-        showMessage('prowlarrMessage', '⚠️ Veuillez entrer la clé API Prowlarr', 'warning');
+        showSettingsMessage('prowlarrMessage', 'Veuillez entrer la clé API Prowlarr', 'warning');
         return;
     }
 
@@ -132,27 +132,27 @@ async function saveProwlarrSettings() {
         const data = await response.json();
         
         if (data.success) {
-            showMessage('prowlarrMessage', '✅ Configuration Prowlarr enregistrée avec succès !', 'success');
+            showSettingsMessage('prowlarrMessage', 'Configuration Prowlarr enregistrée avec succès !', 'success');
         } else {
-            showMessage('prowlarrMessage', '❌ Erreur: ' + data.error, 'error');
+            showSettingsMessage('prowlarrMessage', 'Erreur: ' + data.error, 'error');
         }
     } catch (error) {
-        showMessage('prowlarrMessage', '❌ Erreur de connexion: ' + error.message, 'error');
+        showSettingsMessage('prowlarrMessage', 'Erreur de connexion: ' + error.message, 'error');
     }
 }
 
 async function testProwlarrConnection() {
-    showMessage('prowlarrMessage', '⏳ Test de connexion en cours...', 'info');
+    showSettingsMessage('prowlarrMessage', 'Test de connexion en cours...', 'info');
     try {
         const response = await fetch('/api/prowlarr/test');
         const data = await response.json();
         if (data.success) {
-            showMessage('prowlarrMessage', '✅ Connexion réussie à Prowlarr !', 'success');
+            showSettingsMessage('prowlarrMessage', 'Connexion réussie à Prowlarr !', 'success');
         } else {
-            showMessage('prowlarrMessage', '❌ Échec de la connexion: ' + data.error, 'error');
+            showSettingsMessage('prowlarrMessage', 'Échec de la connexion: ' + data.error, 'error');
         }
     } catch (error) {
-        showMessage('prowlarrMessage', '❌ Erreur: ' + error.message, 'error');
+        showSettingsMessage('prowlarrMessage', 'Erreur: ' + error.message, 'error');
     }
 }
 
@@ -162,7 +162,7 @@ function resetProwlarrSettings() {
     document.getElementById('prowlarrUrl').value = '';
     document.getElementById('prowlarrPort').value = '9696';
     document.getElementById('prowlarrApiKey').value = '';
-    showMessage('prowlarrMessage', '🔄 Configuration réinitialisée', 'info');
+    showSettingsMessage('prowlarrMessage', 'Configuration réinitialisée', 'info');
 }
 
 function toggleProwlarrPassword() {
@@ -170,12 +170,12 @@ function toggleProwlarrPassword() {
     const btn = input.closest('.password-input-group').querySelector('.btn-toggle-password');
     prowlarrPasswordVisible = !prowlarrPasswordVisible;
     input.type = prowlarrPasswordVisible ? 'text' : 'password';
-    btn.textContent = prowlarrPasswordVisible ? '🙈 Masquer' : '👁️ Afficher';
+    btn.textContent = prowlarrPasswordVisible ? 'Masquer' : 'Afficher';
 }
 
 // ===== PROWLARR INDEXERS =====
 async function loadProwlarrIndexers() {
-    showMessage('indexersMessage', '⏳ Récupération des indexeurs en cours...', 'info');
+    showSettingsMessage('indexersMessage', 'Récupération des indexeurs en cours...', 'info');
     try {
         const response = await fetch('/api/prowlarr/indexers');
         const data = await response.json();
@@ -185,74 +185,56 @@ async function loadProwlarrIndexers() {
             let errorMsg = data.error || 'Erreur inconnue';
             if (errorMsg.includes('URLs essayées')) {
                 // Le message contient des infos de debug, l'afficher complètement
-                showMessage('indexersMessage', '❌ ' + errorMsg, 'error');
+                showSettingsMessage('indexersMessage', '' + errorMsg, 'error');
             } else {
-                showMessage('indexersMessage', '❌ Erreur: ' + errorMsg, 'error');
+                showSettingsMessage('indexersMessage', 'Erreur: ' + errorMsg, 'error');
             }
             return;
         }
         
         if (!data.indexers || data.indexers.length === 0) {
-            showMessage('indexersMessage', '⚠️ Aucun indexeur trouvé dans Prowlarr', 'warning');
+            showSettingsMessage('indexersMessage', 'Aucun indexeur trouvé dans Prowlarr', 'warning');
         }
         
         displayIndexers(data.indexers || []);
-        showMessage('indexersMessage', '✅ Indexeurs chargés avec succès !', 'success');
+        showSettingsMessage('indexersMessage', 'Indexeurs chargés avec succès !', 'success');
     } catch (error) {
-        showMessage('indexersMessage', '❌ Erreur de connexion: ' + error.message, 'error');
+        showSettingsMessage('indexersMessage', 'Erreur de connexion: ' + error.message, 'error');
     }
 }
 
 function displayIndexers(indexers) {
     const list = document.getElementById('indexersList');
-    
+
     if (indexers.length === 0) {
-        list.innerHTML = '<p style="color: #999;">Aucun indexeur trouvé</p>';
+        list.innerHTML = '<p class="hint">Aucun indexeur trouvé</p>';
         return;
     }
-    
-    let html = '';
-    indexers.forEach(indexer => {
-        let categoriesHtml = '';
-        
-        if (indexer.categories && indexer.categories.length > 0) {
-            categoriesHtml = '<div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #e0e0e0;">';
-            categoriesHtml += '<strong style="display: block; margin-bottom: 8px; font-size: 0.9em;">Catégories:</strong>';
-            categoriesHtml += '<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px;">';
-            
-            indexer.categories.forEach(category => {
-                const isSubcategory = category.name.startsWith('  ↳');
-                categoriesHtml += `
-                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85em; padding: ${isSubcategory ? '2px 0 2px 10px' : '0'};">
-                        <input type="checkbox" class="category-checkbox" data-indexer-id="${indexer.id}" data-category-id="${category.id}" ${category.selected ? 'checked' : ''}>
-                        <span>${escapeHtml(category.name)}</span>
-                    </label>
-                `;
-            });
-            
-            categoriesHtml += '</div></div>';
-        } else {
-            categoriesHtml = '<div style="margin-top: 10px; padding: 10px; background: #f9f9f9; border-radius: 3px; border-left: 3px solid #ffc107; font-size: 0.85em; color: #666;">⚠️ Pas de catégories trouvées pour cet indexeur</div>';
-        }
-        
-        html += `
-            <div style="padding: 15px; border: 1px solid #e0e0e0; border-radius: 5px; margin-bottom: 15px; background: #fafafa;">
-                <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 8px;">
+
+    list.innerHTML = indexers.map(indexer => {
+        const categories = (indexer.categories || []).map(category => {
+            const isSub = category.name.startsWith('  ↳');
+            return `
+                <label class="checkbox-label${isSub ? ' sub' : ''}">
+                    <input type="checkbox" class="category-checkbox" data-indexer-id="${indexer.id}"
+                           data-category-id="${category.id}" ${category.selected ? 'checked' : ''}>
+                    <span>${escapeHtml(category.name.replace(/^\s*↳\s*/, ''))}</span>
+                </label>`;
+        }).join('');
+
+        return `
+            <div class="indexer-item">
+                <label class="indexer-head checkbox-label">
                     <input type="checkbox" id="indexer-${indexer.id}" class="indexer-checkbox" value="${indexer.id}" ${indexer.selected ? 'checked' : ''}>
-                    <div style="flex: 1;">
-                        <label for="indexer-${indexer.id}" style="cursor: pointer; margin: 0;">
-                            <strong>${escapeHtml(indexer.name)}</strong>
-                            <span style="color: #999; font-size: 0.9em; margin-left: 10px;">(ID: ${indexer.id})</span>
-                        </label>
-                        ${indexer.language ? `<div style="font-size: 0.85em; color: #666;">🌐 ${escapeHtml(indexer.language)}</div>` : ''}
-                    </div>
-                </div>
-                ${categoriesHtml}
-            </div>
-        `;
-    });
-    
-    list.innerHTML = html;
+                    <strong>${escapeHtml(indexer.name)}</strong>
+                    <span class="text-faint">#${indexer.id}</span>
+                    ${indexer.language ? `<span class="badge">${escapeHtml(indexer.language)}</span>` : ''}
+                </label>
+                ${categories
+                    ? `<div class="indexer-categories">${categories}</div>`
+                    : '<p class="hint">Aucune catégorie trouvée pour cet indexeur</p>'}
+            </div>`;
+    }).join('');
 }
 
 async function saveProwlarrIndexers() {
@@ -290,12 +272,12 @@ async function saveProwlarrIndexers() {
         const data = await response.json();
         
         if (data.success) {
-            showMessage('indexersMessage', '✅ Indexeurs et catégories enregistrés !', 'success');
+            showSettingsMessage('indexersMessage', 'Indexeurs et catégories enregistrés !', 'success');
         } else {
-            showMessage('indexersMessage', '❌ Erreur: ' + data.error, 'error');
+            showSettingsMessage('indexersMessage', 'Erreur: ' + data.error, 'error');
         }
     } catch (error) {
-        showMessage('indexersMessage', '❌ Erreur de connexion: ' + error.message, 'error');
+        showSettingsMessage('indexersMessage', 'Erreur de connexion: ' + error.message, 'error');
     }
 }
 
@@ -383,12 +365,12 @@ function saveBadgeColors() {
     // Afficher un message de confirmation
     try {
         if (document.getElementById('settingsMessage')) {
-            showMessage('settingsMessage', '✅ Couleurs des badges sauvegardées !', 'success');
+            showSettingsMessage('settingsMessage', 'Couleurs des badges sauvegardées !', 'success');
         } else {
-            alert('✅ Couleurs des badges sauvegardées !');
+            alert('Couleurs des badges sauvegardées !');
         }
     } catch (e) {
-        alert('✅ Couleurs des badges sauvegardées !');
+        alert('Couleurs des badges sauvegardées !');
     }
     
     // Rafraîchir la page pour appliquer les changements
@@ -450,7 +432,7 @@ async function loadQbittorrentSettings() {
             document.getElementById('qbittorrentDefaultCategory').value = config.default_category;
         }
     } catch (error) {
-        showMessage('qbittorrentMessage', '❌ Erreur lors du chargement de la configuration', 'error');
+        showSettingsMessage('qbittorrentMessage', 'Erreur lors du chargement de la configuration', 'error');
     }
 }
 
@@ -498,17 +480,17 @@ async function saveQbittorrentSettings() {
         const data = await response.json();
         
         if (data.success) {
-            showMessage('qbittorrentMessage', '✅ Configuration qBittorrent enregistrée !', 'success');
+            showSettingsMessage('qbittorrentMessage', 'Configuration qBittorrent enregistrée !', 'success');
         } else {
-            showMessage('qbittorrentMessage', '❌ Erreur: ' + data.error, 'error');
+            showSettingsMessage('qbittorrentMessage', 'Erreur: ' + data.error, 'error');
         }
     } catch (error) {
-        showMessage('qbittorrentMessage', '❌ Erreur de connexion: ' + error.message, 'error');
+        showSettingsMessage('qbittorrentMessage', 'Erreur de connexion: ' + error.message, 'error');
     }
 }
 
 async function testQbittorrentConnection() {
-    showMessage('qbittorrentMessage', '⏳ Test de connexion en cours...', 'info');
+    showSettingsMessage('qbittorrentMessage', 'Test de connexion en cours...', 'info');
     
     // Préparer la configuration du formulaire
     const config = {
@@ -521,7 +503,7 @@ async function testQbittorrentConnection() {
     
     // Vérifier que l'URL est remplie
     if (!config.url) {
-        showMessage('qbittorrentMessage', '❌ Veuillez entrer une URL', 'error');
+        showSettingsMessage('qbittorrentMessage', 'Veuillez entrer une URL', 'error');
         return;
     }
     
@@ -533,14 +515,14 @@ async function testQbittorrentConnection() {
         });
         const data = await response.json();
         if (data.success) {
-            showMessage('qbittorrentMessage', '✅ ' + data.message, 'success');
+            showSettingsMessage('qbittorrentMessage', '' + data.message, 'success');
             // Charger les catégories disponibles après un test réussi
             setTimeout(() => loadQbittorrentCategories(), 500);
         } else {
-            showMessage('qbittorrentMessage', '❌ Échec: ' + data.error, 'error');
+            showSettingsMessage('qbittorrentMessage', 'Échec: ' + data.error, 'error');
         }
     } catch (error) {
-        showMessage('qbittorrentMessage', '❌ Erreur: ' + error.message, 'error');
+        showSettingsMessage('qbittorrentMessage', 'Erreur: ' + error.message, 'error');
     }
 }
 
@@ -551,7 +533,7 @@ function resetQbittorrentSettings() {
     document.getElementById('qbittorrentPort').value = '8080';
     document.getElementById('qbittorrentUsername').value = '';
     document.getElementById('qbittorrentPassword').value = '';
-    showMessage('qbittorrentMessage', '🔄 Configuration réinitialisée', 'info');
+    showSettingsMessage('qbittorrentMessage', 'Configuration réinitialisée', 'info');
 }
 
 function toggleQbittorrentPassword() {
@@ -559,22 +541,7 @@ function toggleQbittorrentPassword() {
     const toggleButton = passwordInput.closest('.password-input-group').querySelector('.btn-toggle-password');
     qbittorrentPasswordVisible = !qbittorrentPasswordVisible;
     passwordInput.type = qbittorrentPasswordVisible ? 'text' : 'password';
-    toggleButton.textContent = qbittorrentPasswordVisible ? '🙈 Masquer' : '👁️ Afficher';
-}
-
-// ===== MESSAGES =====
-function showMessage(elementId, text, type) {
-    try {
-        const msg = document.getElementById(elementId);
-        if (msg) {
-            msg.textContent = text;
-            msg.className = 'message ' + type;
-            msg.style.display = 'block';
-            setTimeout(() => { msg.style.display = 'none'; }, 6000);
-        }
-    } catch (error) {
-        console.error('Erreur showMessage:', error);
-    }
+    toggleButton.textContent = qbittorrentPasswordVisible ? 'Masquer' : 'Afficher';
 }
 
 // ===== INIT =====
@@ -582,11 +549,8 @@ window.addEventListener('load', () => {
     // Vérifier si une tab est spécifiée dans l'URL (ex: #monitoring)
     if (window.location.hash) {
         const tabName = window.location.hash.substring(1); // Enlever le '#'
-        console.log('Hash détecté au load:', tabName);
         switchTab(tabName);
-        console.log('switchTab exécuté pour:', tabName);
     } else {
-        console.log('Pas de hash dans l\'URL');
     }
     
     try {
@@ -600,7 +564,6 @@ window.addEventListener('load', () => {
 window.addEventListener('hashchange', () => {
     if (window.location.hash) {
         const tabName = window.location.hash.substring(1);
-        console.log('Hash changé vers:', tabName);
         switchTab(tabName);
     }
 });
@@ -748,29 +711,26 @@ async function saveMonitoringConfig() {
         const data = await response.json();
 
         if (data.success) {
-            showSettingsMessage('monitoringMessage', '✅ Configuration de surveillance sauvegardée avec succès !', 'success');
+            showSettingsMessage('monitoringMessage', 'Configuration de surveillance sauvegardée avec succès !', 'success');
         } else {
-            showSettingsMessage('monitoringMessage', '❌ Erreur: ' + data.error, 'error');
+            showSettingsMessage('monitoringMessage', 'Erreur: ' + data.error, 'error');
         }
     } catch (error) {
         console.error('Erreur sauvegarde config surveillance:', error);
-        showSettingsMessage('monitoringMessage', '❌ Erreur de connexion', 'error');
+        showSettingsMessage('monitoringMessage', 'Erreur de connexion', 'error');
     }
 }
 
 function showSettingsMessage(elementId, message, type) {
     const element = document.getElementById(elementId);
-    if (element) {
-        element.className = 'message ' + type;
-        element.textContent = message;
-        element.style.display = 'block';
-        
-        // Masquer après 5 secondes
-        if (type === 'success') {
-            setTimeout(() => {
-                element.style.display = 'none';
-            }, 5000);
-        }
+    if (!element) return;
+    element.className = 'message ' + type;
+    element.textContent = message;
+    element.style.display = 'block';
+
+    clearTimeout(element._hideTimer);
+    if (type !== 'error') {
+        element._hideTimer = setTimeout(() => { element.style.display = 'none'; }, 6000);
     }
 }
 
@@ -838,10 +798,4 @@ function formatNextCheck(date) {
     }
     
     return `Prochaine vérification: ${prefix} à ${timeName}`;
-}
-
-
-function escapeHtml(text) {
-    return String(text ?? '').replace(/[&<>"']/g, c => (
-        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }

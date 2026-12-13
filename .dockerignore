@@ -48,3 +48,6 @@ tests/
 .github/
 pytest.ini
 requirements-dev.txt
+
+# Documentation (captures du README)
+docs/

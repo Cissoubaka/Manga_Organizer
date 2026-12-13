@@ -226,9 +226,9 @@ function displayImportFiles() {
                             <span class="badge">${items.length} fichier${items.length > 1 ? 's' : ''}</span>
                             ${volumes.length > 0 ? `<span class="badge">📗 Vol. ${volumes.join(', ')}</span>` : ''}
                             <span class="badge">💾 ${formatBytes(totalSize)}</span>
-                            ${allAssigned ? '<span class="badge badge-success">✅ Tous assignés</span>' :
-                                someAssigned ? '<span class="badge" style="background: #fbbf24;">⚠️ Partiellement assigné</span>' :
-                                '<span class="badge" style="background: #f87171; color: white;">❌ Non assigné</span>'}
+                            ${allAssigned ? '<span class="badge badge-success">Tous assignés</span>' :
+                                someAssigned ? '<span class="badge badge-warning">Partiellement assigné</span>' :
+                                '<span class="badge badge-danger">Non assigné</span>'}
                         </div>
                     </div>
                 </div>
@@ -269,7 +269,7 @@ function displayImportFiles() {
                             <div class="destination-details">
                                 <strong>${escapeHtml(firstDestination.library_name)}</strong> →
                                 <strong>${escapeHtml(firstDestination.series_title)}</strong>
-                                ${firstDestination.is_new_series ? '<span class="badge badge-success">Nouvelle série</span>' : '<span class="badge" style="background: #10b981;">Série existante</span>'}
+                                ${firstDestination.is_new_series ? '<span class="badge badge-accent">Nouvelle série</span>' : '<span class="badge badge-success">Série existante</span>'}
                             </div>
                         </div>
                         <button class="btn btn-danger remove-group-btn" data-series-title="${encodeURIComponent(seriesTitle)}">
@@ -301,8 +301,8 @@ function displayImportFiles() {
                                                 <strong>${escapeHtml(file.destination.library_name)}</strong> →
                                                 <strong>${escapeHtml(file.destination.series_title)}</strong>
                                                 ${file.destination.is_new_series ?
-                                                    '<span class="badge badge-success">Nouvelle série</span>' :
-                                                    '<span class="badge" style="background: #10b981;">Série existante</span>'}
+                                                    '<span class="badge badge-accent">Nouvelle série</span>' :
+                                                    '<span class="badge badge-success">Série existante</span>'}
                                             </div>
                                         </div>
                                     ` : ''}
@@ -738,7 +738,7 @@ async function executeImport() {
 
     const importBtn = document.getElementById('import-btn');
     importBtn.disabled = true;
-    importBtn.textContent = '⏳ Import en cours...';
+    importBtn.textContent = 'Import en cours…';
 
     try {
         const response = await fetch('/api/import/execute', {
@@ -785,7 +785,7 @@ async function executeImport() {
         alert('❌ Erreur de connexion: ' + error.message);
     } finally {
         importBtn.disabled = false;
-        importBtn.textContent = '✅ Importer les fichiers sélectionnés';
+        importBtn.textContent = 'Importer les fichiers assignés';
     }
 }
 
@@ -917,7 +917,7 @@ async function testAutoImport() {
     try {
         const btn = document.getElementById('test-auto-import-btn');
         btn.disabled = true;
-        btn.textContent = '🔄 Import en cours...';
+        btn.textContent = 'Import en cours…';
         
         const config = {
             auto_import_enabled: document.getElementById('auto-import-enabled').checked,
@@ -988,7 +988,7 @@ async function testAutoImport() {
     } finally {
         const btn = document.getElementById('test-auto-import-btn');
         btn.disabled = false;
-        btn.textContent = '▶️ Testez l\'import maintenant';
+        btn.textContent = 'Lancer l\'import maintenant';
     }
 }
 
@@ -996,23 +996,9 @@ function showAutoImportStatus(message, type) {
     const statusDiv = document.getElementById('auto-import-status');
     statusDiv.textContent = message;
     statusDiv.style.display = 'block';
-    
-    if (type === 'success') {
-        statusDiv.style.background = '#d1fae5';
-        statusDiv.style.color = '#065f46';
-        statusDiv.style.borderLeft = '4px solid #10b981';
-    } else if (type === 'info') {
-        statusDiv.style.background = '#dbeafe';
-        statusDiv.style.color = '#0c4a6e';
-        statusDiv.style.borderLeft = '4px solid #3b82f6';
-    } else {
-        statusDiv.style.background = '#fee2e2';
-        statusDiv.style.color = '#7f1d1d';
-        statusDiv.style.borderLeft = '4px solid #ef4444';
-    }
-    
-    // Masquer après 10 secondes (plus de temps pour lire les résultats d'import)
-    // Mais pas pour 'info' car c'est temporaire
+    statusDiv.className = 'alert ' + ({ success: 'alert-success', info: 'alert-info' }[type] || 'alert-danger');
+
+    // Masquer après 10 secondes, sauf les messages 'info' (temporaires)
     if (type !== 'info') {
         setTimeout(() => {
             statusDiv.style.display = 'none';
@@ -1051,83 +1037,53 @@ async function loadImportHistory() {
         }
     } catch (error) {
         console.error('Erreur chargement historique:', error);
-        document.getElementById('history-loading').innerHTML = `<p style="color: red;">Erreur: ${escapeHtml(error.message)}</p>`;
+        document.getElementById('history-loading').innerHTML = `<p class="error-message">Erreur : ${escapeHtml(error.message)}</p>`;
     }
+}
+
+const IMPORT_STATUS = {
+    completed: ['badge-success', 'Terminé'],
+    started: ['badge-warning', 'En cours'],
+    undone: ['', 'Annulé'],
+    partially_undone: ['badge-warning', 'Annulé en partie'],
+    failed: ['badge-danger', 'Échoué'],
+};
+
+function importStatusBadge(status) {
+    const [cls, label] = IMPORT_STATUS[status] || ['badge-accent', status];
+    return `<span class="badge ${cls}">${escapeHtml(label)}</span>`;
 }
 
 function displayImportHistory(history) {
     const tbody = document.getElementById('history-body');
     tbody.innerHTML = '';
-    
-    const tableWrapper = document.getElementById('history-table-wrapper');
-    tableWrapper.style.display = 'table';
+
+    document.getElementById('history-table-wrapper').style.display = 'block';
     document.getElementById('history-empty').style.display = 'none';
-    
+
     history.forEach(operation => {
         const row = document.createElement('tr');
-        row.style.borderBottom = '1px solid #e5e7eb';
-        row.style.cursor = 'pointer';
-        row.style.transition = 'background-color 0.2s';
-        
-        // Au survol, changer la couleur de fond
-        row.onmouseover = () => row.style.background = '#fafafa';
-        row.onmouseout = () => row.style.background = '';
-        
-        // Cliquer sur la ligne pour voir les détails
+        row.className = 'clickable';
+        row.title = 'Voir le détail de cet import';
         row.onclick = () => showHistoryDetails(operation.operation_id);
-        
-        // Formater la date
-        const date = new Date(operation.created_at);
-        const dateStr = date.toLocaleString('fr-FR', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit'
+
+        const dateStr = new Date(operation.created_at).toLocaleString('fr-FR', {
+            year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
         });
-        
-        // Déterminer la couleur du badge de statut
-        let statusColor = '#8b5cf6';
-        let statusText = operation.status;
-        
-        if (operation.status === 'completed') {
-            statusColor = '#10b981';
-            statusText = '✅ Complété';
-        } else if (operation.status === 'started') {
-            statusColor = '#f59e0b';
-            statusText = '⏳ En cours';
-        } else if (operation.status === 'undone') {
-            statusColor = '#6b7280';
-            statusText = '↩️ Annulé';
-        } else if (operation.status === 'partially_undone') {
-            statusColor = '#f59e0b';
-            statusText = '↩️ Annulé en partie';
-        } else if (operation.status === 'failed') {
-            statusColor = '#ef4444';
-            statusText = '❌ Échoué';
-        }
-        
-        const statusBadge = `<span style="background: ${statusColor}; color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 600;">${statusText}</span>`;
-        
+        const opId = escapeHtml(operation.operation_id);
         row.innerHTML = `
-            <td style="padding: 10px;">${dateStr}</td>
-            <td style="padding: 10px;">${statusBadge}</td>
-            <td style="padding: 10px; text-align: center; font-weight: 500;">${operation.files_imported || 0}</td>
-            <td style="padding: 10px; text-align: center; font-weight: 500;">${operation.files_replaced || 0}</td>
-            <td style="padding: 10px; text-align: center; font-weight: 500;">${operation.files_skipped || 0}</td>
-            <td style="padding: 10px; text-align: center; font-weight: 500;" style="color: ${operation.files_failed > 0 ? '#ef4444' : '#666'};">${operation.files_failed || 0}</td>
-            <td style="padding: 10px; text-align: center;">
-                <button class="btn" style="padding: 4px 8px; font-size: 12px; background: #8b5cf6; margin-right: 5px;" onclick="event.stopPropagation(); showHistoryDetails('${operation.operation_id}');">
-                    📋 Détails
-                </button>
+            <td>${dateStr}</td>
+            <td>${importStatusBadge(operation.status)}</td>
+            <td class="num">${operation.files_imported || 0}</td>
+            <td class="num">${operation.files_replaced || 0}</td>
+            <td class="num">${operation.files_skipped || 0}</td>
+            <td class="num${operation.files_failed > 0 ? ' text-danger' : ''}">${operation.files_failed || 0}</td>
+            <td class="actions">
                 ${['completed', 'partially_undone'].includes(operation.status) ? `
-                    <button class="btn" style="padding: 4px 8px; font-size: 12px; background: #ef4444;" onclick="event.stopPropagation(); undoImportOperation('${operation.operation_id}');">
-                        ↩️ Annuler
-                    </button>
+                    <button class="btn btn-danger-ghost btn-sm" onclick="event.stopPropagation(); undoImportOperation('${opId}');">Annuler</button>
                 ` : ''}
             </td>
         `;
-        
         tbody.appendChild(row);
     });
 }
@@ -1140,62 +1096,40 @@ async function showHistoryDetails(operationId) {
         if (data.success && data.details) {
             const { operation, files } = data.details;
             
+            const fileRows = (files || []).map(f => `
+                <tr>
+                    <td>
+                        <div class="file-cell">${escapeHtml(f.filename)}</div>
+                        <div class="path-cell">${escapeHtml(f.source_path || '-')} → ${escapeHtml(f.destination_path || '-')}</div>
+                        ${f.message ? `<div class="text-danger" style="font-size: 0.8rem">${escapeHtml(f.message)}</div>` : ''}
+                    </td>
+                    <td>${escapeHtml(f.series_title || '-')}</td>
+                    <td><span class="badge badge-info">${escapeHtml(f.action || '-')}</span></td>
+                    <td><span class="badge ${f.status === 'success' ? 'badge-success' : 'badge-danger'}">${escapeHtml(f.status || '-')}</span></td>
+                </tr>`).join('');
+
             let detailsHtml = `
-                <div style="background: white; padding: 20px; border-radius: 8px; margin-top: 15px; border: 2px solid #8b5cf6;">
-                    <button style="float: right; background: none; border: none; font-size: 20px; cursor: pointer;" onclick="this.parentElement.style.display='none';">×</button>
-                    <h3 style="color: #8b5cf6; margin-top: 0;">Détails de l'opération</h3>
-                    <p><strong>ID:</strong> ${operation.operation_id}</p>
-                    <p><strong>Date:</strong> ${new Date(operation.created_at).toLocaleString('fr-FR')}</p>
-                    <p><strong>Status:</strong> ${operation.status}</p>
-                    <p><strong>Chemin:</strong> ${escapeHtml(operation.import_path)}</p>
-                    
-                    <div style="margin-top: 15px; padding: 15px; background: #f0f4ff; border-radius: 4px;">
-                        <h4 style="margin-top: 0;">Résumé</h4>
-                        <p>📥 Importés: <strong>${operation.files_imported}</strong></p>
-                        <p>🔄 Remplacés: <strong>${operation.files_replaced}</strong></p>
-                        <p>⏭️ Ignorés: <strong>${operation.files_skipped}</strong></p>
-                        <p>❌ Erreurs: <strong>${operation.files_failed}</strong></p>
-                    </div>
-                    
-                    ${files && files.length > 0 ? `
-                        <h4 style="margin-top: 20px;">Fichiers (${files.length})</h4>
-                        <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-                            <thead>
-                                <tr style="background: #e9d5ff; border-bottom: 1px solid #8b5cf6;">
-                                    <th style="padding: 8px; text-align: left;">Fichier</th>
-                                    <th style="padding: 8px; text-align: left;">Série</th>
-                                    <th style="padding: 8px; text-align: left;">Action</th>
-                                    <th style="padding: 8px; text-align: left;">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${files.map(f => `
-                                    <tr style="border-bottom: 2px solid #e5e7eb;">
-                                        <td style="padding: 8px; font-weight: 500;">${escapeHtml(f.filename)}</td>
-                                        <td style="padding: 8px;">${f.series_title || '-'}</td>
-                                        <td style="padding: 8px;">
-                                            <span style="background: #dbeafe; color: #0c4a6e; padding: 4px 8px; border-radius: 3px; font-size: 11px; font-weight: 500;">${f.action || '-'}</span>
-                                        </td>
-                                        <td style="padding: 8px;">
-                                            <span style="background: ${f.status === 'success' ? '#d1fae5' : '#fee2e2'}; color: ${f.status === 'success' ? '#065f46' : '#7f1d1d'}; padding: 4px 8px; border-radius: 3px; font-size: 11px; font-weight: 500;">${f.status || '-'}</span>
-                                        </td>
-                                    </tr>
-                                    <tr style="background: #fafafa; border-bottom: 1px solid #e5e7eb;">
-                                        <td colspan="4" style="padding: 10px;">
-                                            <div style="font-size: 12px; color: #666;">
-                                                <div><strong>Source:</strong> ${f.source_path || '-'}</div>
-                                                <div><strong>Destination:</strong> ${f.destination_path || '-'}</div>
-                                                ${f.message ? `<div style="color: #ef4444; margin-top: 5px;"><strong>Message:</strong> ${escapeHtml(f.message)}</div>` : ''}
-                                            </div>
-                                        </td>
-                                    </tr>
-                                `).join('')}
-                            </tbody>
+                <div class="history-details">
+                    <button type="button" class="close-modal" onclick="this.parentElement.remove()" aria-label="Fermer">×</button>
+                    <h3>Détails de l'import</h3>
+                    <dl class="meta-grid">
+                        <div class="meta-item"><dt>Date</dt><dd>${new Date(operation.created_at).toLocaleString('fr-FR')}</dd></div>
+                        <div class="meta-item"><dt>Statut</dt><dd>${importStatusBadge(operation.status)}</dd></div>
+                        <div class="meta-item"><dt>Importés</dt><dd>${operation.files_imported}</dd></div>
+                        <div class="meta-item"><dt>Remplacés</dt><dd>${operation.files_replaced}</dd></div>
+                        <div class="meta-item"><dt>Ignorés</dt><dd>${operation.files_skipped}</dd></div>
+                        <div class="meta-item"><dt>Erreurs</dt><dd>${operation.files_failed}</dd></div>
+                        <div class="meta-item wide"><dt>Dossier</dt><dd class="mono">${escapeHtml(operation.import_path)}</dd></div>
+                    </dl>
+                    ${fileRows ? `
+                        <table class="table" style="margin-top: 16px">
+                            <thead><tr><th>Fichier</th><th>Série</th><th>Action</th><th>Statut</th></tr></thead>
+                            <tbody>${fileRows}</tbody>
                         </table>
-                    ` : '<p style="color: #999;">Aucun fichier enregistré</p>'}
+                    ` : '<p class="text-faint" style="margin-top: 12px">Aucun fichier enregistré</p>'}
                 </div>
             `;
-            
+
             // Insérer après la table d'historique ou au début du container
             let detailsDiv = document.getElementById('history-details');
             if (!detailsDiv) {

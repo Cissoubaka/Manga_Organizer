@@ -1,131 +1,75 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Mes Bibliothèques Manga</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style-library-search.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
-</head>
-<body>
-    <div class="container">
-        <!-- Navigation verticale -->
-        <div class="sidebar-nav">
-            <a href="/" class="nav-link active">📚 Bibliothèques</a>
-            <a href="/import" class="nav-link">📥 Import</a>
-            <a href="/discover" class="nav-link">🎯 Découvrir</a>
-            <a href="/search" class="nav-link">🔍 Recherche</a>
-            <a href="/transfer" class="nav-link">↔️ Transfert</a>
-            <a href="/mangabaka" class="nav-link">🌊 MangaBaka</a>
-            <a href="/missing-monitor" class="nav-link">📊 Surveillance</a>
-            <a href="/settings" class="nav-link">⚙️ Configuration</a>
-            <a href="/users" class="nav-link">👥 Utilisateurs</a>
+{% extends 'base.html' %}
+{% block title %}Bibliothèques{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/library.css') }}">{% endblock %}
+{% block page_title %}Bibliothèques{% endblock %}
+{% block subtitle %}Vos collections de mangas{% endblock %}
+{% block header_actions %}
+<button class="btn" onclick="openCreateModal()">{{ icon('plus') }}Nouvelle bibliothèque</button>
+{% endblock %}
+
+{% block content %}
+<div class="global-search search-field">
+    {{ icon('search') }}
+    <input type="search" id="global-search" placeholder="Rechercher une série dans toutes les bibliothèques…"
+           oninput="searchSeriesGlobal()" autocomplete="off">
+</div>
+<div id="search-results-container" class="global-search-results"></div>
+
+<div id="libraries-container">
+    <div class="loading">
+        <div class="spinner"></div>
+        <p>Chargement des bibliothèques…</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<div class="modal" id="create-modal">
+    <div class="modal-content" style="max-width: 560px">
+        <button class="close-modal" type="button" onclick="closeCreateModal()" aria-label="Fermer">×</button>
+        <div class="modal-header">
+            <h2>Nouvelle bibliothèque</h2>
+            <p class="modal-subtitle">Un dossier contenant un sous-dossier par série.</p>
         </div>
-
-        <div class="main-wrapper">
-            <header>
-                <div class="header-content">
-                    <div class="header-left">
-                        <h1>📚 Mes Bibliothèques Manga</h1>
-                        <p class="subtitle">Gérez vos collections de mangas</p>
-                    </div>
-                </div>
-            </header>
-
-            <div class="content-wrapper">
-                <div class="content">
-
-                    <!-- Barre de recherche globale -->
-                    <div style="margin-bottom: 30px;">
-                        <input type="text" id="global-search" placeholder="🔍 Rechercher une série dans toutes les bibliothèques..." 
-                               onkeyup="searchSeriesGlobal()" 
-                               style="width: 100%; padding: 12px 15px; border: 2px solid #e5e7eb; border-radius: 6px; font-size: 1em;">
-                        <div id="search-results-container" style="margin-top: 15px;"></div>
-                    </div>
-
-                    <div style="margin-bottom: 30px;">
-                        <button class="btn btn-success" onclick="openCreateModal()">
-                            ➕ Créer une bibliothèque
-                        </button>
-                    </div>
-
-                    <div id="libraries-container">
-                        <div class="loading">
-                            <div class="spinner"></div>
-                            <p>Chargement des bibliothèques...</p>
-                        </div>
-                    </div>
-                </div>
+        <form id="create-form" onsubmit="createLibrary(event)">
+            <div class="form-group">
+                <label for="library-name">Nom</label>
+                <input type="text" id="library-name" required placeholder="Ma collection manga">
             </div>
-        </div>
+            <div class="form-group">
+                <label for="library-path">Chemin du dossier</label>
+                <input type="text" id="library-path" required placeholder="/chemin/vers/mes/mangas" class="mono">
+                <small>Chemin complet sur le serveur. Avec Docker, utilisez le chemin monté dans le conteneur (ex. /library/Ma Bibliothèque).</small>
+            </div>
+            <div class="form-group">
+                <label for="library-description">Description <span class="text-faint">(facultatif)</span></label>
+                <textarea id="library-description" placeholder="Collection principale"></textarea>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeCreateModal()">Annuler</button>
+                <button type="submit" class="btn">Créer</button>
+            </div>
+        </form>
     </div>
+</div>
 
-    <!-- Modal de création de bibliothèque -->
-    <div class="modal" id="create-modal">
-        <div class="modal-content">
-            <span class="close-modal" onclick="closeCreateModal()">×</span>
-            <h2 style="margin-bottom: 25px;">Créer une nouvelle bibliothèque</h2>
-            
-            <form id="create-form" onsubmit="createLibrary(event)">
-                <div class="form-group">
-                    <label for="library-name">Nom de la bibliothèque *</label>
-                    <input type="text" id="library-name" required placeholder="Ma collection manga">
-                </div>
-
-                <div class="form-group">
-                    <label for="library-path">Chemin du dossier *</label>
-                    <div style="display: flex; gap: 10px;">
-                        <input type="text" id="library-path" required placeholder="/chemin/vers/mes/mangas" style="flex: 1;">
-                    </div>
-                    <input type="file" id="folder-browser" webkitdirectory directory multiple style="display: none;" onchange="handleFolderSelect(event)">
-                    <small style="color: #666; font-size: 0.85em;">
-                        Le chemin complet du dossier contenant vos mangas. Avec Docker, utilisez les chemins montés dans docker-compose (ex: /library/Ma Bibliotheque). Les espaces dans le nom du dossier sont supportés.
-                    </small>
-                </div>
-
-                <div class="form-group">
-                    <label for="library-description">Description (optionnel)</label>
-                    <textarea id="library-description" placeholder="Collection principale de mangas shonen"></textarea>
-                </div>
-
-                <div class="form-actions">
-                    <button type="button" class="btn" onclick="closeCreateModal()">Annuler</button>
-                    <button type="submit" class="btn btn-success">Créer</button>
-                </div>
-            </form>
-        </div>
+<div class="modal" id="series-modal">
+    <div class="modal-content">
+        <button class="close-modal" type="button" onclick="closeModal()" aria-label="Fermer">×</button>
+        <div id="modal-body"></div>
     </div>
+</div>
 
-    <!-- Modal pour afficher les détails d'une série (réutilisé depuis library.html) -->
-    <div class="modal" id="series-modal">
-        <div class="modal-content" style="max-width: 900px; max-height: 90vh; overflow-y: auto;">
-            <span class="close-modal" onclick="closeModal()">×</span>
-            <div id="modal-body"></div>
-        </div>
+<div class="modal" id="search-ed2k-modal">
+    <div class="modal-content">
+        <button class="close-modal" type="button" onclick="closeSearchModal()" aria-label="Fermer">×</button>
+        <div id="search-modal-body"></div>
     </div>
+</div>
+{% endblock %}
 
-    <!-- Modal de recherche ED2K -->
-    <div class="modal" id="search-ed2k-modal">
-        <div class="modal-content" style="max-width: 900px;">
-            <span class="close-modal" onclick="closeSearchModal()">×</span>
-            <div id="search-modal-body"></div>
-        </div>
-    </div>
-
-    <script src="{{ url_for('static', filename='js/index.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/library.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/mangabaka.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/nav.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
-    <script>
-        // Initialiser le système d'authentification au chargement
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', initAuthSystem);
-        } else {
-            initAuthSystem();
-        }
-    </script>
-</body>
-</html>
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/index.js') }}"></script>
+<script src="{{ url_for('static', filename='js/library.js') }}"></script>
+<script src="{{ url_for('static', filename='js/mangabaka.js') }}"></script>
+{% endblock %}

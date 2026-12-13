@@ -231,14 +231,14 @@ function displayFilteredSeries(side) {
 
         const title = document.createElement('div');
         title.className = 'series-title';
-        const statusIcon = series.isComplete ? '✅' : '⚠️';
-        title.textContent = `${statusIcon} ${series.title}`;
+        title.textContent = series.title;
 
         const details = document.createElement('div');
         details.className = 'series-details';
         const volumes = series.total_volumes || '?';
-        const missing = series.missing_volumes ? ` • Manquants: ${series.missing_volumes}` : '';
-        details.textContent = `Volumes: ${volumes}${missing}`;
+        const missingList = Array.isArray(series.missing_volumes) ? series.missing_volumes : [];
+        const missing = missingList.length ? ` · manquants : ${missingList.join(', ')}` : '';
+        details.textContent = `${volumes} volume${volumes > 1 ? 's' : ''}${missing}`;
 
         info.appendChild(title);
         info.appendChild(details);
@@ -246,24 +246,16 @@ function displayFilteredSeries(side) {
         // Ajouter le badge
         const badgeType = calculateSeriesBadge(series);
         if (badgeType !== 'none') {
-            const badgeColors = {
-                complete: '#10b981',
-                ongoing: '#ef4444',
-                incomplete: '#f59e0b',
-                missing: '#3b82f6'
-            };
             const badgeTexts = {
-                complete: '✅ Finie',
-                ongoing: '🔄 En cours',
-                incomplete: '⚠️ Incomplet',
-                missing: '📚 Manquant'
+                complete: 'Finie',
+                ongoing: 'En cours',
+                incomplete: 'Incomplet',
+                missing: 'Manquant'
             };
-            
             const badge = document.createElement('span');
-            badge.className = 'series-badge';
-            badge.style.cssText = `background: ${badgeColors[badgeType]}; color: white; padding: 4px 8px; border-radius: 4px; font-size: 0.85em; font-weight: 500; display: inline-block; margin-top: 5px;`;
+            badge.className = `status-badge status-${badgeType}`;
             badge.textContent = badgeTexts[badgeType];
-            info.appendChild(badge);
+            title.appendChild(badge);
         }
 
         // Ajouter les tags s'ils existent
@@ -285,6 +277,13 @@ function displayFilteredSeries(side) {
             
             info.appendChild(tagsDiv);
         }
+
+        // Toute la ligne est cliquable
+        item.addEventListener('click', (e) => {
+            if (e.target === checkbox) return;
+            checkbox.checked = !checkbox.checked;
+            checkbox.dispatchEvent(new Event('change'));
+        });
 
         item.appendChild(checkbox);
         item.appendChild(info);
@@ -494,15 +493,7 @@ function updateBadgeFilterButtons(side) {
  * Affiche une notification temporaire
  */
 function showNotification(message, type = 'info') {
-    const notification = document.createElement('div');
-    notification.className = `notification ${type}`;
-    notification.textContent = message;
-    document.body.appendChild(notification);
-
-    setTimeout(() => {
-        notification.style.animation = 'slideOut 0.3s ease-out';
-        setTimeout(() => notification.remove(), 300);
-    }, 3000);
+    showMessage(message, type);
 }
 
 /**

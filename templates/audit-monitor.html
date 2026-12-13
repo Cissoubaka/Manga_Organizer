@@ -1,110 +1,71 @@
-<!-- Live Monitoring Page with WebSocket -->
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Live Monitoring - Audit Dashboard</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style-audit-monitor.css') }}">
-    <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
-</head>
-<body>
-    <!-- Navigation -->
-    <nav class="navbar">
-        <div class="navbar-container">
-            <h1 class="navbar-brand">📡 Live Monitoring</h1>
-            <div class="navbar-right">
-                <span id="connection-status" class="connection-status disconnected">● Déconnecté</span>
-                <span id="current-user" class="user-info"></span>
-                <button id="logout-btn" class="btn btn-small">Déconnexion</button>
+{% extends 'base.html' %}
+
+{% block title %}Journal d'audit · Temps réel{% endblock %}
+{% block page_title %}Journal d'audit{% endblock %}
+{% block subtitle %}Événements en temps réel, actualisés toutes les 5 secondes{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/audit.css') }}">
+{% endblock %}
+
+{% block header_actions %}
+<span id="connection-status" class="connection-status disconnected">Hors ligne</span>
+{% endblock %}
+
+{% block content %}
+{% set audit_tab = 'monitor' %}
+{% include '_audit_tabs.html' %}
+
+<div class="stats audit-live-stats">
+    <div class="stat-card">
+        <div class="stat-value" id="event-count">0</div>
+        <div class="stat-label">Événements</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" id="login-count">0</div>
+        <div class="stat-label">Connexions</div>
+    </div>
+    <div class="stat-card stat-danger">
+        <div class="stat-value" id="alert-count">0</div>
+        <div class="stat-label">Alertes</div>
+    </div>
+</div>
+
+<section id="alerts-section" class="alerts-section hidden">
+    <div class="section-heading"><h2>Alertes actives</h2></div>
+    <div id="alerts-container" class="alerts-container"></div>
+</section>
+
+<div class="monitor-layout">
+    <section>
+        <div class="section-heading">
+            <h2>Flux</h2>
+            <div class="feed-controls">
+                <button onclick="toggleAutoScroll()" class="btn btn-ghost btn-sm" id="auto-scroll-btn">Défilement auto : activé</button>
+                <button onclick="pauseMonitoring()" class="btn btn-secondary btn-sm" id="pause-btn">Pause</button>
+                <button onclick="clearFeed()" class="btn btn-ghost btn-sm">Vider</button>
             </div>
         </div>
-    </nav>
-
-    <!-- Main Container -->
-    <div class="monitor-container">
-        <!-- Sidebar -->
-        <aside class="sidebar">
-            <div class="sidebar-menu">
-                <h3>Sections</h3>
-                <ul>
-                    <li><a href="/audit/dashboard">📊 Dashboard</a></li>
-                    <li><a href="#" class="active">📡 Live Monitor</a></li>
-                    <li><a href="/audit/export">📥 Export</a></li>
-                </ul>
+        <div class="card card-flush">
+            <div id="live-feed" class="live-feed">
+                <div class="no-data">En attente d'événements…</div>
             </div>
-            <div class="sidebar-stats">
-                <h3>Live Stats</h3>
-                <div class="stat-mini">
-                    <span class="stat-label">Événements</span>
-                    <span class="stat-value" id="event-count">0</span>
-                </div>
-                <div class="stat-mini">
-                    <span class="stat-label">Connexions</span>
-                    <span class="stat-value" id="login-count">0</span>
-                </div>
-                <div class="stat-mini">
-                    <span class="stat-label">Alertes</span>
-                    <span class="stat-value alert-badge" id="alert-count">0</span>
-                </div>
-            </div>
-        </aside>
+        </div>
+    </section>
 
-        <!-- Main Content -->
-        <main class="monitor-content">
-            <!-- Controls -->
-            <section class="monitor-controls">
-                <div class="control-group">
-                    <button onclick="toggleAutoScroll()" class="btn-toggle" id="auto-scroll-btn">
-                        📌 Auto-scroll ON
-                    </button>
-                    <button onclick="clearFeed()" class="btn-toggle">🗑️ Vider</button>
-                    <button onclick="pauseMonitoring()" class="btn-toggle" id="pause-btn">⏸️ Pause</button>
-                </div>
-            </section>
+    <aside class="monitor-side">
+        <div class="card">
+            <h3>Par utilisateur</h3>
+            <div id="user-stats" class="stats-list"><p class="hint">Aucune donnée</p></div>
+        </div>
+        <div class="card">
+            <h3>Par type d'action</h3>
+            <div id="action-stats" class="stats-list"><p class="hint">Aucune donnée</p></div>
+        </div>
+    </aside>
+</div>
+{% endblock %}
 
-            <!-- Alerts Section -->
-            <section id="alerts-section" class="alerts-section hidden">
-                <h2>⚠️ Alertes Actives</h2>
-                <div id="alerts-container" class="alerts-container">
-                    <!-- Alerts will be added here -->
-                </div>
-            </section>
-
-            <!-- Live Feed -->
-            <section class="feed-section">
-                <h2>📊 Flux en temps réel</h2>
-                <div class="feed-container">
-                    <div id="live-feed" class="live-feed">
-                        <div class="feed-placeholder">
-                            <p>En attente des événements...</p>
-                            <p style="font-size: 24px;">👀</p>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Statistics -->
-            <section class="stats-section">
-                <h2>📈 Statistiques en direct</h2>
-                <div class="stats-grid">
-                    <div class="stat-box">
-                        <div class="stat-title">Événements par utilisateur</div>
-                        <div id="user-stats" class="stats-list"></div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-title">Événements par type</div>
-                        <div id="action-stats" class="stats-list"></div>
-                    </div>
-                </div>
-            </section>
-        </main>
-    </div>
-
-    <!-- Toast Notification -->
-    <div id="toast" class="toast hidden"></div>
-
-    <script src="{{ url_for('static', filename='js/audit-monitor.js') }}"></script>
-</body>
-</html>
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/audit-monitor.js') }}"></script>
+{% endblock %}

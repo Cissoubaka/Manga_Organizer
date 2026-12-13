@@ -271,7 +271,7 @@ def login():
             # 🔐 SÉCURITÉ: Enregistrer la tentative échouée
             attempt_count = IPBlocker.record_failed_attempt(ip_address)
             log_login(username, success=False, ip_address=ip_address, attempt_count=attempt_count)
-            return jsonify({'success': False, 'error': 'Username ou password incorrect'}), 401
+            return jsonify({'success': False, 'error': 'Identifiant ou mot de passe incorrect'}), 401
         
         # Créer l'objet User et enregistrer la session
         user = _user_from_data(user_id, user_data)

@@ -1,255 +1,183 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Import de Mangas</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
-</head>
-<body>
-    <div class="container">
-        <!-- Navigation verticale -->
-        <div class="sidebar-nav">
-            <a href="/" class="nav-link">📚 Bibliothèques</a>
-            <a href="/import" class="nav-link active">📥 Import</a>
-            <a href="/discover" class="nav-link">🎯 Découvrir</a>
-            <a href="/search" class="nav-link">🔍 Recherche</a>
-            <a href="/transfer" class="nav-link">↔️ Transfert</a>
-            <a href="/mangabaka" class="nav-link">🌊 MangaBaka</a>
-            <a href="/missing-monitor" class="nav-link">📊 Surveillance</a>
-            <a href="/settings" class="nav-link">⚙️ Configuration</a>
+{% extends 'base.html' %}
+{% block title %}Import{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/import.css') }}">{% endblock %}
+{% block page_title %}Import{% endblock %}
+{% block subtitle %}Rangez les nouveaux fichiers dans vos bibliothèques{% endblock %}
+
+{% block content %}
+<!-- Import manuel -->
+<section class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title">Import manuel</div>
+            <p class="text-muted" style="font-size: 0.88rem">Analysez un dossier, vérifiez les destinations proposées puis importez.</p>
         </div>
+    </div>
+    <div class="form-row">
+        <input type="text" id="import-path" class="import-path-input mono" placeholder="/chemin/vers/dossier/import"
+               onkeydown="if (event.key === 'Enter') scanImportDirectory()">
+        <button type="button" class="btn" onclick="scanImportDirectory()">{{ icon('search') }}Analyser</button>
+    </div>
+    <input type="file" id="import-folder-browser" webkitdirectory directory multiple hidden onchange="handleImportFolderSelect(event)">
+    <small class="form-help">Le chemin est mémorisé pour la prochaine fois.</small>
+</section>
 
-        <div class="main-wrapper">
-            <header>
-                <div class="header-content">
-                    <div class="header-left">
-                        <h1>📥 Import de Mangas</h1>
-                        <p class="subtitle">Scannez et importez vos nouveaux mangas</p>
-                    </div>
-                </div>
-            </header>
-
-            <div class="content-wrapper">
-                <div class="content">
-            
-            <!-- Configuration de l'import automatique -->
-            <div class="import-section" style="background: #f0f4ff; border-left: 4px solid #3b82f6; padding: 20px 20px; border-radius: 8px; margin-bottom: 30px;">
-                <h2 style="color: #3b82f6; margin-top: 0;">⚙️ Configuration de l'Import Automatique</h2>
-                
-                <div class="config-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
-                    <!-- Activation -->
-                    <div class="form-group">
-                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;
-                                      font-weight: 500; color: #1f2937;">
-                            <input type="checkbox" id="auto-import-enabled" style="width: 20px; height: 20px; cursor: pointer;">
-                            <span>Activer l'import automatique</span>
-                        </label>
-                        <small style="color: #666; margin-top: 5px; display: block;">
-                            Les fichiers auto-assignables seront importés automatiquement
-                        </small>
-                    </div>
-                    
-                    <!-- Intervention -->
-                    <div class="form-group">
-                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;
-                                      font-weight: 500; color: #1f2937;">
-                            <input type="checkbox" id="auto-assign-enabled" checked>
-                            <span>Autoriser auto-assignation</span>
-                        </label>
-                        <small style="color: #666; margin-top: 5px; display: block;">
-                            Les fichiers seront assignés automatiquement si possible
-                        </small>
-                    </div>
-                    
-                    <!-- Chemin d'import automatique -->
-                    <div class="form-group" style="grid-column: 1 / -1;">
-                        <label for="auto-import-path" style="font-weight: 500; color: #1f2937;">
-                            📁 Chemin du répertoire d'import automatique
-                        </label>
-                        <input type="text" id="auto-import-path" placeholder="/chemin/vers/dossier/auto-import"
-                               style="width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ddd; border-radius: 4px;">
-                        <small style="color: #666; margin-top: 5px; display: block;">
-                            Les fichiers de ce répertoire seront importés automatiquement
-                        </small>
-                    </div>
-                    
-                    <!-- Intervalle -->
-                    <div class="form-group">
-                        <label for="auto-import-interval" style="font-weight: 500; color: #1f2937;">
-                            ⏱️ Fréquence d'import
-                        </label>
-                        <div style="display: flex; gap: 10px; margin-top: 5px;">
-                            <input type="number" id="auto-import-interval" value="60" min="1" max="10080"
-                                   style="width: 80px; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
-                            <select id="auto-import-interval-unit" style="flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
-                                <option value="minutes">Minutes</option>
-                                <option value="hours">Heures</option>
-                                <option value="days">Jours</option>
-                            </select>
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- Boutons de configuration -->
-                <div style="display: flex; gap: 10px; margin-top: 20px; padding-top: 20px; border-top: 1px solid #ddd; flex-wrap: wrap; align-items: center;">
-                    <button class="btn btn-success" onclick="saveAutoImportConfig()" style="background: #10b981;">
-                        💾 Enregistrer la configuration
-                    </button>
-                    <button class="btn" onclick="loadAutoImportConfig()" style="background: #6b7280;">
-                        🔄 Recharger
-                    </button>
-                    <div style="display: flex; align-items: center; gap: 15px;">
-                        <button class="btn" id="test-auto-import-btn" onclick="testAutoImport()" style="background: #f59e0b;">
-                            ▶️ Executer l'import maintenant
-                        </button>
-                        <small style="color: #f59e0b; font-style: italic; white-space: nowrap;">
-                            Lance un vrai import avec auto-assignation
-                        </small>
-                    </div>
-                </div>
-                <div id="auto-import-status" style="margin-top: 10px; padding: 10px; border-radius: 4px; display: none;"></div>
-            </div>
-
-            <!-- Historique des imports automatiques -->
-            <div class="import-section" style="background: #f3f4f6; border-left: 4px solid #8b5cf6; padding: 20px; border-radius: 8px; margin-bottom: 30px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                    <h2 style="color: #8b5cf6; margin: 0;">📋 Historique des Imports</h2>
-                    <button class="btn" onclick="loadImportHistory()" style="background: #8b5cf6; padding: 8px 15px; font-size: 14px;">
-                        🔄 Actualiser
-                    </button>
-                </div>
-                
-                <div id="history-container" style="display: none;">
-                    <div id="history-table-wrapper" style="overflow-x: auto;">
-                        <table id="history-table" style="width: 100%; border-collapse: collapse; font-size: 14px;">
-                            <thead>
-                                <tr style="background: #e9d5ff; border-bottom: 2px solid #8b5cf6;">
-                                    <th style="padding: 10px; text-align: left; font-weight: 600;">Date</th>
-                                    <th style="padding: 10px; text-align: left; font-weight: 600;">Status</th>
-                                    <th style="padding: 10px; text-align: center; font-weight: 600;">📥 Importés</th>
-                                    <th style="padding: 10px; text-align: center; font-weight: 600;">🔄 Remplacés</th>
-                                    <th style="padding: 10px; text-align: center; font-weight: 600;">⏭️ Ignorés</th>
-                                    <th style="padding: 10px; text-align: center; font-weight: 600;">❌ Erreurs</th>
-                                    <th style="padding: 10px; text-align: center; font-weight: 600;">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="history-body"></tbody>
-                        </table>
-                    </div>
-                    <div id="history-empty" style="padding: 20px; text-align: center; color: #666; display: none;">
-                        <p>Aucun import trouvé</p>
-                    </div>
-                </div>
-                
-                <div id="history-loading" style="text-align: center; padding: 20px; color: #666;">
-                    <p>Chargement de l'historique...</p>
-                </div>
-            </div>
-            
-            <!-- Sélection du répertoire d'import -->
-            <div class="import-section">
-                <h2>Répertoire d'import</h2>
-                <div class="import-path-selector">
-                    <div style="display: flex; gap: 10px; align-items: center;">
-                        <input type="text" id="import-path" class="import-path-input" 
-                               placeholder="/chemin/vers/dossier/import">
-                        <button type="button" class="btn btn-success" onclick="scanImportDirectory()">🔍 Scanner</button>
-                    </div>
-                    <input type="file" id="import-folder-browser" webkitdirectory directory multiple 
-                           style="display: none;" onchange="handleImportFolderSelect(event)">
-                    <small style="color: #666; margin-top: 8px; display: block;">💡 Le chemin est automatiquement mémorisé pour la prochaine fois</small>
-                </div>
-            </div>
-
-            <!-- Zone de résultats du scan -->
-            <div id="scan-results" style="display: none;">
-                <div class="import-stats">
-                    <div class="stat-card">
-                        <div class="stat-label">Fichiers trouvés</div>
-                        <div class="stat-value" id="files-found">0</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-label">Correspondances</div>
-                        <div class="stat-value" id="matches-found">0</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-label">Non assignés</div>
-                        <div class="stat-value" id="unassigned-count">0</div>
-                    </div>
-                </div>
-
-                <!-- Actions globales -->
-                <div class="import-actions">
-                    <button class="btn" onclick="autoMatchAll()">🎯 Auto-assignation</button>
-                    <button class="btn" onclick="cleanupEmptyDirectories()" style="background: #f59e0b;">🧹 Nettoyer répertoires vides</button>
-                    <button class="btn btn-success" onclick="executeImport()" id="import-btn" disabled>
-                        ✅ Importer les fichiers sélectionnés
-                    </button>
-                    <button class="btn" onclick="clearImport()">🗑️ Effacer</button>
-                </div>
-
-                <!-- Liste des fichiers à importer -->
-                <div id="import-files-container">
-                    <div class="loading">
-                        <div class="spinner"></div>
-                        <p>Scan en cours...</p>
-                    </div>
-                </div>
-            </div>
+<!-- Résultats de l'analyse -->
+<div id="scan-results" style="display: none; margin-top: 24px">
+    <div class="stats import-stats">
+        <div class="stat-card">
+            <div class="stat-label">Fichiers trouvés</div>
+            <div class="stat-value" id="files-found">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Assignés</div>
+            <div class="stat-value" id="matches-found">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">À assigner</div>
+            <div class="stat-value" id="unassigned-count">0</div>
         </div>
     </div>
 
-    <!-- Modal de sélection de série/bibliothèque -->
-    <div class="modal" id="select-destination-modal">
-        <div class="modal-content">
-            <span class="close-modal" onclick="closeDestinationModal()">×</span>
-            <h2 class="modal-title">Sélectionner la destination</h2>
-            <p class="modal-subtitle" id="file-to-assign">Fichier: ...</p>
-            
-            <div class="destination-selector">
-                <div class="form-group">
-                    <label>Bibliothèque</label>
-                    <select id="destination-library" onchange="loadLibrarySeries()">
-                        <option value="">-- Sélectionner une bibliothèque --</option>
-                    </select>
-                </div>
+    <div class="toolbar">
+        <button class="btn btn-secondary" onclick="autoMatchAll()">Assignation automatique</button>
+        <button class="btn btn-secondary" onclick="cleanupEmptyDirectories()">Nettoyer les dossiers vides</button>
+        <button class="btn btn-ghost" onclick="clearImport()">Effacer</button>
+        <span class="spacer"></span>
+        <button class="btn" onclick="executeImport()" id="import-btn" disabled>Importer les fichiers assignés</button>
+    </div>
 
-                <div class="form-group">
-                    <label>Série</label>
-                    <select id="destination-series">
-                        <option value="">-- Sélectionner une série --</option>
-                        <option value="__new__">➕ Créer une nouvelle série</option>
-                    </select>
-                </div>
+    <div id="import-files-container">
+        <div class="loading">
+            <div class="spinner"></div>
+            <p>Analyse en cours…</p>
+        </div>
+    </div>
+</div>
 
-                <div class="form-group" id="new-series-name-group" style="display: none;">
-                    <label>Nom de la nouvelle série</label>
-                    <input type="text" id="new-series-name" placeholder="Nom de la série">
-                </div>
+<div class="import-columns">
+    <!-- Import automatique -->
+    <section class="card">
+        <div class="card-header">
+            <div class="card-title">Import automatique</div>
+        </div>
 
-                <div class="form-actions">
-                    <button class="btn" onclick="closeDestinationModal()">Annuler</button>
-                    <button class="btn btn-success" onclick="assignDestination()">Valider</button>
-                </div>
+        <label class="checkbox-label">
+            <input type="checkbox" id="auto-import-enabled">
+            <span>Activer l'import automatique</span>
+        </label>
+        <small class="form-help" style="margin: 4px 0 14px 26px">Les fichiers dont la destination est reconnue sont importés automatiquement.</small>
+
+        <label class="checkbox-label">
+            <input type="checkbox" id="auto-assign-enabled" checked>
+            <span>Autoriser l'assignation automatique</span>
+        </label>
+        <small class="form-help" style="margin: 4px 0 18px 26px">Associe chaque fichier à une série existante quand c'est possible.</small>
+
+        <div class="form-group">
+            <label for="auto-import-path">Dossier surveillé</label>
+            <input type="text" id="auto-import-path" class="mono" placeholder="/chemin/vers/dossier/auto-import">
+        </div>
+
+        <div class="form-group">
+            <label for="auto-import-interval">Fréquence</label>
+            <div class="form-row">
+                <span class="text-muted">Toutes les</span>
+                <input type="number" id="auto-import-interval" value="60" min="1" max="10080" style="max-width: 90px">
+                <select id="auto-import-interval-unit" style="max-width: 140px">
+                    <option value="minutes">minutes</option>
+                    <option value="hours">heures</option>
+                    <option value="days">jours</option>
+                </select>
             </div>
         </div>
-                </div>
+
+        <div class="form-actions" style="justify-content: flex-start; flex-wrap: wrap">
+            <button class="btn" onclick="saveAutoImportConfig()">Enregistrer</button>
+            <button class="btn btn-secondary" onclick="loadAutoImportConfig()">Recharger</button>
+            <span class="spacer" style="flex: 1"></span>
+            <button class="btn btn-secondary" id="test-auto-import-btn" onclick="testAutoImport()"
+                    title="Lance un vrai import, avec assignation automatique">Lancer l'import maintenant</button>
+        </div>
+        <div id="auto-import-status" style="margin-top: 14px; display: none;"></div>
+    </section>
+
+    <!-- Historique -->
+    <section class="card">
+        <div class="card-header">
+            <div class="card-title">Historique</div>
+            <button class="btn btn-ghost btn-sm" onclick="loadImportHistory()">{{ icon('refresh') }}Actualiser</button>
+        </div>
+
+        <div id="history-container" style="display: none;">
+            <div id="history-table-wrapper" class="table-scroll">
+                <table id="history-table" class="table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Statut</th>
+                            <th class="num">Importés</th>
+                            <th class="num">Remplacés</th>
+                            <th class="num">Ignorés</th>
+                            <th class="num">Erreurs</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-body"></tbody>
+                </table>
+            </div>
+            <div id="history-empty" class="text-muted" style="padding: 20px; text-align: center; display: none;">
+                Aucun import pour l'instant
+            </div>
+        </div>
+
+        <div id="history-loading" class="loading" style="padding: 24px">
+            <div class="spinner"></div>
+            <p>Chargement de l'historique…</p>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block modals %}
+<div class="modal" id="select-destination-modal">
+    <div class="modal-content" style="max-width: 560px">
+        <button class="close-modal" type="button" onclick="closeDestinationModal()" aria-label="Fermer">×</button>
+        <div class="modal-header">
+            <h2 class="modal-title">Choisir la destination</h2>
+            <p class="modal-subtitle" id="file-to-assign">Fichier : …</p>
+        </div>
+
+        <div class="destination-selector">
+            <div class="form-group">
+                <label for="destination-library">Bibliothèque</label>
+                <select id="destination-library" onchange="loadLibrarySeries()">
+                    <option value="">Sélectionner une bibliothèque</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="destination-series">Série</label>
+                <select id="destination-series">
+                    <option value="">Sélectionner une série</option>
+                    <option value="__new__">+ Créer une nouvelle série</option>
+                </select>
+            </div>
+
+            <div class="form-group" id="new-series-name-group" style="display: none;">
+                <label for="new-series-name">Nom de la nouvelle série</label>
+                <input type="text" id="new-series-name" placeholder="Nom de la série">
+            </div>
+
+            <div class="form-actions">
+                <button class="btn btn-secondary" onclick="closeDestinationModal()">Annuler</button>
+                <button class="btn" onclick="assignDestination()">Valider</button>
             </div>
         </div>
     </div>
+</div>
+{% endblock %}
 
-    <script src="{{ url_for('static', filename='js/import.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/nav.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
-    <script>
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', initAuthSystem);
-        } else {
-            initAuthSystem();
-        }
-    </script>
-</body>
-</html>
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/import.js') }}"></script>
+{% endblock %}

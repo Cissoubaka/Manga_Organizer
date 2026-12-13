@@ -200,4 +200,6 @@ def test_divers(admin, anon):
     assert admin.get('/covers/doesnotexist.jpg').status_code == 404
     assert admin.get('/api/missing-monitor/config').status_code == 200
     html = admin.get('/').data.decode()
-    assert '↔️ Transfert</a>' in html
+    # Menu latéral commun (base.html) ; le groupe Administration est réservé aux admins
+    assert 'href="/transfer"' in html and '<span>Transfert</span>' in html
+    assert 'href="/audit/dashboard"' in html

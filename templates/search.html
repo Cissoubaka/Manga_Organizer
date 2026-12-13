@@ -1,97 +1,49 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Recherche de liens ed2k</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style-search.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
-</head>
-<body>
-    <div class="container">
-        <!-- Navigation verticale -->
-        <div class="sidebar-nav">
-            <a href="/" class="nav-link">📚 Bibliothèques</a>
-            <a href="/import" class="nav-link">📥 Import</a>
-            <a href="/discover" class="nav-link">🎯 Découvrir</a>
-            <a href="/search" class="nav-link active">🔍 Recherche</a>
-            <a href="/transfer" class="nav-link">↔️ Transfert</a>
-            <a href="/mangabaka" class="nav-link">🌊 MangaBaka</a>
-            <a href="/missing-monitor" class="nav-link">📊 Surveillance</a>
-            <a href="/settings" class="nav-link">⚙️ Configuration</a>
-        </div>
+{% extends 'base.html' %}
 
-        <div class="main-wrapper">
-	    <header>
-                <div class="header-content">
-                    <div class="header-left">
-                       <h1>🔍 Recherche</h1>
-                <p class="subtitle">Recherche de volumes sur les indexeurs Prowlarr</p>
-                    </div>
-                </div>
-            </header>
+{% block title %}Recherche{% endblock %}
+{% block page_title %}Recherche{% endblock %}
+{% block subtitle %}Chercher des volumes sur les indexeurs Prowlarr{% endblock %}
 
-            <div class="content-wrapper">
-                <div class="content">
-            <div class="search-input-group">
-                <input 
-                    type="text" 
-                    class="search-input" 
-                    id="searchInput" 
-                    placeholder="Rechercher un manga, anime, film..."
-                    onkeypress="if(event.key === 'Enter') searchProwlarr()"
-                >
-                <input 
-                    type="number" 
-                    class="volume-input" 
-                    id="volumeInput" 
-                    placeholder="Volume n°"
-                    min="1"
-                    onkeypress="if(event.key === 'Enter') searchProwlarr()"
-                >
-                <div class="search-buttons-group">
-                    <button class="search-button search-button-prowlarr" onclick="searchProwlarr()">🔍 Recherche prowlarr</button>
-                </div>
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/search.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="card search-card">
+    <form class="search-form" onsubmit="event.preventDefault(); searchProwlarr();">
+        <div class="form-group search-title">
+            <label for="searchInput">Titre</label>
+            <div class="search-field">
+                {{ icon('search') }}
+                <input type="text" id="searchInput" placeholder="Nom de la série…" autocomplete="off" autofocus>
             </div>
         </div>
-
-        <!-- Barre de filtrage des résultats -->
-        <div class="filter-box" id="filterBox" style="display: none;">
-            <div class="filter-header">
-                <h3>📊 Filtrer les résultats</h3>
-                <button class="clear-filter-button" onclick="clearFilter()">🗑️ Réinitialiser</button>
-            </div>
-            <div class="filter-input-group">
-                <input 
-                    type="text" 
-                    class="filter-input" 
-                    id="filterInput" 
-                    placeholder="🔎 Filtrer par titre, fichier, volume..."
-                    onkeyup="filterResults()"
-                >
-                <div class="filter-stats">
-                    <span id="filteredCount">0</span> / <span id="totalCount">0</span> résultats
-                </div>
-            </div>
+        <div class="form-group search-volume">
+            <label for="volumeInput">Volume</label>
+            <input type="number" id="volumeInput" placeholder="N°" min="1">
         </div>
+        <button type="submit" class="btn btn-primary">{{ icon('search') }}<span>Rechercher</span></button>
+    </form>
+</section>
 
-        <div id="results"></div>
-                </div>
-            </div>
-        </div>
+<div class="results-toolbar" id="filterBox" hidden>
+    <div class="search-field">
+        {{ icon('search') }}
+        <input type="text" id="filterInput" placeholder="Filtrer par titre ou indexeur…" oninput="filterResults()">
     </div>
+    <span class="results-count"><strong id="filteredCount">0</strong> / <span id="totalCount">0</span> résultats</span>
+    <span class="spacer"></span>
+    <button class="btn btn-ghost btn-sm" onclick="clearFilter()">Réinitialiser</button>
+    <button class="btn btn-secondary btn-sm" onclick="copyAllLinks(this)">Copier tous les liens</button>
+</div>
 
-    <script src="{{ url_for('static', filename='js/search.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/nav.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
-    <script>
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', initAuthSystem);
-        } else {
-            initAuthSystem();
-        }
-    </script>
-</body>
-</html>
+<div id="results">
+    <div class="no-data">
+        <p>Saisissez un titre, et éventuellement un numéro de volume, puis lancez la recherche.</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/search.js') }}"></script>
+{% endblock %}

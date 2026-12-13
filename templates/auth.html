@@ -4,162 +4,45 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ "Mot de passe" if mode == "change" else "Connexion" }} - Manga Organizer</title>
+    <title>{{ "Mot de passe" if mode == "change" else "Connexion" }} · Manga Organizer</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .login-container {
-            background: white;
-            border-radius: 8px;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
-            width: 100%;
-            max-width: 400px;
-            padding: 40px;
-        }
-
-        .login-header {
-            text-align: center;
-            margin-bottom: 30px;
-        }
-
-        .login-header h1 {
-            font-size: 28px;
-            color: #333;
-            margin-bottom: 10px;
-        }
-
-        .login-header p {
-            color: #666;
-            font-size: 14px;
-        }
-
-        .form-group {
-            margin-bottom: 20px;
-        }
-
-        .form-group label {
-            display: block;
-            margin-bottom: 8px;
-            color: #333;
-            font-weight: 500;
-            font-size: 14px;
-        }
-
-        .form-group input {
-            width: 100%;
-            padding: 12px;
-            border: 1px solid #ddd;
-            border-radius: 4px;
-            font-size: 14px;
-            transition: border-color 0.3s;
-        }
-
-        .form-group input:focus {
-            outline: none;
-            border-color: #667eea;
-            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-        }
-
-        .login-button {
-            width: 100%;
-            padding: 12px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border: none;
-            border-radius: 4px;
-            font-size: 16px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: transform 0.2s, box-shadow 0.2s;
-            margin-top: 10px;
-        }
-
-        .login-button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
-        }
-
-        .login-button:active {
-            transform: translateY(0);
-        }
-
-        .login-button:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
-
-        .error-message {
-            background: #fee;
-            color: #c33;
-            padding: 12px;
-            border-radius: 4px;
-            margin-bottom: 20px;
-            font-size: 14px;
-            display: none;
-        }
-
-        .error-message.show {
-            display: block;
-        }
-
-        .info-message {
-            background: #e3f2fd;
-            color: #1976d2;
-            padding: 12px;
-            border-radius: 4px;
-            margin-bottom: 20px;
-            font-size: 13px;
-        }
-
-        .loading {
-            display: inline-block;
-            animation: spin 1s linear infinite;
-        }
-
-        @keyframes spin {
-            from { transform: rotate(0deg); }
-            to { transform: rotate(360deg); }
-        }
-
+        .auth-card .form-group { margin-bottom: 16px; }
+        .auth-card .btn-primary { width: 100%; justify-content: center; margin-top: 8px; padding: 11px; }
+        .auth-card .alert { margin-bottom: 18px; }
+        #error-message { display: none; }
+        #error-message.show { display: flex; }
         .secondary-link {
             display: block;
-            margin-top: 15px;
-            text-align: center;
-            font-size: 13px;
-            color: #666;
+            width: 100%;
+            margin-top: 14px;
             background: none;
             border: none;
-            width: 100%;
+            color: var(--text-muted);
+            font: inherit;
+            font-size: 0.86rem;
             cursor: pointer;
-            text-decoration: underline;
         }
+        .secondary-link:hover { color: var(--text); text-decoration: underline; }
     </style>
     <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
 </head>
-<body>
-    <div class="login-container">
-        <div class="login-header">
-            <h1>🔐 Manga Organizer</h1>
-            <p>{{ "Changement du mot de passe" if mode == "change" else "Connexion à votre compte" }}</p>
+<body class="auth-page">
+    {% include '_icons.html' %}
+    <main class="auth-card">
+        <div class="auth-brand">
+            <svg class="icon brand-icon" aria-hidden="true"><use href="#i-logo"/></svg>
+            <div>
+                <h1>Manga Organizer</h1>
+                <p>{{ "Changement du mot de passe" if mode == "change" else "Connectez-vous pour continuer" }}</p>
+            </div>
         </div>
 
-        <div id="error-message" class="error-message"></div>
+        <div id="error-message" class="alert alert-error" role="alert"></div>
 
 {% if mode == 'change' %}
-        <div class="info-message">
+        <div class="alert alert-info">
             {% if required %}
             Bonjour {{ username }}, choisissez un nouveau mot de passe pour continuer :
             le mot de passe actuel est un mot de passe par défaut ou a été réinitialisé.
@@ -174,21 +57,18 @@
                 <input type="password" id="old-password" required autocomplete="current-password">
             </div>
             <div class="form-group">
-                <label for="new-password">Nouveau mot de passe (8 caractères minimum)</label>
+                <label for="new-password">Nouveau mot de passe <span class="text-faint">(8 caractères minimum)</span></label>
                 <input type="password" id="new-password" required minlength="8" autocomplete="new-password">
             </div>
             <div class="form-group">
                 <label for="confirm-password">Confirmer le nouveau mot de passe</label>
                 <input type="password" id="confirm-password" required minlength="8" autocomplete="new-password">
             </div>
-            <button type="submit" id="submit-btn" class="login-button">Changer le mot de passe</button>
+            <button type="submit" id="submit-btn" class="btn btn-primary">Changer le mot de passe</button>
         </form>
+        {% if not required %}<a href="/" class="secondary-link" style="text-align:center">Annuler</a>{% endif %}
         <button type="button" id="logout-link" class="secondary-link">Se déconnecter</button>
 {% else %}
-        <div class="info-message">
-            🔒 Authentification requise pour accéder à l'application
-        </div>
-
         <form id="login-form">
             <div class="form-group">
                 <label for="username">Nom d'utilisateur</label>
@@ -199,10 +79,10 @@
                 <input type="password" id="password" name="password" placeholder="••••••••"
                        required autocomplete="current-password">
             </div>
-            <button type="submit" id="submit-btn" class="login-button">Connexion</button>
+            <button type="submit" id="submit-btn" class="btn btn-primary">Se connecter</button>
         </form>
 {% endif %}
-    </div>
+    </main>
 
     <script>
         const errorDiv = document.getElementById('error-message')
@@ -232,7 +112,7 @@
             hideError()
             submitBtn.disabled = true
             const originalText = submitBtn.textContent
-            submitBtn.innerHTML = `<span class="loading">⏳</span> ${busyText}`
+            submitBtn.textContent = busyText
             try {
                 const response = await fetch(url, {
                     method: 'POST',

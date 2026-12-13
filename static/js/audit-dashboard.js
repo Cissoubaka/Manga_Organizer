@@ -6,15 +6,25 @@
 // Chart instances
 let charts = {};
 
+// Couleurs du thème sombre (voir app.css)
+const THEME = {
+    accent: '#8b7cf6',
+    accentSoft: 'rgba(139, 124, 246, 0.18)',
+    danger: '#f87171',
+    success: '#34d399',
+    palette: ['#8b7cf6', '#60a5fa', '#34d399', '#fbbf24', '#f87171', '#f472b6', '#2dd4bf']
+};
+
+if (window.Chart) {
+    Chart.defaults.color = '#9aa1b2';
+    Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.06)';
+    Chart.defaults.font.family = getComputedStyle(document.documentElement).getPropertyValue('--font') || 'system-ui';
+    Chart.defaults.plugins.legend.labels.boxWidth = 12;
+    Chart.defaults.maintainAspectRatio = false;
+}
+
 // Initialize dashboard on page load
 document.addEventListener('DOMContentLoaded', function() {
-    console.log('🎯 Initializing audit dashboard...');
-    
-    // Check authentication
-    checkAuth();
-    
-    // Initialize event listeners
-    setupEventListeners();
     
     // Load initial data
     refreshDashboard();
@@ -24,33 +34,9 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 /**
- * Check if user is authenticated and is admin
- */
-function checkAuth() {
-    fetch('/auth/current-user')
-        .then(response => response.json())
-        .then(data => {
-            if (data.success && data.user) {
-                document.getElementById('current-user').textContent = `👤 ${data.user.username}`;
-            } else {
-                window.location.href = '/auth/login';
-            }
-        })
-        .catch(() => window.location.href = '/auth/login');
-}
-
-/**
- * Setup event listeners
- */
-function setupEventListeners() {
-    document.getElementById('logout-btn').addEventListener('click', logout);
-}
-
-/**
  * Refresh all dashboard data
  */
 function refreshDashboard() {
-    console.log('🔄 Refreshing dashboard...');
     showLoadingSpinner(true);
     
     const days = document.getElementById('days-selector').value;
@@ -59,7 +45,6 @@ function refreshDashboard() {
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                console.log('✓ Dashboard data received');
                 updateDashboardContent(data.data);
                 updateCharts(data.data);
                 updateTables(data.data);
@@ -93,7 +78,6 @@ function updateDashboardContent(data) {
  * Update all charts
  */
 function updateCharts(data) {
-    console.log('📊 Updating charts...');
     
     // Activity Trend Chart
     updateActivityTrendChart(data.activity_trend || {});
@@ -130,17 +114,18 @@ function updateActivityTrendChart(trend) {
                 datasets: [{
                     label: 'Événements d\'activité',
                     data: values,
-                    borderColor: '#1f77b4',
-                    backgroundColor: 'rgba(31, 119, 180, 0.1)',
+                    borderColor: THEME.accent,
+                    backgroundColor: THEME.accentSoft,
+                    pointRadius: 2,
                     tension: 0.3,
                     fill: true
                 }]
             },
             options: {
                 responsive: true,
-                maintainAspectRatio: true,
+                maintainAspectRatio: false,
                 plugins: {
-                    legend: { display: true }
+                    legend: { display: false }
                 },
                 scales: {
                     y: { beginAtZero: true }
@@ -172,16 +157,15 @@ function updateFailedLoginChart(trend) {
                 datasets: [{
                     label: 'Tentatives échouées',
                     data: values,
-                    backgroundColor: 'rgba(214, 39, 40, 0.7)',
-                    borderColor: 'rgb(214, 39, 40)',
-                    borderWidth: 1
+                    backgroundColor: THEME.danger,
+                    borderRadius: 4
                 }]
             },
             options: {
                 responsive: true,
-                maintainAspectRatio: true,
+                maintainAspectRatio: false,
                 plugins: {
-                    legend: { display: true }
+                    legend: { display: false }
                 },
                 scales: {
                     y: { beginAtZero: true }
@@ -201,7 +185,7 @@ function updateActionDistributionChart(distribution) {
     const labels = Object.keys(distribution);
     const values = Object.values(distribution);
     
-    const colors = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd'];
+    const colors = THEME.palette;
     
     if (charts.actionDistribution) {
         charts.actionDistribution.data.labels = labels;
@@ -214,12 +198,14 @@ function updateActionDistributionChart(distribution) {
                 labels: labels,
                 datasets: [{
                     data: values,
-                    backgroundColor: colors.slice(0, labels.length)
+                    backgroundColor: colors.slice(0, labels.length),
+                    borderColor: '#161920',
+                    borderWidth: 2
                 }]
             },
             options: {
                 responsive: true,
-                maintainAspectRatio: true,
+                maintainAspectRatio: false,
                 plugins: {
                     legend: { position: 'right' }
                 }
@@ -250,15 +236,14 @@ function updateUserActivityChart(userActivity) {
                 datasets: [{
                     label: 'Nombre d\'événements',
                     data: counts,
-                    backgroundColor: 'rgba(44, 160, 44, 0.7)',
-                    borderColor: 'rgb(44, 160, 44)',
-                    borderWidth: 1
+                    backgroundColor: THEME.accent,
+                    borderRadius: 4
                 }]
             },
             options: {
                 indexAxis: 'y',
                 responsive: true,
-                maintainAspectRatio: true,
+                maintainAspectRatio: false,
                 plugins: {
                     legend: { display: false }
                 },
@@ -291,7 +276,7 @@ function updateIPStatsTable(ipStats) {
     const total = Object.values(ipStats).reduce((a, b) => a + b, 0);
     
     if (ips.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="3" class="no-data">Aucune données</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="3" class="no-data">Aucune donnée</td></tr>';
         return;
     }
     
@@ -300,9 +285,14 @@ function updateIPStatsTable(ipStats) {
         const percentage = ((count / total) * 100).toFixed(1);
         return `
             <tr>
-                <td><code>${escapeHtml(ip)}</code></td>
-                <td>${count}</td>
-                <td><div class="progress-bar" style="width: ${percentage}%">${percentage}%</div></td>
+                <td class="mono">${escapeHtml(ip)}</td>
+                <td class="num">${count}</td>
+                <td>
+                    <div class="share">
+                        <div class="progress"><div class="progress-fill" style="width: ${percentage}%"></div></div>
+                        <span>${percentage} %</span>
+                    </div>
+                </td>
             </tr>
         `;
     }).join('');
@@ -324,15 +314,13 @@ function updateActivityTable(activities) {
     tbody.innerHTML = activities.slice(0, 50).map(activity => {
         const timestamp = new Date(activity.timestamp).toLocaleString('fr-FR');
         const level = activity.level || 'INFO';
-        const levelClass = level === 'ERROR' ? 'error' : level === 'WARNING' ? 'warning' : 'info';
-        
         return `
-            <tr class="activity-row ${levelClass}">
-                <td>${escapeHtml(timestamp)}</td>
-                <td>${escapeHtml(activity.username || '-')}</td>
-                <td>${escapeHtml(activity.action || '-')}</td>
-                <td><code>${escapeHtml(activity.ip_address || '-')}</code></td>
-                <td><span class="level-badge ${levelClass}">${level}</span></td>
+            <tr>
+                <td class="nowrap text-muted">${escapeHtml(timestamp)}</td>
+                <td>${escapeHtml(activity.username || '–')}</td>
+                <td>${escapeHtml(activity.action || '–')}</td>
+                <td class="mono">${escapeHtml(activity.ip_address || '–')}</td>
+                <td>${levelBadge(level)}</td>
             </tr>
         `;
     }).join('');
@@ -342,7 +330,6 @@ function updateActivityTable(activities) {
  * Update dashboard when period changes
  */
 function updateDashboard() {
-    console.log('📅 Period changed, updating...');
     refreshDashboard();
 }
 
@@ -360,21 +347,15 @@ function showLoadingSpinner(show) {
  * Show error message
  */
 function showError(message) {
-    alert(`❌ Erreur: ${message}`);
+    showMessage('Erreur : ' + message, 'error', 6000);
 }
 
 /**
- * Go to page
+ * Badge de niveau (INFO, WARNING, ERROR) — partagé avec l'export
  */
-function goToPage(path) {
-    window.location.href = path;
-}
-
-/**
- * Show section
- */
-function showSection(section) {
-    alert(`Section ${section} - À implémenter`);
+function levelBadge(level) {
+    const cls = level === 'ERROR' ? 'badge-danger' : level === 'WARNING' ? 'badge-warning' : 'badge-info';
+    return `<span class="badge ${cls}">${escapeHtml(level)}</span>`;
 }
 
 /**
@@ -384,27 +365,3 @@ function openExport() {
     window.location.href = '/audit/export';
 }
 
-/**
- * Logout user
- */
-function logout() {
-    if (confirm('Êtes-vous sûr de vouloir vous déconnecter?')) {
-        fetch('/auth/logout', { method: 'POST' })
-            .then(() => window.location.href = '/auth/login')
-            .catch(error => console.error('Logout error:', error));
-    }
-}
-
-/**
- * Escape HTML special characters
- */
-function escapeHtml(text) {
-    const map = {
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;'
-    };
-    return String(text).replace(/[&<>"']/g, m => map[m]);
-}

@@ -146,21 +146,16 @@ function displayRecentDownloads(downloads) {
     }
     
     container.innerHTML = downloads.map(dl => {
-        const success = dl.success ? '✅' : '❌';
         const date = new Date(dl.created_at).toLocaleDateString('fr-FR');
-        
         return `
             <div class="download-item ${dl.success ? 'success' : 'error'}">
-                <div class="result-title">
-                    ${success} ${escapeHtml(dl.title)} - Vol ${escapeHtml(dl.volume_number)}
-                </div>
+                <div class="result-title">${escapeHtml(dl.title)} — vol. ${escapeHtml(dl.volume_number)}</div>
                 <div class="result-meta">
-                    <span>Client: ${dl.client}</span>
+                    <span class="badge ${dl.success ? 'badge-success' : 'badge-danger'}">${dl.success ? 'Envoyé' : 'Échec'}</span>
+                    <span>${escapeHtml(dl.client)}</span>
                     <span>${date}</span>
                 </div>
-                <div style="font-size: 12px; color: #6b7280; margin-top: 8px;">
-                    ${dl.message || ''}
-                </div>
+                ${dl.message ? `<div class="result-message">${escapeHtml(dl.message)}</div>` : ''}
             </div>
         `;
     }).join('');
@@ -214,13 +209,10 @@ function displayLibrariesSelection() {
             <label class="library-card ${selectedClass}">
                 <input type="checkbox" class="library-checkbox" ${isSelected ? 'checked' : ''} 
                        onchange="toggleLibrarySelection(${lib.id})">
-                <div class="library-name">${escapeHtml(lib.name)}</div>
-                <div class="library-info">
-                    📖 ${lib.total_series} série(s)
-                </div>
-                <div class="library-info">
-                    ${isSelected ? '✅ Sélectionnée' : '❌ Non sélectionnée'}
-                </div>
+                <span>
+                    <span class="library-name">${escapeHtml(lib.name)}</span>
+                    <span class="library-info">${lib.total_series} série(s)</span>
+                </span>
             </label>
         `;
     }).join('');
@@ -378,36 +370,24 @@ function displaySeriesGrid(series) {
         const missingVolsStr = Array.isArray(missingVols) ? missingVols.join(', ') : '';
         const missingCount = Array.isArray(missingVols) ? missingVols.length : 0;
         const isMonitored = s.enabled !== 0; // 0 = non suivi, 1 = suivi
-        const badgeClass = isMonitored ? 'badge-monitored' : 'badge-not-monitored';
-        const badgeText = isMonitored ? '✅ Suivi' : '❌ Non suivi';
-        const buttonText = isMonitored ? '✅ Suivi' : '❌ Non suivi';
-        const buttonClass = isMonitored ? 'btn-success' : 'btn-danger';
-        
+        const volumes = s.mangabaka_total_volumes
+            ? `${s.total_local} / ${s.mangabaka_total_volumes} volumes`
+            : `${s.total_local} volume(s)`;
+
         return `
-            <div class="series-card">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px;">
-                    <div class="series-title" style="flex: 1;">${escapeHtml(s.title)}</div>
-                    <span class="series-badge ${badgeClass}">${badgeText}</span>
-                </div>
-                <div class="series-info">
-                    📚 ${s.total_local} volume(s) local
-                </div>
-                ${s.mangabaka_total_volumes ? `
+            <div class="monitor-row${isMonitored ? '' : ' off'}">
+                <div class="monitor-row-info">
+                    <div class="series-title">${escapeHtml(s.title)}</div>
                     <div class="series-info">
-                        🌊 ${s.mangabaka_total_volumes} volumes (MangaBaka)
+                        ${volumes}
+                        ${missingCount > 0 ? ` · <span class="series-missing">${missingCount} manquant(s) : ${escapeHtml(missingVolsStr)}</span>` : ''}
                     </div>
-                ` : ''}
-                ${missingCount > 0 ? `
-                    <div class="series-info series-missing">
-                        ⚠️  ${missingCount} manquant(s): ${missingVolsStr}
-                    </div>
-                ` : ''}
-                <div class="result-actions" style="margin-top: 10px;">
-                    <button class="btn ${buttonClass}" style="flex: 1; font-size: 13px;" 
-                            onclick="configureSeriesMonitor(${s.id})">
-                        ${buttonText}
-                    </button>
                 </div>
+                <button type="button" class="switch" role="switch" aria-checked="${isMonitored}"
+                        title="${isMonitored ? 'Arrêter la surveillance' : 'Surveiller cette série'}"
+                        onclick="configureSeriesMonitor(${s.id})">
+                    <span class="switch-label">${isMonitored ? 'Suivie' : 'Non suivie'}</span>
+                </button>
             </div>
         `;
     }).join('');
@@ -548,57 +528,38 @@ function displaySortedResults(results) {
         if (!grouped[source] || grouped[source].length === 0) return;
         
         const sourceResults = grouped[source];
-        const sourceTitle = source.toUpperCase();
-        const sourceBadge = '⚡ PROWLARR';
-        
-        html += `<div style="margin-bottom: 20px;">
-                    <h4 style="margin: 0 0 10px 0; padding: 10px; background: #fff3e0; border-radius: 5px; color: #ff9800;">
-                        ${sourceBadge}
-                    </h4>`;
-        
-        sourceResults.forEach((result, index) => {
-            const seeders = result.seeders ? `👥 ${result.seeders} seeders` : '';
-            const size = result.size ? `${(result.size / 1073741824).toFixed(2)} GB` : '';
-            
-            // Différencier les boutons selon le type de lien
-            let actionButtons = '';
-            
-            if (result.source === 'prowlarr') {
-                // Pour Prowlarr, utiliser qBittorrent
-                actionButtons = `
-                    <a href="${safeUrl(result.link)}" target="_blank" class="btn btn-primary" style="text-decoration: none; background: #28a745;">
-                        📥 Télécharger torrent
-                    </a>
-                    <button class="btn btn-primary" onclick="addTorrentToQbittorrent('${escapeHtml(result.link)}', this)" style="background: #f5576c;">
-                        ⚡ qBittorrent
-                    </button>
-                `;
-            }
-            
+        html += `<div class="source-group"><div class="source-title">${escapeHtml(source)} · ${sourceResults.length} résultat(s)</div>`;
+
+        sourceResults.forEach(result => {
+            const seeders = result.seeders ? `${result.seeders} seeders` : '';
+            const size = result.size ? `${(result.size / 1073741824).toFixed(2)} Go` : '';
+            // Lien passé par un attribut data- : jamais interprété comme du code
+            const actionButtons = result.source === 'prowlarr' ? `
+                <a href="${safeUrl(result.link)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Torrent</a>
+                <button class="btn btn-sm" data-link="${escapeHtml(result.link)}"
+                        onclick="addTorrentToQbittorrent(this.dataset.link, this)">qBittorrent</button>
+            ` : '';
+
             html += `
                 <div class="result-item">
-                    <div class="result-title">
-                        ${escapeHtml(result.title)}
-                    </div>
+                    <div class="result-title">${escapeHtml(result.title)}</div>
                     <div class="result-meta">
                         ${result.indexer ? `<span>${escapeHtml(result.indexer)}</span>` : ''}
                         ${seeders ? `<span>${seeders}</span>` : ''}
-                        ${size ? `<span>💾 ${size}</span>` : ''}
+                        ${size ? `<span>${size}</span>` : ''}
                     </div>
-                    <div class="result-actions">
-                        ${actionButtons}
-                    </div>
+                    <div class="result-actions">${actionButtons}</div>
                 </div>
             `;
         });
-        
+
         html += '</div>';
     });
-    
+
     // Afficher les autres sources si elles existent
     Object.keys(grouped).forEach(source => {
         if (!sourceOrder.includes(source)) {
-            html += `<h4>${source.toUpperCase()}</h4>`;
+            html += `<div class="source-title">${escapeHtml(source)}</div>`;
             grouped[source].forEach(result => {
                 html += `<div class="result-item">${escapeHtml(result.title)}</div>`;
             });
@@ -712,9 +673,7 @@ function displayHistory(history) {
         return `
             <div class="history-item ${item.success ? 'success' : 'error'}">
                 <div class="history-info">
-                    <div class="history-title">
-                        ${item.success ? '✅' : '❌'} ${escapeHtml(item.title)} - Vol ${item.volume_number}
-                    </div>
+                    <div class="history-title">${escapeHtml(item.title)} — vol. ${escapeHtml(item.volume_number)}</div>
                     <div class="history-meta">
                         ${escapeHtml(item.client)} • ${escapeHtml(item.message)}
                     </div>
@@ -931,23 +890,14 @@ function escapeHtml(text) {
 }
 
 function showToast(message, type = 'info') {
-    const toast = document.createElement('div');
-    toast.className = `toast ${type}`;
-    toast.textContent = message;
-    
-    document.getElementById('toast-container').appendChild(toast);
-    
-    setTimeout(() => {
-        toast.style.animation = 'slideOut 0.3s ease';
-        setTimeout(() => toast.remove(), 300);
-    }, 3000);
+    showMessage(message, type);
 }
 
 // ========== DOWNLOAD FUNCTIONS ==========
 
 async function addToEmule(link, button) {
     const originalText = button.textContent;
-    button.textContent = '⏳ Envoi...';
+    button.textContent = 'Envoi…';
     button.disabled = true;
 
     try {
@@ -960,32 +910,20 @@ async function addToEmule(link, button) {
         const data = await response.json();
         
         if (data.success) {
-            button.textContent = '✓ Ajouté!';
-            button.style.background = '#28a745';
+            flashButton(button, 'Ajouté', true, originalText);
             showToast('Lien ajouté à aMule', 'success');
-            setTimeout(() => {
-                button.textContent = originalText;
-                button.disabled = false;
-                button.style.background = '';
-            }, 3000);
         } else {
             throw new Error(data.error || 'Erreur inconnue');
         }
     } catch (error) {
-        button.textContent = '✗ Erreur';
-        button.style.background = '#dc3545';
-        showToast('Erreur: ' + error.message, 'error');
-        setTimeout(() => {
-            button.textContent = originalText;
-            button.disabled = false;
-            button.style.background = '';
-        }, 3000);
+        flashButton(button, 'Erreur', false, originalText);
+        showToast('Erreur : ' + error.message, 'error');
     }
 }
 
 async function addTorrentToQbittorrent(torrentUrl, button) {
     const originalText = button.textContent;
-    button.textContent = '⏳ Envoi...';
+    button.textContent = 'Envoi…';
     button.disabled = true;
 
     try {
@@ -1011,27 +949,26 @@ async function addTorrentToQbittorrent(torrentUrl, button) {
         const data = await response.json();
         
         if (data.success) {
-            button.textContent = '✓ Ajouté!';
-            button.style.background = '#10b981';
+            flashButton(button, 'Ajouté', true, originalText);
             showToast('Torrent ajouté à qBittorrent', 'success');
-            setTimeout(() => {
-                button.textContent = originalText;
-                button.disabled = false;
-                button.style.background = '';
-            }, 3000);
         } else {
             throw new Error(data.error || 'Erreur inconnue');
         }
     } catch (error) {
-        button.textContent = '✗ Erreur';
-        button.style.background = '#dc3545';
-        showToast('Erreur: ' + error.message, 'error');
-        setTimeout(() => {
-            button.textContent = originalText;
-            button.disabled = false;
-            button.style.background = '';
-        }, 3000);
+        flashButton(button, 'Erreur', false, originalText);
+        showToast('Erreur : ' + error.message, 'error');
     }
+}
+
+// Retour visuel temporaire sur un bouton (succès / erreur)
+function flashButton(button, text, ok, originalText) {
+    button.textContent = text;
+    button.classList.add(ok ? 'btn-feedback-ok' : 'btn-feedback-error');
+    setTimeout(() => {
+        button.textContent = originalText;
+        button.disabled = false;
+        button.classList.remove('btn-feedback-ok', 'btn-feedback-error');
+    }, 3000);
 }
 
 async function checkEmuleStatus() {

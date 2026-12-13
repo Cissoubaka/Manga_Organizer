@@ -287,7 +287,10 @@ class ReportGenerator:
         if 'date_to' in filters and filters['date_to']:
             try:
                 date_to = datetime.fromisoformat(filters['date_to'])
-                filtered = [l for l in filtered 
+                if len(filters['date_to']) <= 10:
+                    # Date seule (AAAA-MM-JJ) : inclure toute la journée
+                    date_to += timedelta(days=1) - timedelta(microseconds=1)
+                filtered = [l for l in filtered
                            if datetime.fromisoformat(l.get('timestamp', '')) <= date_to]
             except Exception:
                 pass

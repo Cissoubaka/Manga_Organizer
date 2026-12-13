@@ -95,3 +95,32 @@ def test_compte_admin_par_defaut(monkeypatch, tmp_path):
     users_file.write_text(json.dumps(users))
     auth._create_default_user()
     assert json.loads(users_file.read_text())['1']['must_change_password'] is True
+
+
+def test_export_audit_inclut_toute_la_journee_de_fin():
+    from blueprints.audit.analytics import ReportGenerator
+    logs = [{'timestamp': '2026-12-13T17:24:19', 'username': 'admin'},
+            {'timestamp': '2026-12-14T00:00:01', 'username': 'admin'}]
+    filtered = ReportGenerator.apply_filters(logs, {'date_from': '2026-12-06', 'date_to': '2026-12-13'})
+    assert [l['timestamp'] for l in filtered] == ['2026-12-13T17:24:19']
+
+
+PAGES = ['/', '/import', '/transfer', '/mangabaka', '/search', '/discover', '/missing-monitor',
+         '/settings', '/users', '/audit/dashboard', '/audit/monitor', '/audit/export',
+         '/auth/change-password']
+
+
+def test_toutes_les_pages_sont_rendues(admin, anon):
+    for path in PAGES:
+        response = admin.get(path)
+        assert response.status_code == 200, path
+        html = response.data.decode()
+        assert 'css/app.css' in html, path
+    assert anon.get('/auth/login').status_code == 200
+
+
+def test_menu_administration_reserve_aux_admins(admin, reader):
+    assert 'href="/users"' in admin.get('/').data.decode()
+    html = reader.get('/').data.decode()
+    assert 'href="/transfer"' in html
+    assert 'href="/users"' not in html and 'href="/settings"' not in html

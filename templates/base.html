@@ -1,0 +1,92 @@
+{%- macro icon(name, cls='icon') -%}
+<svg class="{{ cls }}" aria-hidden="true"><use href="#i-{{ name }}"/></svg>
+{%- endmacro -%}
+{%- set nav_groups = [
+    ('Collection', [
+        ('/', 'library', 'Bibliothèques', ['/library/']),
+        ('/import', 'import', 'Import', []),
+        ('/transfer', 'transfer', 'Transfert', []),
+        ('/mangabaka', 'sparkles', 'MangaBaka', []),
+    ]),
+    ('Téléchargement', [
+        ('/search', 'search', 'Recherche', []),
+        ('/discover', 'compass', 'Découvrir', []),
+        ('/missing-monitor', 'activity', 'Surveillance', []),
+    ]),
+    ('Administration', [
+        ('/settings', 'sliders', 'Configuration', []),
+        ('/users', 'users', 'Utilisateurs', []),
+        ('/audit/dashboard', 'shield', 'Journal d\'audit', ['/audit/']),
+    ]),
+] -%}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{% block title %}{% endblock %} · Manga Organizer</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+    {% block styles %}{% endblock %}
+    <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+    {% include '_icons.html' %}
+    <div class="app">
+        <aside class="sidebar">
+            <a href="/" class="sidebar-brand">
+                {{ icon('logo', 'icon brand-icon') }}
+                <span>Manga Organizer</span>
+            </a>
+            <nav class="sidebar-nav">
+                {% for group, links in nav_groups %}
+                {% if group != 'Administration' or current_user.is_admin %}
+                <div class="nav-group">
+                    <div class="nav-group-title">{{ group }}</div>
+                    {% for href, ico, label, prefixes in links %}
+                    {% set nav = namespace(active=request.path == href) %}
+                    {% for prefix in prefixes %}{% if request.path.startswith(prefix) %}{% set nav.active = true %}{% endif %}{% endfor %}
+                    <a href="{{ href }}" class="nav-link{% if nav.active %} active{% endif %}"{% if nav.active %} aria-current="page"{% endif %}>
+                        {{ icon(ico) }}<span>{{ label }}</span>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                {% endfor %}
+            </nav>
+            {% if current_user.is_authenticated %}
+            <div class="sidebar-user" id="sidebar-user">
+                <div class="avatar">{{ current_user.username[:1]|upper }}</div>
+                <div class="sidebar-user-info">
+                    <div class="sidebar-user-name">{{ current_user.username }}</div>
+                    <div class="sidebar-user-role">{{ 'Administrateur' if current_user.is_admin else 'Utilisateur' }}</div>
+                </div>
+                <a class="icon-btn" href="/auth/change-password?next={{ request.path|urlencode }}" title="Changer le mot de passe">{{ icon('key') }}</a>
+                <button class="icon-btn" id="logout-btn" type="button" title="Déconnexion">{{ icon('logout') }}</button>
+            </div>
+            {% endif %}
+        </aside>
+
+        <main class="main">
+            <header class="page-header">
+                <div class="page-heading">
+                    {% block heading %}
+                    <h1 id="page-title">{% block page_title %}{% endblock %}</h1>
+                    <p class="subtitle" id="page-subtitle">{% block subtitle %}{% endblock %}</p>
+                    {% endblock %}
+                </div>
+                <div class="page-actions">{% block header_actions %}{% endblock %}</div>
+            </header>
+            <div class="content">
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+    </div>
+
+    {% block modals %}{% endblock %}
+
+    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

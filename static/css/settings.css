@@ -1,0 +1,164 @@
+/* ==========================================================================
+   Configuration : navigation verticale à gauche, réglages à droite
+   ========================================================================== */
+
+.settings-layout {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 860px);
+    gap: 32px;
+    align-items: start;
+}
+
+.settings-tabs {
+    position: sticky;
+    top: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.settings-tabs .tab-button {
+    text-align: left;
+    padding: 9px 12px;
+    border: none;
+    border-left: 2px solid transparent;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    margin: 0;
+}
+.settings-tabs .tab-button:hover { background: var(--surface); }
+.settings-tabs .tab-button.active {
+    background: var(--surface);
+    border-left-color: var(--accent);
+    border-bottom-color: transparent;
+}
+
+.section-header { margin-bottom: 18px; }
+.section-header h2 { font-size: 1.25rem; font-weight: 650; }
+.section-description { margin-top: 4px; color: var(--text-muted); font-size: 0.9rem; max-width: 640px; }
+
+.settings-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 22px;
+}
+.settings-card + .settings-card { margin-top: 20px; }
+.card-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.card-title h3 { font-size: 1rem; font-weight: 650; }
+
+.help-text { display: block; margin-top: 4px; font-size: 0.8rem; color: var(--text-faint); font-weight: 400; }
+
+/* Case à cocher + libellé sur deux lignes */
+.checkbox-group { display: flex; align-items: flex-start; gap: 12px; }
+.checkbox-group input[type="checkbox"] { margin-top: 3px; flex-shrink: 0; }
+.checkbox-group label { margin: 0; cursor: pointer; font-weight: 500; color: var(--text); }
+.checkbox-group label strong { font-weight: 600; }
+
+.sub-settings {
+    margin: 4px 0 8px 7px;
+    padding-left: 20px;
+    border-left: 1px solid var(--border);
+}
+.sources-group { margin: 0 0 16px; }
+.group-label { display: block; margin-bottom: 8px; font-size: 0.82rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.frequency-group { padding-top: 16px; border-top: 1px solid var(--border); }
+.frequency-group .form-row { max-width: 420px; }
+.next-check { font-size: 0.85rem; color: var(--text-muted); }
+
+/* Mot de passe + bouton afficher */
+.password-input-group { display: flex; gap: 8px; }
+.password-input-group input { flex: 1; }
+.btn-toggle-password {
+    flex-shrink: 0;
+    padding: 0 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.btn-toggle-password:hover { color: var(--text); border-color: var(--accent); }
+
+/* Messages en ligne */
+.message {
+    display: none;
+    margin-top: 16px;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    font-size: 0.88rem;
+    white-space: pre-line;
+}
+.message.success { background: var(--success-soft); color: var(--success); border-color: rgba(52, 211, 153, 0.3); }
+.message.error { background: var(--danger-soft); color: var(--danger); border-color: rgba(248, 113, 113, 0.3); }
+.message.warning { background: var(--warning-soft); color: var(--warning); border-color: rgba(251, 191, 36, 0.3); }
+.message.info { background: var(--info-soft); color: var(--info); border-color: rgba(96, 165, 250, 0.3); }
+
+/* Indexeurs Prowlarr */
+.indexers-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
+.indexer-item {
+    padding: 14px 16px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+.indexer-head { display: flex; align-items: center; gap: 10px; }
+.indexer-categories {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 6px 14px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+}
+.indexer-categories .checkbox-label { font-size: 0.84rem; color: var(--text-muted); }
+.indexer-categories .checkbox-label.sub { padding-left: 14px; }
+.indexer-item > .hint { margin-top: 8px; }
+
+/* Aide */
+.help-section { margin-top: 28px; }
+.help-section h3 { font-size: 0.82rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 10px; }
+.help-details {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+.help-details + .help-details { margin-top: 8px; }
+.help-details summary {
+    padding: 12px 16px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--text);
+}
+.help-details summary:hover { color: var(--accent-text); }
+.help-content { padding: 0 16px 14px 34px; color: var(--text-muted); font-size: 0.88rem; }
+.help-content li + li { margin-top: 4px; }
+
+/* Badges */
+.badge-config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.badge-config-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 16px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+.badge-label strong { display: block; font-weight: 600; }
+.badge-label small { font-size: 0.8rem; color: var(--text-faint); }
+.color-picker-group { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.color-picker-group input[type="color"] {
+    width: 38px;
+    height: 38px;
+    padding: 2px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    cursor: pointer;
+}
+.color-text { width: 92px !important; font-family: var(--mono); font-size: 0.82rem !important; }

@@ -1,0 +1,6 @@
+{# Sous-navigation commune aux pages du journal d'audit. Définir audit_tab avant l'inclusion. #}
+<nav class="tabs audit-tabs" aria-label="Journal d'audit">
+    <a class="tab{% if audit_tab == 'dashboard' %} active{% endif %}" href="/audit/dashboard">Tableau de bord</a>
+    <a class="tab{% if audit_tab == 'monitor' %} active{% endif %}" href="/audit/monitor">Temps réel</a>
+    <a class="tab{% if audit_tab == 'export' %} active{% endif %}" href="/audit/export">Export</a>
+</nav>

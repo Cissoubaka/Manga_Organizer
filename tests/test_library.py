@@ -203,3 +203,22 @@ def test_divers(admin, anon):
     # Menu latéral commun (base.html) ; le groupe Administration est réservé aux admins
     assert 'href="/transfer"' in html and '<span>Transfert</span>' in html
     assert 'href="/audit/dashboard"' in html
+
+
+@pytest.mark.parametrize('status, body, ok', [
+    (200, 'Ok.', True),                                                    # ancienne API
+    (200, 'Fails.', False),
+    (200, '{"success_count":1,"pending_count":0,"failure_count":0}', True),  # WebAPI 2.14+
+    (202, '{"success_count":0,"pending_count":1,"failure_count":0}', True),  # magnet en attente
+    (200, '{"success_count":0,"pending_count":0,"failure_count":1}', False),
+    (409, '', False),
+    (403, 'Forbidden', False),
+    (500, 'boom', False),
+])
+def test_reponse_ajout_qbittorrent(status, body, ok):
+    import requests
+    from blueprints.qbittorrent.routes import _interpret_add_response
+    response = requests.Response()
+    response.status_code = status
+    response._content = body.encode()
+    assert _interpret_add_response(response)[0] is ok

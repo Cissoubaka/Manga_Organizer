@@ -169,13 +169,33 @@ def add_torrent_to_qbittorrent(torrent_url, category=None, tags=None, config=Non
     except requests.exceptions.RequestException:
         return False, 'Impossible de se connecter à qBittorrent'
 
+    return _interpret_add_response(response)
+
+
+def _interpret_add_response(response):
+    """Réponse de /api/v2/torrents/add, ancienne et nouvelle API.
+
+    Avant la WebAPI 2.14 : 200 avec « Ok. » ou « Fails. ».
+    Depuis la 2.14 (qBittorrent 5.x) : JSON avec success_count, pending_count,
+    failure_count ; 202 quand un torrent est encore en attente (magnet en cours
+    de résolution), 409 quand rien n'a été ajouté.
+    """
     body = response.text.strip()
-    if response.status_code == 200 and body != 'Fails.':
-        return True, 'Torrent ajouté à qBittorrent'
     if response.status_code in (401, 403):
         return False, 'Accès refusé - Vérifiez les identifiants'
-    if body == 'Fails.':
+    if response.status_code == 409 or body == 'Fails.':
         return False, 'qBittorrent a refusé le torrent (invalide ou déjà présent)'
+    if response.status_code in (200, 202):
+        try:
+            result = response.json()
+        except ValueError:
+            result = None
+        if isinstance(result, dict):
+            if result.get('success_count', 0) or result.get('pending_count', 0):
+                return True, 'Torrent ajouté à qBittorrent'
+            if result.get('failure_count', 0):
+                return False, 'qBittorrent a refusé le torrent (invalide ou déjà présent)'
+        return True, 'Torrent ajouté à qBittorrent'
     return False, f"Erreur qBittorrent ({response.status_code}): {body[:200] or 'Pas de détail'}"
 
 

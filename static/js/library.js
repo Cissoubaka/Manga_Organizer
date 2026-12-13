@@ -1078,13 +1078,8 @@ async function addTorrentToQbittorrent(torrentUrl, button) {
     button.disabled = true;
 
     try {
-        // Catégorie par défaut de la configuration qBittorrent
-        const configResponse = await fetch('/api/qbittorrent/config');
-        const config = await configResponse.json();
+        // La catégorie par défaut est appliquée par le serveur
         const payload = { torrent_url: torrentUrl };
-        if (config.default_category) {
-            payload.category = config.default_category;
-        }
 
         const response = await fetch('/api/qbittorrent/add', {
             method: 'POST',

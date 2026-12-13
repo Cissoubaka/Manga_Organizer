@@ -162,7 +162,7 @@ function displayRecentDownloads(downloads) {
 }
 
 function refreshStats() {
-    showToast('Rafraîchissement en cours...', 'info');
+    showMessage('Rafraîchissement en cours...', 'info');
     loadStats();
     loadLibraries();
     loadDownloadHistory();
@@ -250,11 +250,11 @@ async function toggleLibrarySelection(libraryId) {
             // Rafraîchir l'affichage des bibliothèques
             displayLibrariesSelection();
             
-            showToast(`Bibliothèque ${newState ? 'sélectionnée' : 'désélectionnée'}`, 'success');
+            showMessage(`Bibliothèque ${newState ? 'sélectionnée' : 'désélectionnée'}`, 'success');
         }
     } catch (error) {
         console.error('Erreur modification bibliothèque:', error);
-        showToast('Erreur lors de la mise à jour', 'error');
+        showMessage('Erreur lors de la mise à jour', 'error');
     }
 }
 
@@ -423,17 +423,17 @@ async function configureSeriesMonitor(seriesId) {
         const data = await response.json();
         
         if (data.success) {
-            showToast(
+            showMessage(
                 `✅ Surveillance ${newState ? 'activée' : 'désactivée'} pour ${series.title}`, 
                 'success'
             );
             loadMonitoredSeries();
         } else {
-            showToast('Erreur: ' + data.error, 'error');
+            showMessage('Erreur: ' + data.error, 'error');
         }
     } catch (error) {
         console.error('Erreur:', error);
-        showToast('Erreur de configuration', 'error');
+        showMessage('Erreur de configuration', 'error');
     }
 }
 
@@ -444,7 +444,7 @@ async function searchVolume() {
     const volume = document.getElementById('search-volume').value;
     
     if (!title || !volume) {
-        showToast('Veuillez remplir tous les champs', 'error');
+        showMessage('Veuillez remplir tous les champs', 'error');
         return;
     }
     
@@ -452,11 +452,11 @@ async function searchVolume() {
         .map(el => el.value);
     
     if (sources.length === 0) {
-        showToast('Sélectionnez au moins une source', 'error');
+        showMessage('Sélectionnez au moins une source', 'error');
         return;
     }
     
-    showToast('Recherche en cours...', 'info');
+    showMessage('Recherche en cours...', 'info');
     
     try {
         const response = await fetch('/api/missing-monitor/search', {
@@ -474,13 +474,13 @@ async function searchVolume() {
         if (data.success) {
             currentSearchResults = data.results;
             displaySearchResults(data.results, data.query);
-            showToast(`${data.results_count} résultat(s) trouvé(s)`, 'success');
+            showMessage(`${data.results_count} résultat(s) trouvé(s)`, 'success');
         } else {
-            showToast('Erreur: ' + data.error, 'error');
+            showMessage('Erreur: ' + data.error, 'error');
         }
     } catch (error) {
         console.error('Erreur recherche:', error);
-        showToast('Erreur de recherche', 'error');
+        showMessage('Erreur de recherche', 'error');
     }
 }
 
@@ -492,7 +492,7 @@ function displaySearchResults(results, query) {
     if (!results || results.length === 0) {
         section.style.display = 'none';
         if (noResults) noResults.style.display = 'block';
-        showToast('Aucun résultat trouvé', 'info');
+        showMessage('Aucun résultat trouvé', 'info');
         return;
     }
     
@@ -591,11 +591,11 @@ async function confirmDownload() {
     const volume = document.getElementById('modal-volume').value;
     
     if (!link) {
-        showToast('Veuillez fournir un lien', 'error');
+        showMessage('Veuillez fournir un lien', 'error');
         return;
     }
     
-    showToast('Envoi du téléchargement...', 'info');
+    showMessage('Envoi du téléchargement...', 'info');
     
     try {
         const response = await fetch('/api/missing-monitor/download', {
@@ -611,15 +611,15 @@ async function confirmDownload() {
         const data = await response.json();
         
         if (data.success) {
-            showToast(data.message || 'Téléchargement envoyé', 'success');
+            showMessage(data.message || 'Téléchargement envoyé', 'success');
             closeDownloadModal();
             loadStats();
         } else {
-            showToast('Erreur: ' + data.message, 'error');
+            showMessage('Erreur: ' + data.message, 'error');
         }
     } catch (error) {
         console.error('Erreur:', error);
-        showToast('Erreur envoi téléchargement', 'error');
+        showMessage('Erreur envoi téléchargement', 'error');
     }
 }
 
@@ -802,13 +802,13 @@ async function saveConfig() {
         const data = await response.json();
         
         if (data.success) {
-            showToast('Configuration sauvegardée', 'success');
+            showMessage('Configuration sauvegardée', 'success');
         } else {
-            showToast('Erreur: ' + data.error, 'error');
+            showMessage('Erreur: ' + data.error, 'error');
         }
     } catch (error) {
         console.error('Erreur sauvegarde config:', error);
-        showToast('Erreur sauvegarde configuration', 'error');
+        showMessage('Erreur sauvegarde configuration', 'error');
     }
 }
 
@@ -834,7 +834,7 @@ async function waitForBackgroundTask() {
 }
 
 async function runManualCheck() {
-    showToast('Vérification en cours...', 'info');
+    showMessage('Vérification en cours...', 'info');
     
     try {
         const response = await fetch('/api/missing-monitor/run-check', {
@@ -848,18 +848,18 @@ async function runManualCheck() {
         
         const data = await response.json();
         if (!data.success) {
-            showToast('Erreur: ' + data.error, 'error');
+            showMessage('Erreur: ' + data.error, 'error');
             return;
         }
         
         const state = await waitForBackgroundTask();
         if (state.error) {
-            showToast('Erreur: ' + state.error, 'error');
+            showMessage('Erreur: ' + state.error, 'error');
             return;
         }
         const stats = state.result || {};
         const errors = (stats.errors || []).length;
-        showToast(
+        showMessage(
             `Vérification terminée:\n` +
             `• ${stats.total_series} séries analysées\n` +
             `• ${stats.total_missing} volumes manquants trouvés\n` +
@@ -872,7 +872,7 @@ async function runManualCheck() {
         loadDownloadHistory();
     } catch (error) {
         console.error('Erreur vérification:', error);
-        showToast('Erreur lors de la vérification: ' + error.message, 'error');
+        showMessage('Erreur lors de la vérification: ' + error.message, 'error');
     }
 }
 
@@ -887,10 +887,6 @@ function escapeHtml(text) {
         "'": '&#039;'
     };
     return String(text ?? '').replace(/[&<>"']/g, m => map[m]);
-}
-
-function showToast(message, type = 'info') {
-    showMessage(message, type);
 }
 
 // ========== DOWNLOAD FUNCTIONS ==========
@@ -911,13 +907,13 @@ async function addToEmule(link, button) {
         
         if (data.success) {
             flashButton(button, 'Ajouté', true, originalText);
-            showToast('Lien ajouté à aMule', 'success');
+            showMessage('Lien ajouté à aMule', 'success');
         } else {
             throw new Error(data.error || 'Erreur inconnue');
         }
     } catch (error) {
         flashButton(button, 'Erreur', false, originalText);
-        showToast('Erreur : ' + error.message, 'error');
+        showMessage('Erreur : ' + error.message, 'error');
     }
 }
 
@@ -927,18 +923,8 @@ async function addTorrentToQbittorrent(torrentUrl, button) {
     button.disabled = true;
 
     try {
-        // Charger la config pour obtenir la catégorie par défaut
-        const configResponse = await fetch('/api/qbittorrent/config');
-        const config = await configResponse.json();
-        
-        const payload = {
-            torrent_url: torrentUrl
-        };
-        
-        // Ajouter la catégorie par défaut si elle est configurée
-        if (config.default_category) {
-            payload.category = config.default_category;
-        }
+        // La catégorie par défaut est appliquée par le serveur
+        const payload = { torrent_url: torrentUrl };
         
         const response = await fetch('/api/qbittorrent/add', {
             method: 'POST',
@@ -950,13 +936,13 @@ async function addTorrentToQbittorrent(torrentUrl, button) {
         
         if (data.success) {
             flashButton(button, 'Ajouté', true, originalText);
-            showToast('Torrent ajouté à qBittorrent', 'success');
+            showMessage('Torrent ajouté à qBittorrent', 'success');
         } else {
             throw new Error(data.error || 'Erreur inconnue');
         }
     } catch (error) {
         flashButton(button, 'Erreur', false, originalText);
-        showToast('Erreur : ' + error.message, 'error');
+        showMessage('Erreur : ' + error.message, 'error');
     }
 }
 

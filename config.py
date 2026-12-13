@@ -5,8 +5,11 @@ import os
 import sqlite3
 import database
 import sys
+import logging
 
 import paths
+
+logger = logging.getLogger(__name__)
 
 PLACEHOLDER_SECRET_KEYS = {
     'your-secret-key-change-this', 'your-secure-secret-key-here', 'changeme', 'secret',
@@ -206,7 +209,7 @@ class Config:
         removed = database.purge_orphans(conn)
         if any(removed.values()):
             details = ', '.join(f'{n} {t}' for t, n in removed.items() if n)
-            print(f"✓ Lignes orphelines supprimées : {details}")
+            logger.info(f"Lignes orphelines supprimées : {details}")
         
         conn.close()
 
@@ -254,7 +257,7 @@ class Config:
             # Les URL Nautiljon ne sont pas des URL MangaBaka : sans mangabaka_id,
             # ces séries restent « à enrichir » et seront mises à jour par MangaBaka
             cursor.execute("UPDATE series SET mangabaka_url = NULL WHERE mangabaka_url LIKE '%nautiljon%'")
-            print("✓ Colonnes Nautiljon migrées vers MangaBaka (données conservées)")
+            logger.info("Colonnes Nautiljon migrées vers MangaBaka (données conservées)")
         
         for col_name, col_type in Config.METADATA_COLUMNS:
             if col_name not in existing_columns:
@@ -262,7 +265,7 @@ class Config:
                     cursor.execute(f"ALTER TABLE series ADD COLUMN {col_name} {col_type}")
                 except sqlite3.OperationalError as e:
                     if 'already exists' not in str(e):
-                        print(f"⚠️  Impossible d'ajouter {col_name}: {e}")
+                        logger.warning(f"Impossible d'ajouter {col_name}: {e}")
         
         conn.commit()
 

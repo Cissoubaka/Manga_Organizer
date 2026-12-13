@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+
+{% block title %}Logs{% endblock %}
+{% block page_title %}Logs{% endblock %}
+{% block subtitle %}Journal technique : scans, imports, MangaBaka, Prowlarr, qBittorrent et erreurs{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/logs.css') }}">
+{% endblock %}
+
+{% block header_actions %}
+<a class="level-pill" id="level-pill" href="/settings#logging" title="Changer le niveau dans Configuration">Niveau : …</a>
+<a class="btn btn-secondary" href="/api/logs/download">{{ icon('download') }}<span>Télécharger</span></a>
+{% endblock %}
+
+{% block content %}
+<div class="toolbar logs-toolbar">
+    <div class="segmented" id="level-filter" role="group" aria-label="Niveau">
+        <button type="button" data-levels="" class="active">Tout</button>
+        <button type="button" data-levels="WARNING,ERROR,CRITICAL">Avertissements</button>
+        <button type="button" data-levels="ERROR,CRITICAL">Erreurs</button>
+    </div>
+    <select id="logger-filter" aria-label="Module">
+        <option value="">Tous les modules</option>
+    </select>
+    <div class="search-field logs-search">
+        {{ icon('search') }}
+        <input type="search" id="logs-query" placeholder="Rechercher dans les messages…" autocomplete="off">
+    </div>
+    <div class="spacer"></div>
+    <button type="button" class="chip active" id="live-toggle" aria-pressed="true">
+        <span class="live-dot"></span>Suivi en direct
+    </button>
+</div>
+
+<div class="logs-status" id="logs-status"></div>
+
+<div class="card card-flush logs-card">
+    <div class="log-list" id="log-list">
+        <div class="no-data">Chargement…</div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/logs.js') }}"></script>
+{% endblock %}

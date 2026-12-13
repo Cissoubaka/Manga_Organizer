@@ -8,6 +8,9 @@ from flask_login import login_required
 from . import search_bp
 from blueprints.prowlarr.client import raw_search, format_results
 from blueprints.missing_monitor.searcher import clean_series_name
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def search_prowlarr(query, volume=None):
@@ -62,7 +65,7 @@ def search_api():
     try:
         return jsonify({'results': search_prowlarr(query, volume)})
     except Exception as e:
-        print(f"Erreur recherche Prowlarr: {e}")
+        logger.exception(f"Erreur recherche Prowlarr: {e}")
         code, message = _search_error(e)
         return jsonify({'error': message, 'results': []}), code
 
@@ -80,6 +83,6 @@ def search_prowlarr_api():
     try:
         return jsonify({'success': True, 'results': search_prowlarr(query, volume)})
     except Exception as e:
-        print(f"Erreur recherche Prowlarr: {e}")
+        logger.exception(f"Erreur recherche Prowlarr: {e}")
         code, message = _search_error(e)
         return jsonify({'success': False, 'error': message, 'results': []}), code

@@ -6,6 +6,33 @@ import database
 import json
 from flask import current_app
 from typing import List, Dict
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+def volumes_to_search(missing_volumes, max_owned, mangabaka_total, is_oneshot=False):
+    """Volumes à rechercher pour une série surveillée.
+
+    Les trous entre les volumes possédés (missing_volumes, calculés au scan)
+    plus les volumes au-delà du dernier possédé jusqu'au total MangaBaka :
+    sans cela une série vide, ou dont il manque les derniers tomes, n'aurait
+    rien à rechercher.
+    """
+    if isinstance(missing_volumes, str):
+        try:
+            missing_volumes = json.loads(missing_volumes) if missing_volumes else []
+        except ValueError:
+            missing_volumes = []
+    wanted = set(missing_volumes or [])
+    max_owned = int(max_owned or 0)
+    try:
+        total = int(mangabaka_total or 0)
+    except (TypeError, ValueError):
+        total = 0
+    if total > max_owned and not (is_oneshot and max_owned):
+        wanted.update(range(max_owned + 1, total + 1))
+    return sorted(wanted)
 
 
 class MissingVolumeDetector:
@@ -38,18 +65,19 @@ class MissingVolumeDetector:
                 mm.enabled,
                 mm.last_checked,
                 mm.search_sources,
-                mm.auto_download_enabled
+                mm.auto_download_enabled,
+                (SELECT MAX(v.volume_number) FROM volumes v WHERE v.series_id = s.id) AS max_volume,
+                s.is_oneshot
             FROM series s
             JOIN libraries l ON s.library_id = l.id
             JOIN missing_volume_monitor mm ON s.id = mm.series_id
-            WHERE s.missing_volumes != '[]'
-            AND mm.enabled = 1
+            WHERE mm.enabled = 1
             ORDER BY s.title
         ''')
         
         series_list = []
         for row in cursor.fetchall():
-            missing_vols = json.loads(row[4]) if row[4] else []
+            missing_vols = volumes_to_search(row[4], row[13], row[5], bool(row[14]))
             
             if missing_vols:
                 series_list.append({
@@ -210,7 +238,7 @@ class MissingVolumeDetector:
             conn.close()
             return True
         except Exception as e:
-            print(f"Erreur création monitor: {e}")
+            logger.exception(f"Erreur création monitor: {e}")
             conn.close()
             return False
     
@@ -240,7 +268,7 @@ class MissingVolumeDetector:
             conn.close()
             return True
         except Exception as e:
-            print(f"Erreur update last_checked: {e}")
+            logger.exception(f"Erreur update last_checked: {e}")
             conn.close()
             return False
     

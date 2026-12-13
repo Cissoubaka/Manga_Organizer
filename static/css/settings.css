@@ -162,3 +162,32 @@
     cursor: pointer;
 }
 .color-text { width: 92px !important; font-family: var(--mono); font-size: 0.82rem !important; }
+
+/* Version de l'application, sous le menu des sections */
+.app-version {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 18px;
+    padding: 14px 12px 0;
+    border-top: 1px solid var(--border);
+    font-size: 0.8rem;
+    color: var(--text-faint);
+}
+.app-version .mono { color: var(--text-muted); font-size: 0.82rem; }
+.app-version a { margin-top: 4px; color: var(--text-muted); }
+.app-version a:hover { color: var(--accent-text); }
+
+/* Journalisation : choix du niveau */
+.log-level-option {
+    align-items: flex-start;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+}
+.log-level-option:has(input:checked) { border-color: rgba(139, 124, 246, 0.5); background: var(--accent-soft); }
+.log-level-option input { margin-top: 3px; }
+.log-level-option span { display: flex; flex-direction: column; gap: 2px; }
+.log-level-option small { color: var(--text-muted); font-weight: 400; }

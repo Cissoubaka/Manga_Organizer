@@ -45,6 +45,7 @@ Application web pour gérer une collection de mangas numériques : inventaire de
 **Administration**
 - Comptes utilisateurs avec rôle administrateur
 - Journal d'audit : tableau de bord, alertes, exports CSV, JSON et PDF
+- Logs techniques consultables dans l'interface (filtres, recherche, suivi en direct, téléchargement), niveau normal ou détaillé
 - Identifiants des services tiers chiffrés sur le disque
 
 ## Formats pris en charge
@@ -104,6 +105,7 @@ Les variables d'environnement sont décrites dans [`.env.example`](.env.example)
 | `TRUST_PROXY` | Nombre de reverse proxys devant l'application | `0` |
 | `SESSION_COOKIE_SECURE` | `true` si l'application est servie en HTTPS | `false` |
 | `AMULE_HOST` | Adresse de la machine qui exécute aMule | `host.docker.internal` |
+| `LOG_LEVEL` | Niveau des logs (`INFO` ou `DEBUG`) tant qu'il n'a pas été choisi dans Configuration | `INFO` |
 
 Les services externes se configurent dans l'application, page **Configuration** :
 
@@ -112,6 +114,8 @@ Les services externes se configurent dans l'application, page **Configuration** 
 - **aMule / eMule** : hôte, port EC (4712 par défaut), mot de passe EC. Côté aMule, activez le serveur EC et les connexions externes.
 
 L'import programmé et la surveillance des volumes se configurent sur les pages **Import** et **Surveillance**.
+
+Les logs techniques sont écrits dans `data/logs/app.log` (5 Mo par fichier, 5 archives) et sur la sortie standard (`docker logs`). La page **Logs** du menu Administration permet de les consulter et de les télécharger ; le niveau **Détaillé** (onglet Journalisation de la page Configuration) ajoute chaque requête et chaque appel à MangaBaka, Prowlarr et qBittorrent, pour le dépannage. Clés d'API et mots de passe sont masqués.
 
 ## Technologies
 

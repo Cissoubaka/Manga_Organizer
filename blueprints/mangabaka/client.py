@@ -69,7 +69,10 @@ class MangaBakaClient:
         for attempt in range(3):
             self._throttle(kind)
             try:
+                started = time.monotonic()
                 response = self.session.get(f'{API_BASE}{path}', params=params, timeout=self.timeout)
+                logger.debug(f"MangaBaka GET {path} {params or ''} : HTTP {response.status_code} "
+                             f"en {(time.monotonic() - started) * 1000:.0f} ms")
             except (requests.ConnectionError, requests.Timeout) as e:
                 # Coupure réseau passagère : nouvel essai après une courte pause
                 network_errors += 1

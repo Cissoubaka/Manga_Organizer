@@ -163,7 +163,36 @@ function showMessage(message, type = 'info', duration = 3000) {
  * Affiche le menu utilisateur dans le header
  * @param {Object} user - Objet utilisateur avec propriété 'username'
  */
+function setupSidebarToggle() {
+    const toggle = document.getElementById('sidebar-toggle')
+    if (!toggle || toggle.dataset.bound) return
+    toggle.dataset.bound = '1'
+    const root = document.documentElement
+    const links = document.querySelectorAll('.sidebar .nav-link[data-label]')
+
+    function apply(collapsed) {
+        root.classList.toggle('sidebar-collapsed', collapsed)
+        const label = collapsed ? 'Déplier le menu' : 'Réduire le menu'
+        toggle.title = label
+        toggle.setAttribute('aria-label', label)
+        toggle.setAttribute('aria-expanded', String(!collapsed))
+        // Infobulle avec le nom de la page quand seul l'icône est visible
+        links.forEach(link => {
+            if (collapsed) link.title = link.dataset.label
+            else link.removeAttribute('title')
+        })
+    }
+
+    apply(root.classList.contains('sidebar-collapsed'))
+    toggle.addEventListener('click', () => {
+        const collapsed = !root.classList.contains('sidebar-collapsed')
+        apply(collapsed)
+        document.cookie = `sidebar=${collapsed ? 'collapsed' : 'expanded'}; path=/; max-age=31536000; SameSite=Lax`
+    })
+}
+
 function showUserMenu() {
+    setupSidebarToggle()
     const logoutBtn = document.getElementById('logout-btn')
     if (logoutBtn && !logoutBtn.dataset.bound) {
         logoutBtn.dataset.bound = '1'

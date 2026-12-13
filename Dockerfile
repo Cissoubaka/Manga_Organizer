@@ -38,6 +38,9 @@ RUN chmod +x docker-entrypoint.sh && mkdir -p data/covers
 EXPOSE 5000
 
 # Définir les variables d'environnement
-ENV PYTHONUNBUFFERED=1
+# APP_VERSION : tag git transmis par le workflow de publication (affiché dans Configuration)
+ARG APP_VERSION=dev
+ENV PYTHONUNBUFFERED=1 \
+    APP_VERSION=${APP_VERSION}
 
 ENTRYPOINT ["./docker-entrypoint.sh"]

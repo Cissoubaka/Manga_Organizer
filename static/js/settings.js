@@ -313,6 +313,40 @@ function switchTab(tabName) {
         initBadgeColorPickers();
     } else if (tabName === 'monitoring') {
         loadMonitoringConfig();
+    } else if (tabName === 'logging') {
+        loadLogLevel();
+    }
+}
+
+// ===== JOURNALISATION =====
+async function loadLogLevel() {
+    try {
+        const response = await fetch('/api/logs/level');
+        const data = await response.json();
+        if (!data.success) throw new Error(data.error || 'Erreur');
+        document.querySelectorAll('input[name="logLevel"]').forEach(radio => {
+            radio.checked = radio.value === data.level;
+        });
+    } catch (error) {
+        showSettingsMessage('loggingMessage', 'Impossible de lire le niveau : ' + error.message, 'error');
+    }
+}
+
+async function saveLogLevel() {
+    const selected = document.querySelector('input[name="logLevel"]:checked');
+    if (!selected) return;
+    try {
+        const response = await fetch('/api/logs/level', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ level: selected.value })
+        });
+        const data = await response.json();
+        if (!data.success) throw new Error(data.error || 'Erreur');
+        showSettingsMessage('loggingMessage',
+            data.level === 'DEBUG' ? 'Journal détaillé activé' : 'Journal normal activé', 'success');
+    } catch (error) {
+        showSettingsMessage('loggingMessage', 'Erreur : ' + error.message, 'error');
     }
 }
 

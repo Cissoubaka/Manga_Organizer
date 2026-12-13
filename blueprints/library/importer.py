@@ -17,6 +17,9 @@ from flask import current_app
 import database
 from security_utils import is_within, is_safe_component
 from .scanner import LibraryScanner, SUPPORTED_EXTENSIONS
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 OLD_FILES_DIR = '_old_files'
@@ -80,7 +83,7 @@ def cleanup_empty_directories(base_path):
                 os.rmdir(root)
                 deleted_count += 1
         except OSError as e:
-            print(f"Impossible de supprimer {root}: {e}")
+            logger.warning(f"Impossible de supprimer {root}: {e}")
     return deleted_count
 
 
@@ -273,7 +276,7 @@ def _import_one(db_path, scanner, file_data, import_base, old_files_dir, doublon
             try:
                 shutil.move(dst, src)
             except OSError as e:
-                print(f"⚠️ Impossible de remettre {dst} à sa place ({src}): {e}")
+                logger.warning(f"Impossible de remettre {dst} à sa place ({src}): {e}")
         raise
     finally:
         conn.close()
@@ -349,7 +352,7 @@ def run_import(files_to_import, import_base_path, operation_type='manual_import'
     update_import_operation(operation_id, 'completed', counts['imported'], counts['replaced'],
                             counts['skipped'], counts['failed'])
 
-    print(f"✓ Import ({operation_type}) : {counts['imported']} importé(s), "
+    logger.info(f"Import ({operation_type}) : {counts['imported']} importé(s), "
           f"{counts['replaced']} remplacé(s), {counts['skipped']} ignoré(s), "
           f"{counts['failed']} erreur(s)")
 

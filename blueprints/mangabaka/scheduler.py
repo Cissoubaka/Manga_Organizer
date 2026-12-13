@@ -31,7 +31,7 @@ class RefreshScheduler:
         self.scheduler.add_job(self.run, 'cron', hour=REFRESH_HOUR, minute=REFRESH_MINUTE,
                                id='mangabaka_refresh', max_instances=1, coalesce=True)
         self.scheduler.start()
-        print(f"✓ Mise à jour MangaBaka des séries en cours programmée chaque jour à "
+        logger.info(f"Mise à jour MangaBaka des séries en cours programmée chaque jour à "
               f"{REFRESH_HOUR:02d}:{REFRESH_MINUTE:02d}")
 
     def run(self):

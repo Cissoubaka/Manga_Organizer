@@ -244,7 +244,7 @@ class LibraryScanner:
                 return len(list(book.get_items_of_type(ebooklib.ITEM_DOCUMENT)))
 
         except Exception as e:
-            print(f"Erreur lecture {filepath}: {e}")
+            logger.warning(f"Erreur lecture {filepath}: {e}")
             return 0
 
         return 0
@@ -286,7 +286,7 @@ class LibraryScanner:
             library_path: Chemin du répertoire à scanner
             auto_enrich: Obsolète (toujours False). L'enrichissement se fait via un bouton séparé
         """
-        print(f"\n📂 Scan du répertoire: {library_path}")
+        logger.info(f"Scan du répertoire: {library_path}")
 
         # Vérifier que le chemin existe et est bien un répertoire
         if not os.path.exists(library_path):
@@ -345,7 +345,7 @@ class LibraryScanner:
                                 'file_size': os.path.getsize(filepath)
                             })
                 except (PermissionError, OSError) as e:
-                    print(f"⚠️  Impossible d'accéder à la série '{series_title}' ('{item_path}'): {str(e)}")
+                    logger.warning(f"Impossible d'accéder à la série '{series_title}' ('{item_path}'): {str(e)}")
                     unreadable.add(series_title)
                     continue
             
@@ -376,7 +376,7 @@ class LibraryScanner:
                         'file_size': os.path.getsize(item_path)
                     })
 
-        print(f"✓ {len(series_data)} séries détectées")
+        logger.info(f"{len(series_data)} séries détectées")
 
         # Insérer/mettre à jour dans la base de données
         conn = database.connect(self.db_path, timeout=30.0)
@@ -466,7 +466,7 @@ class LibraryScanner:
                         ))
                     except Exception as vol_error:
                         # Log l'erreur mais continue avec les autres volumes
-                        print(f"    ⚠️  Erreur sur volume {volume.get('filename', '?')}: {vol_error}")
+                        logger.warning(f"Erreur sur volume {volume.get('filename', '?')}: {vol_error}")
                         continue
 
                 # Statistiques : même calcul qu'après un import ou un scan de série
@@ -478,19 +478,19 @@ class LibraryScanner:
 
                 # Affichage sécurisé avec gestion des caractères spéciaux
                 try:
-                    print(f"  ✓ {series_title}: {total_volumes} volumes")
+                    logger.debug(f"{series_title}: {total_volumes} volumes")
                 except UnicodeEncodeError:
                     # Si le print échoue à cause de l'encodage, essayer en ASCII
                     safe_title = series_title.encode('ascii', 'ignore').decode('ascii')
-                    print(f"  ✓ {safe_title}: {total_volumes} volumes")
+                    logger.debug(f"{safe_title}: {total_volumes} volumes")
                 
             except Exception as series_error:
                 # Annuler la série en erreur (sans perdre les séries déjà validées)
                 conn.rollback()
                 try:
-                    print(f"  ⚠️  Erreur sur série '{series_title}': {series_error}")
+                    logger.error(f"Erreur sur série '{series_title}': {series_error}")
                 except UnicodeEncodeError:
-                    print(f"  ⚠️  Erreur sur une série: {series_error}")
+                    logger.exception(f"Erreur sur une série: {series_error}")
                 continue
 
         # ===== FIX: Supprimer les séries qui ne sont plus sur le disque =====
@@ -510,9 +510,9 @@ class LibraryScanner:
             series_id = series_in_db[orphaned_title]
             try:
                 cursor.execute('DELETE FROM series WHERE id = ?', (series_id,))
-                print(f"  🗑️  Série supprimée (répertoire absent): {orphaned_title}")
+                logger.info(f"Série supprimée (répertoire absent): {orphaned_title}")
             except Exception as e:
-                print(f"  ⚠️  Erreur lors de la suppression de '{orphaned_title}': {e}")
+                logger.exception(f"Erreur lors de la suppression de '{orphaned_title}': {e}")
         # ====================================================================
 
         # Mettre à jour la date de scan de la bibliothèque
@@ -526,7 +526,7 @@ class LibraryScanner:
 
         conn.close()
 
-        print(f"✓ Nombre de pages réutilisé pour {reused_total} fichier(s) inchangé(s)")
+        logger.info(f"Nombre de pages réutilisé pour {reused_total} fichier(s) inchangé(s)")
         return len(series_data)
     
     def scan_single_series(self, series_id):
@@ -556,7 +556,7 @@ class LibraryScanner:
         # Vérifier si c'est un one-shot - si oui, ne pas scanner
         if is_oneshot:
             conn.close()
-            print(f"⏭️  Série one-shot, pas de scan des volumes: {series_title}")
+            logger.info(f"Série one-shot, pas de scan des volumes: {series_title}")
             return 0
         
         # Vérifier que le chemin existe
@@ -564,7 +564,7 @@ class LibraryScanner:
             conn.close()
             raise Exception(f"Le répertoire de la série n'existe pas: {series_path}")
         
-        print(f"\n📂 Scan de la série: {series_title}")
+        logger.info(f"Scan de la série: {series_title}")
         
         # Extensions supportées
         supported_extensions = SUPPORTED_EXTENSIONS
@@ -628,7 +628,7 @@ class LibraryScanner:
                     parsed['format']
                 ))
             except Exception as e:
-                print(f"⚠️  Erreur lors du traitement de {volume['filename']}: {e}")
+                logger.exception(f"Erreur lors du traitement de {volume['filename']}: {e}")
                 continue
         
         conn.commit()
@@ -639,7 +639,7 @@ class LibraryScanner:
         conn.commit()
         conn.close()
         
-        print(f"✓ {series_title}: {len(volumes_data)} volumes")
+        logger.info(f"{series_title}: {len(volumes_data)} volumes")
         
         return len(volumes_data)
         

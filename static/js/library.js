@@ -597,6 +597,7 @@ async function viewSeries(seriesId) {
                 <div class="series-detail-info">
                     <div class="text-faint" style="font-size: 0.8rem">${escapeHtml(data.library.name || '')}</div>
                     <h2 class="series-detail-title">${escapeHtml(data.title)}</h2>
+                    ${data.path ? `<div class="series-detail-path" title="Chemin du dossier de la série">${escapeHtml(data.path)}</div>` : ''}
                     ${tags.trim() ? `<div class="series-detail-tags">${tags}</div>` : ''}
                     <dl class="meta-grid">
                         ${metaItems.map(([label, value, wide]) => `
@@ -777,7 +778,7 @@ async function searchMissingVolume(seriesTitle, volumeNumber) {
         const data = await response.json();
 
         if (data.results && data.results.length > 0) {
-            displaySearchResults(seriesTitle, volumeNumber, data.results);
+            displayVolumeSearchResults(seriesTitle, volumeNumber, data.results);
         } else {
             searchModalBody.innerHTML = `
                 <div class="search-header">
@@ -799,7 +800,7 @@ async function searchMissingVolume(seriesTitle, volumeNumber) {
     }
 }
 
-function displaySearchResults(seriesTitle, volumeNumber, results) {
+function displayVolumeSearchResults(seriesTitle, volumeNumber, results) {
     const searchModalBody = document.getElementById('search-modal-body');
 
     const cards = results.map(result => {
@@ -1394,6 +1395,9 @@ if (libraryId) {
         loadLibraryInfo();
         loadLibraryData();
         resumeLibraryTask();
+        // Lien direct vers une série (?series=ID), ex. depuis la Surveillance
+        const seriesParam = parseInt(new URLSearchParams(window.location.search).get('series'));
+        if (seriesParam) viewSeries(seriesParam);
     });
 }
 function safeUrl(url) {

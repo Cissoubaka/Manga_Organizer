@@ -7,6 +7,9 @@ import sqlite3
 
 import database
 from flask import current_app
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def init_import_history_table():
@@ -62,7 +65,7 @@ def init_import_history_table():
         conn.close()
         return True
     except Exception as e:
-        print(f"Erreur lors de la création de la table d'historique: {e}")
+        logger.exception(f"Erreur lors de la création de la table d'historique: {e}")
         return False
 
 
@@ -82,7 +85,7 @@ def log_import_operation(operation_id, operation_type, import_path, status='star
         conn.commit()
         return True
     except Exception as e:
-        print(f"Erreur lors de l'enregistrement de l'opération: {e}")
+        logger.exception(f"Erreur lors de l'enregistrement de l'opération: {e}")
         return False
     finally:
         if conn:
@@ -105,7 +108,7 @@ def log_import_file(operation_id, filename, source_path, destination_path, serie
         conn.commit()
         return True
     except Exception as e:
-        print(f"Erreur lors de l'enregistrement du fichier: {e}")
+        logger.exception(f"Erreur lors de l'enregistrement du fichier: {e}")
         return False
     finally:
         if conn:
@@ -129,7 +132,7 @@ def update_import_operation(operation_id, status, imported_count, replaced_count
         conn.commit()
         return True
     except Exception as e:
-        print(f"Erreur lors de la mise à jour de l'opération: {e}")
+        logger.exception(f"Erreur lors de la mise à jour de l'opération: {e}")
         return False
     finally:
         if conn:
@@ -153,7 +156,7 @@ def get_import_history(limit=50):
         history = [dict(row) for row in cursor.fetchall()]
         return history
     except Exception as e:
-        print(f"Erreur lors de la récupération de l'historique: {e}")
+        logger.exception(f"Erreur lors de la récupération de l'historique: {e}")
         return []
     finally:
         if conn:
@@ -184,7 +187,7 @@ def get_operation_details(operation_id):
         
         return {'operation': operation, 'files': files}
     except Exception as e:
-        print(f"Erreur lors de la récupération des détails: {e}")
+        logger.exception(f"Erreur lors de la récupération des détails: {e}")
         return None
     finally:
         if conn:

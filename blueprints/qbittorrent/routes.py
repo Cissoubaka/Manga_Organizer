@@ -97,7 +97,9 @@ def create_qbittorrent_session(config):
                                 data={'username': username, 'password': password},
                                 headers={'Referer': base_url}, timeout=5)
         # qBittorrent répond 200 avec le corps « Fails. » si les identifiants sont faux
+        logger.debug(f"qBittorrent connexion : HTTP {response.status_code} « {response.text.strip()[:50]} »")
         if response.status_code != 200 or response.text.strip() != 'Ok.':
+            logger.warning(f"qBittorrent a refusé les identifiants (HTTP {response.status_code})")
             return None, base_url, 'Identifiants qBittorrent refusés'
 
     return session, base_url, None
@@ -127,6 +129,8 @@ def add_torrent_to_qbittorrent(torrent_url, category=None, tags=None, config=Non
     if tags:
         payload['tags'] = ','.join(tags)
 
+    logger.debug(f"Envoi vers qBittorrent ({'magnet' if torrent_url.startswith('magnet:') else 'fichier .torrent'}), "
+                 f"catégorie « {category or 'aucune'} », tags « {payload.get('tags', '')} »")
     files = None
     if torrent_url.startswith('magnet:'):
         payload['urls'] = torrent_url
@@ -153,9 +157,12 @@ def add_torrent_to_qbittorrent(torrent_url, category=None, tags=None, config=Non
                         if len(content) > MAX_TORRENT_SIZE:
                             return False, 'Fichier torrent trop volumineux'
                     files = {'torrents': ('torrent.torrent', content, 'application/x-bittorrent')}
+                    logger.debug(f"Fichier .torrent téléchargé ({len(content)} octets)")
         except requests.exceptions.Timeout:
+            logger.warning("Timeout lors du téléchargement du fichier .torrent")
             return False, 'Timeout lors du téléchargement du torrent'
         except requests.exceptions.RequestException as e:
+            logger.warning(f"Téléchargement du fichier .torrent impossible : {e}")
             return False, f'Impossible de télécharger le torrent : {e}'
 
     try:
@@ -165,11 +172,19 @@ def add_torrent_to_qbittorrent(torrent_url, category=None, tags=None, config=Non
         response = session.post(f"{base_url}/api/v2/torrents/add", data=payload,
                                 files=files, headers={'Referer': base_url}, timeout=15)
     except requests.exceptions.Timeout:
+        logger.warning("Timeout : qBittorrent ne répond pas")
         return False, 'Timeout: impossible de se connecter à qBittorrent'
-    except requests.exceptions.RequestException:
+    except requests.exceptions.RequestException as e:
+        logger.warning(f"Connexion à qBittorrent impossible : {e}")
         return False, 'Impossible de se connecter à qBittorrent'
 
-    return _interpret_add_response(response)
+    logger.debug(f"qBittorrent torrents/add : HTTP {response.status_code} « {response.text.strip()[:300]} »")
+    success, message = _interpret_add_response(response)
+    if success:
+        logger.info(f"Torrent envoyé à qBittorrent (catégorie « {category or 'aucune'} »)")
+    else:
+        logger.warning(f"Envoi à qBittorrent refusé : {message}")
+    return success, message
 
 
 def _interpret_add_response(response):

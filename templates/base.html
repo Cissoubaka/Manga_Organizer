@@ -17,16 +17,17 @@
         ('/settings', 'sliders', 'Configuration', []),
         ('/users', 'users', 'Utilisateurs', []),
         ('/audit/dashboard', 'shield', 'Journal d\'audit', ['/audit/']),
+        ('/logs', 'logs', 'Logs', []),
     ]),
 ] -%}
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr"{% if request.cookies.get('sidebar') == 'collapsed' %} class="sidebar-collapsed"{% endif %}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}{% endblock %} · Manga Organizer</title>
-    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    {% include '_head_icons.html' %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
     {% block styles %}{% endblock %}
     <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
@@ -35,10 +36,13 @@
     {% include '_icons.html' %}
     <div class="app">
         <aside class="sidebar">
-            <a href="/" class="sidebar-brand">
-                {{ icon('logo', 'icon brand-icon') }}
-                <span>Manga Organizer</span>
-            </a>
+            <div class="sidebar-top">
+                <a href="/" class="sidebar-brand" title="Manga Organizer">
+                    <img class="brand-logo" src="{{ url_for('static', filename='icons/favicon.svg') }}" alt="">
+                    <span>Manga Organizer</span>
+                </a>
+                <button class="icon-btn sidebar-toggle" id="sidebar-toggle" type="button" title="Réduire le menu" aria-label="Réduire le menu" aria-expanded="true">{{ icon('sidebar') }}</button>
+            </div>
             <nav class="sidebar-nav">
                 {% for group, links in nav_groups %}
                 {% if group != 'Administration' or current_user.is_admin %}
@@ -47,7 +51,7 @@
                     {% for href, ico, label, prefixes in links %}
                     {% set nav = namespace(active=request.path == href) %}
                     {% for prefix in prefixes %}{% if request.path.startswith(prefix) %}{% set nav.active = true %}{% endif %}{% endfor %}
-                    <a href="{{ href }}" class="nav-link{% if nav.active %} active{% endif %}"{% if nav.active %} aria-current="page"{% endif %}>
+                    <a href="{{ href }}" class="nav-link{% if nav.active %} active{% endif %}" data-label="{{ label }}"{% if nav.active %} aria-current="page"{% endif %}>
                         {{ icon(ico) }}<span>{{ label }}</span>
                     </a>
                     {% endfor %}
@@ -57,7 +61,7 @@
             </nav>
             {% if current_user.is_authenticated %}
             <div class="sidebar-user" id="sidebar-user">
-                <div class="avatar">{{ current_user.username[:1]|upper }}</div>
+                <div class="avatar" title="{{ current_user.username }}">{{ current_user.username[:1]|upper }}</div>
                 <div class="sidebar-user-info">
                     <div class="sidebar-user-name">{{ current_user.username }}</div>
                     <div class="sidebar-user-role">{{ 'Administrateur' if current_user.is_admin else 'Utilisateur' }}</div>

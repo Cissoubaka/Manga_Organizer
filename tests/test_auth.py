@@ -106,7 +106,7 @@ def test_export_audit_inclut_toute_la_journee_de_fin():
 
 
 PAGES = ['/', '/import', '/transfer', '/mangabaka', '/search', '/discover', '/missing-monitor',
-         '/settings', '/users', '/audit/dashboard', '/audit/monitor', '/audit/export',
+         '/settings', '/users', '/audit/dashboard', '/audit/monitor', '/audit/export', '/logs',
          '/auth/change-password']
 
 
@@ -124,3 +124,14 @@ def test_menu_administration_reserve_aux_admins(admin, reader):
     html = reader.get('/').data.decode()
     assert 'href="/transfer"' in html
     assert 'href="/users"' not in html and 'href="/settings"' not in html
+
+
+def test_version_affichee_dans_la_configuration(admin, monkeypatch):
+    import version
+    monkeypatch.setenv('APP_VERSION', 'v9.8.7')
+    version.get_version.cache_clear()
+    try:
+        assert version.get_version() == '9.8.7'
+    finally:
+        version.get_version.cache_clear()
+    assert 'id="app-version"' in admin.get('/settings').data.decode()

@@ -139,25 +139,36 @@ small, .text-muted { color: var(--text-muted); }
     overflow-y: auto;
 }
 
+/* Logo puis bouton de repli en colonne : le bouton garde la même place,
+   menu déplié ou réduit */
+.sidebar-top {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+.sidebar-top .sidebar-toggle { margin-left: 5px; }
+
 .sidebar-brand {
+    align-self: stretch;
+    min-width: 0;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 4px 10px 18px;
+    gap: 9px;
+    padding: 4px 0 4px 6px;
     color: var(--text);
     font-weight: 700;
-    font-size: 1.05rem;
+    font-size: 1rem;
+    white-space: nowrap;
     letter-spacing: -0.01em;
 }
 .sidebar-brand:hover { text-decoration: none; }
-.brand-icon {
+.brand-logo {
     width: 30px;
     height: 30px;
-    padding: 6px;
-    border-radius: 8px;
-    color: #fff;
-    background: linear-gradient(135deg, var(--accent), #6d5be8);
-    stroke-width: 2;
+    flex-shrink: 0;
+    display: block;
 }
 
 .sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 18px; }
@@ -223,6 +234,24 @@ small, .text-muted { color: var(--text-muted); }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); }
 
 .main { min-width: 0; display: flex; flex-direction: column; }
+
+/* Menu replié : seules les icônes restent visibles */
+.sidebar-collapsed { --sidebar-width: 66px; }
+.sidebar-collapsed .sidebar { overflow-x: hidden; }
+.sidebar-collapsed .sidebar-brand span,
+.sidebar-collapsed .nav-link span,
+.sidebar-collapsed .sidebar-user-info { display: none; }
+.sidebar-collapsed .sidebar-nav { gap: 10px; }
+.sidebar-collapsed .nav-group-title {
+    height: 1px;
+    margin: 0 8px 8px;
+    padding: 0;
+    overflow: hidden;
+    background: var(--border);
+}
+.sidebar-collapsed .nav-group:first-child .nav-group-title { display: none; }
+.sidebar-collapsed .nav-link { justify-content: center; padding: 10px 0; }
+.sidebar-collapsed .sidebar-user { flex-direction: column; padding: 12px 0 4px; }
 
 .page-header {
     position: sticky;
@@ -835,7 +864,7 @@ html:has(.modal.active, .modal.show, .modal.open) { overflow: hidden; }
     box-shadow: var(--shadow-lg);
 }
 .auth-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
-.auth-brand .brand-icon { width: 40px; height: 40px; padding: 8px; border-radius: 10px; }
+.auth-brand .brand-logo { width: 44px; height: 44px; }
 .auth-brand h1 { font-size: 1.25rem; }
 .auth-brand p { color: var(--text-muted); font-size: 0.88rem; }
 

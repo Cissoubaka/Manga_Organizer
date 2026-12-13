@@ -19,6 +19,8 @@ LOG_DIR.mkdir(parents=True, exist_ok=True)
 # Configurer le logger d'audit
 audit_logger = logging.getLogger('audit')
 audit_logger.setLevel(logging.INFO)
+# Le journal d'audit a son propre fichier : pas de copie dans le journal technique
+audit_logger.propagate = False
 
 # Créer un handler qui écrit dans un fichier JSON
 log_file = LOG_DIR / 'audit.log'

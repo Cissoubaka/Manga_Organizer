@@ -258,25 +258,32 @@ async function toggleLibrarySelection(libraryId) {
     }
 }
 
+// Choix de suivi faits sur cette page ({id série: 0|1}) : réappliqués à chaque
+// chargement, pour qu'une réponse lue avant l'enregistrement ne les annule pas
+const monitorChoices = new Map();
+let seriesLoadToken = 0;
+
 async function loadSeriesForSelectedLibraries() {
+    // Seul le dernier chargement lancé met la liste à jour
+    const token = ++seriesLoadToken;
     if (selectedLibraries.length === 0) {
         currentSeriesData = [];
         filterSeries();
         return;
     }
-    
+
     try {
-        let allSeries = [];
-        
-        for (const libraryId of selectedLibraries) {
-            const response = await fetch(`/api/missing-monitor/libraries/${libraryId}/series`);
-            const data = await response.json();
-            
-            if (data.success) {
-                allSeries = allSeries.concat(data.series);
-            }
-        }
-        
+        const responses = await Promise.all(selectedLibraries.map(libraryId =>
+            fetch(`/api/missing-monitor/libraries/${libraryId}/series`).then(r => r.json())));
+        if (token !== seriesLoadToken) return;
+
+        const allSeries = [];
+        responses.forEach(data => {
+            if (data.success) allSeries.push(...data.series);
+        });
+        allSeries.forEach(s => {
+            if (monitorChoices.has(s.id)) s.enabled = monitorChoices.get(s.id);
+        });
         currentSeriesData = allSeries;
         filterSeries();
     } catch (error) {
@@ -306,17 +313,14 @@ function filterSeries() {
         );
     }
     
-    // Filtre par statut (manquant/complète)
+    // Filtre par état : volumes manquants (trous + volumes annoncés par
+    // MangaBaka après le dernier possédé), complètes, ou parution en cours
     if (statusFilter === 'missing') {
-        filtered = filtered.filter(s => 
-            s.mangabaka_status && 
-            s.mangabaka_status.toLowerCase().startsWith('termin')
-        );
-    } else if (statusFilter === 'incomplete') {
-        filtered = filtered.filter(s => 
-            s.mangabaka_status && 
-            !s.mangabaka_status.toLowerCase().startsWith('termin')
-        );
+        filtered = filtered.filter(s => missingVolumesOf(s).length > 0);
+    } else if (statusFilter === 'complete') {
+        filtered = filtered.filter(s => missingVolumesOf(s).length === 0);
+    } else if (statusFilter === 'ongoing') {
+        filtered = filtered.filter(s => (s.mangabaka_status || '').toLowerCase() === 'en cours');
     }
     
     // Filtre par statut monitored
@@ -348,8 +352,36 @@ function filterByMonitoredStatus(status) {
     filterSeries();
 }
 
+// Fiche de la série dans une fenêtre, sans quitter la page (Ctrl/clic milieu :
+// le lien ouvre la bibliothèque dans un nouvel onglet)
+function openSeriesSheet(event, seriesId) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return true;
+    event.preventDefault();
+    viewSeries(seriesId);
+    return false;
+}
+
+// À la fermeture de la fiche, rafraîchir la liste (volumes, scan, one-shot…)
+const closeSeriesSheet = closeModal;
+closeModal = function () {
+    closeSeriesSheet();
+    loadSeriesForSelectedLibraries();
+};
+
+function missingVolumesOf(series) {
+    let missing = series.missing_volumes;
+    if (typeof missing === 'string') {
+        try {
+            missing = JSON.parse(missing);
+        } catch (e) {
+            missing = [];
+        }
+    }
+    return Array.isArray(missing) ? missing : [];
+}
+
 function displaySeriesGrid(series) {
-    const grid = document.getElementById('series-grid');
+    const grid = document.getElementById('monitor-series-list');
     
     if (series.length === 0) {
         grid.innerHTML = '<p class="no-data">Aucune série trouvée</p>';
@@ -357,18 +389,9 @@ function displaySeriesGrid(series) {
     }
     
     grid.innerHTML = series.map(s => {
-        // Parser missing_volumes si c'est une chaîne JSON
-        let missingVols = s.missing_volumes;
-        if (typeof missingVols === 'string') {
-            try {
-                missingVols = JSON.parse(missingVols);
-            } catch (e) {
-                missingVols = [];
-            }
-        }
-        
-        const missingVolsStr = Array.isArray(missingVols) ? missingVols.join(', ') : '';
-        const missingCount = Array.isArray(missingVols) ? missingVols.length : 0;
+        const missingVols = missingVolumesOf(s);
+        const missingVolsStr = missingVols.join(', ');
+        const missingCount = missingVols.length;
         const isMonitored = s.enabled !== 0; // 0 = non suivi, 1 = suivi
         const volumes = s.mangabaka_total_volumes
             ? `${s.total_local} / ${s.mangabaka_total_volumes} volumes`
@@ -377,7 +400,8 @@ function displaySeriesGrid(series) {
         return `
             <div class="monitor-row${isMonitored ? '' : ' off'}">
                 <div class="monitor-row-info">
-                    <div class="series-title">${escapeHtml(s.title)}</div>
+                    <a class="series-title" href="/library/${Number(s.library_id)}?series=${Number(s.id)}"
+                       title="Ouvrir la fiche" onclick="return openSeriesSheet(event, ${Number(s.id)})">${escapeHtml(s.title)}</a>
                     <div class="series-info">
                         ${volumes}
                         ${missingCount > 0 ? ` · <span class="series-missing">${missingCount} manquant(s) : ${escapeHtml(missingVolsStr)}</span>` : ''}
@@ -396,19 +420,12 @@ function displaySeriesGrid(series) {
 async function configureSeriesMonitor(seriesId) {
     const series = currentSeriesData.find(s => s.id === seriesId);
     if (!series) return;
-    
-    // Déterminer le nouvel état (toggle)
-    const isCurrentlyMonitored = series.enabled !== 0; // 0 = non suivi
-    const newState = !isCurrentlyMonitored;
-    
-    // Message de confirmation
-    const action = newState ? 'activer' : 'désactiver';
-    const confirmed = confirm(`${newState ? '✅' : '❌'} ${action.charAt(0).toUpperCase() + action.slice(1)} la surveillance pour "${series.title}"?`);
-    
-    if (!confirmed) return;
-    
-    const autoDownload = true; // Activé par défaut
-    
+
+    // Bascule immédiate de l'interrupteur, annulée si l'enregistrement échoue
+    const previous = series.enabled;
+    const newState = series.enabled === 0;
+    setMonitorState(seriesId, newState ? 1 : 0);
+
     try {
         const response = await fetch(`/api/missing-monitor/series/${seriesId}/monitor`, {
             method: 'POST',
@@ -416,25 +433,26 @@ async function configureSeriesMonitor(seriesId) {
             body: JSON.stringify({
                 enabled: newState,
                 search_sources: ['prowlarr'],
-                auto_download_enabled: autoDownload
+                auto_download_enabled: true
             })
         });
-        
         const data = await response.json();
-        
-        if (data.success) {
-            showMessage(
-                `✅ Surveillance ${newState ? 'activée' : 'désactivée'} pour ${series.title}`, 
-                'success'
-            );
-            loadMonitoredSeries();
-        } else {
-            showMessage('Erreur: ' + data.error, 'error');
-        }
+        if (!data.success) throw new Error(data.error || `HTTP ${response.status}`);
+        showMessage(`Surveillance ${newState ? 'activée' : 'désactivée'} pour ${series.title}`, 'success');
+        loadStats();
     } catch (error) {
         console.error('Erreur:', error);
-        showMessage('Erreur de configuration', 'error');
+        setMonitorState(seriesId, previous);
+        showMessage('Erreur de configuration : ' + error.message, 'error');
     }
+}
+
+function setMonitorState(seriesId, enabled) {
+    monitorChoices.set(seriesId, enabled);
+    // La liste a pu être rechargée entre-temps : chercher la série à jour
+    const series = currentSeriesData.find(s => s.id === seriesId);
+    if (series) series.enabled = enabled;
+    filterSeries();
 }
 
 // ========== SEARCH ==========
@@ -840,10 +858,8 @@ async function runManualCheck() {
         const response = await fetch('/api/missing-monitor/run-check', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                search_enabled: true,
-                auto_download: false
-            })
+            // Envoi automatique : selon la configuration enregistrée
+            body: JSON.stringify({ search_enabled: true })
         });
         
         const data = await response.json();
@@ -864,7 +880,9 @@ async function runManualCheck() {
             `• ${stats.total_series} séries analysées\n` +
             `• ${stats.total_missing} volumes manquants trouvés\n` +
             `• ${stats.searches_performed} recherches effectuées\n` +
-            `• ${stats.results_found} résultats trouvés` +
+            `• ${stats.results_found} résultats trouvés\n` +
+            `• ${stats.downloads_sent || 0} envoi(s) au client de téléchargement` +
+            (stats.skipped_already_sent ? `\n• ${stats.skipped_already_sent} déjà envoyé(s) récemment` : '') +
             (errors ? `\n• ⚠️ ${errors} erreur(s) de recherche` : ''),
             errors ? 'warning' : 'success'
         );

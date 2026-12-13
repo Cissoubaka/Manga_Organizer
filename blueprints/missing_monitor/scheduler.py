@@ -151,11 +151,9 @@ class MissingVolumeScheduler:
 
 
 def log_stats(stats):
-    logger.info(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] Surveillance {stats.get('check_type')} : "
+    logger.info(f"Surveillance {stats.get('check_type')} : "
                 f"{stats.get('total_series')} séries, {stats.get('searches_performed')} recherches, "
                 f"{stats.get('downloads_sent')} téléchargements, {len(stats.get('errors', []))} erreurs")
-    print(f"✓ Surveillance {stats.get('check_type')} : {stats.get('searches_performed')} recherches, "
-          f"{stats.get('downloads_sent')} téléchargements")
 
 
 class MonitorManager:
@@ -191,9 +189,10 @@ class MonitorManager:
         success, msg = self.downloader.send_torrent_download(exact[0]['link'], title, vol_num)
         if success:
             stats['downloads_sent'] += 1
+            logger.info(f"{title} vol. {vol_num} : {msg}")
         else:
             stats['errors'].append(msg)
-        print(msg)
+            logger.warning(f"{title} vol. {vol_num} : {msg}")
 
     def run_missing_volume_check(self, search_enabled: bool = True,
                                  download_enabled: bool = False) -> Dict:
@@ -294,7 +293,7 @@ class MonitorManager:
                         continue
 
                     new_volume_num = current_max + 1
-                    print(f"✨ Nouveau volume détecté: {title} Vol {new_volume_num} (MangaBaka: {new_total})")
+                    logger.info(f"Nouveau volume détecté: {title} Vol {new_volume_num} (MangaBaka: {new_total})")
                     stats['new_volumes_found'] += 1
 
                     results = self.searcher.search_for_new_volumes(title, new_volume_num)

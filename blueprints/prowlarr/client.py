@@ -6,6 +6,7 @@ de construire l'URL et d'interroger l'API.
 import json
 import os
 import logging
+import time
 from urllib.parse import urlparse
 
 import requests
@@ -133,13 +134,20 @@ def raw_search(query, timeout=30, config=None):
     if not base_url:
         raise ValueError('Prowlarr non activé ou configuration incomplète')
 
+    params = search_params(config, query)
+    logger.debug(f"Recherche Prowlarr « {query} » (paramètres : {params})")
+    started = time.monotonic()
     response = requests.get(f"{base_url}/api/v1/search",
                             headers={'X-Api-Key': api_key},
-                            params=search_params(config, query), timeout=timeout)
+                            params=params, timeout=timeout)
+    elapsed = time.monotonic() - started
     if response.status_code != 200:
+        logger.warning(f"Prowlarr a répondu HTTP {response.status_code} pour « {query} » en {elapsed:.1f} s")
         raise RuntimeError(f'Erreur Prowlarr ({response.status_code}) : {response.text[:200]}')
     data = response.json()
-    return data if isinstance(data, list) else data.get('results', [])
+    results = data if isinstance(data, list) else data.get('results', [])
+    logger.info(f"Recherche Prowlarr « {query} » : {len(results)} résultat(s) en {elapsed:.1f} s")
+    return results
 
 
 def relevance_score(query, item_title):

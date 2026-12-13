@@ -12,8 +12,10 @@
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     gap: 10px;
 }
+/* library.css est aussi chargé (fiche des séries) : redéfinir ce qu'il change */
 .library-card {
     display: flex;
+    flex-direction: row;
     align-items: center;
     gap: 12px;
     padding: 12px 14px;
@@ -22,10 +24,10 @@
     border-radius: var(--radius);
     cursor: pointer;
 }
-.library-card:hover { border-color: var(--border-strong); }
+.library-card:hover { border-color: var(--border-strong); box-shadow: none; }
 .library-card.selected { border-color: rgba(139, 124, 246, 0.6); background: var(--accent-soft); }
 .library-card > span { display: flex; flex-direction: column; min-width: 0; }
-.library-name { font-weight: 600; }
+.library-name { font-size: inherit; font-weight: 600; color: inherit; }
 .library-info { font-size: 0.8rem; color: var(--text-faint); }
 
 /* ----- Séries ----- */
@@ -47,7 +49,8 @@
 .monitor-row:hover { background: var(--surface-2); }
 .monitor-row.off .series-title { color: var(--text-muted); }
 .monitor-row-info { flex: 1; min-width: 0; }
-.series-title { font-weight: 600; font-size: 0.92rem; }
+.series-title { display: block; font-weight: 600; font-size: 0.92rem; color: var(--text); text-decoration: none; }
+a.series-title:hover { color: var(--accent); text-decoration: underline; }
 .series-info { font-size: 0.8rem; color: var(--text-faint); }
 .series-missing { color: var(--warning); }
 

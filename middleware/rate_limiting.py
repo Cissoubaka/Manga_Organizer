@@ -12,6 +12,9 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 
 from paths import data_path, atomic_write_json
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Configuration
 RATE_LIMIT_STORAGE = Path(data_path('rate_limits'))
@@ -67,10 +70,10 @@ class IPBlocker:
 
             if entry['count'] >= MAX_FAILED_ATTEMPTS:
                 entry['blocked_until'] = (_utcnow() + timedelta(minutes=BLOCK_DURATION_MINUTES)).isoformat()
-                print(f"🚫 IP BLOCKED: {ip_address} for {BLOCK_DURATION_MINUTES} minutes")
+                logger.warning(f"IP BLOCKED: {ip_address} for {BLOCK_DURATION_MINUTES} minutes")
             else:
                 remaining = MAX_FAILED_ATTEMPTS - entry['count']
-                print(f"⚠️ Failed attempt #{entry['count']}/{MAX_FAILED_ATTEMPTS} from {ip_address} "
+                logger.warning(f"Failed attempt #{entry['count']}/{MAX_FAILED_ATTEMPTS} from {ip_address} "
                       f"({remaining} remaining)")
 
             IPBlocker._save_attempts(attempts)
@@ -128,7 +131,7 @@ class IPBlocker:
         with _attempts_lock:
             if FAILED_ATTEMPTS_FILE.exists():
                 atomic_write_json(FAILED_ATTEMPTS_FILE, {})
-        print("✓ All IP blocks cleared")
+        logger.info("All IP blocks cleared")
 
 
 def init_rate_limiter(app):
@@ -149,5 +152,5 @@ def init_rate_limiter(app):
         storage_uri="memory://",
         strategy="fixed-window"
     )
-    print(f"✓ Rate limiter initialisé ({', '.join(default_limits)})")
+    logger.info(f"Rate limiter initialisé ({', '.join(default_limits)})")
     return limiter

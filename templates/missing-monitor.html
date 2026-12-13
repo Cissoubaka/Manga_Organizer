@@ -1,6 +1,9 @@
 {% extends 'base.html' %}
 {% block title %}Surveillance{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/missing-monitor.css') }}">{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/library.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/missing-monitor.css') }}">
+{% endblock %}
 {% block page_title %}Surveillance{% endblock %}
 {% block subtitle %}Recherche automatique des volumes manquants de vos séries{% endblock %}
 {% block header_actions %}
@@ -61,7 +64,8 @@
             <select id="series-status-filter" class="filter-select" style="max-width: 220px">
                 <option value="all">Tous les états</option>
                 <option value="missing">Volumes manquants</option>
-                <option value="incomplete">À compléter</option>
+                <option value="complete">Complètes</option>
+                <option value="ongoing">Parution en cours</option>
             </select>
             <div class="segmented" role="group" aria-label="Surveillance">
                 <button type="button" id="filter-all-series" onclick="filterByMonitoredStatus('all')">Toutes</button>
@@ -70,7 +74,7 @@
             </div>
         </div>
 
-        <div class="monitor-list" id="series-grid">
+        <div class="monitor-list" id="monitor-series-list">
             <p class="no-data">Sélectionnez une bibliothèque pour voir ses séries</p>
         </div>
     </div>
@@ -128,6 +132,7 @@
 {% endblock %}
 
 {% block modals %}
+{% include '_series_modal.html' %}
 <div id="download-modal" class="modal">
     <div class="modal-content" style="max-width: 520px">
         <div class="modal-header">
@@ -166,5 +171,9 @@
 {% endblock %}
 
 {% block scripts %}
+{# Fiche des séries (viewSeries) : chargée avant missing-monitor.js, dont les
+   fonctions homonymes (addTorrentToQbittorrent…) restent celles de la page #}
+<script src="{{ url_for('static', filename='js/library.js') }}"></script>
+<script src="{{ url_for('static', filename='js/mangabaka.js') }}"></script>
 <script src="{{ url_for('static', filename='js/missing-monitor.js') }}"></script>
 {% endblock %}

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ "Mot de passe" if mode == "change" else "Connexion" }} · Manga Organizer</title>
-    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    {% include '_head_icons.html' %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
     <style>
         .auth-card .form-group { margin-bottom: 16px; }
@@ -32,7 +32,7 @@
     {% include '_icons.html' %}
     <main class="auth-card">
         <div class="auth-brand">
-            <svg class="icon brand-icon" aria-hidden="true"><use href="#i-logo"/></svg>
+            <img class="brand-logo" src="{{ url_for('static', filename='icons/favicon.svg') }}" alt="">
             <div>
                 <h1>Manga Organizer</h1>
                 <p>{{ "Changement du mot de passe" if mode == "change" else "Connectez-vous pour continuer" }}</p>

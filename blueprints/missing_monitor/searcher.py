@@ -3,6 +3,7 @@ Recherche de volumes manquants sur les sources configurées
 """
 import logging
 import re
+import unicodedata
 from typing import List, Dict, Optional
 
 from .request_throttler import RequestThrottler, SearchResultCache, SmartSearchOptimizer
@@ -20,20 +21,45 @@ def clean_series_name(name):
     return re.sub(r'\s+', ' ', cleaned).strip()
 
 
+def _name_key(name):
+    """Clé de comparaison d'un nom de série : sans accents, ponctuation ni casse"""
+    text = unicodedata.normalize('NFKD', name or '')
+    text = ''.join(c for c in text if not unicodedata.combining(c)).lower()
+    return ' '.join(re.findall(r'[a-z0-9]+', text))
+
+
+def parse_result(result_title):
+    """(nom de série, numéro de volume) détectés dans le titre d'un résultat.
+
+    Le volume vaut None pour un pack (« T01-10 », « T01 à T10 ») ou si aucun
+    numéro n'est trouvé. Les étiquettes d'équipe en tête (« [Team] ») sont ignorées.
+    """
+    from blueprints.library.scanner import LibraryScanner
+    title = re.sub(r'^(\s*[\[(][^\])]*[\])])+', '', result_title or '')
+    if re.search(r'\d+\s*(?:-|à|a|to)\s*T?\d+', title, re.IGNORECASE):
+        return _name_key(title), None
+    # Ajouter une fausse extension : parse_filename coupe après le dernier point
+    parsed = LibraryScanner.parse_filename(title + '.x')
+    return _name_key(parsed.get('title')), parsed.get('volume')
+
+
 def result_volume(result_title):
     """Numéro de volume détecté dans le titre d'un résultat (None si absent/ambigu)"""
-    from blueprints.library.scanner import LibraryScanner
-    title = result_title or ''
-    # Les packs (« T01-10 », « T01 à T10 ») ne correspondent pas à un volume précis
-    if re.search(r'\d+\s*(?:-|à|a|to)\s*T?\d+', title, re.IGNORECASE):
-        return None
-    # Ajouter une fausse extension : parse_filename coupe après le dernier point
-    return LibraryScanner.parse_filename(title + '.x').get('volume')
+    return parse_result(result_title)[1]
 
 
-def matches_volume(result_title, volume_num):
-    """True si le résultat correspond exactement au volume demandé"""
-    return volume_num is not None and result_volume(result_title) == int(volume_num)
+def matches_volume(result_title, volume_num, series_title=None):
+    """True si le résultat correspond exactement au volume demandé.
+
+    Avec series_title, le nom de série du résultat doit aussi être le même :
+    « Goblin Slayer Year One T10 » ne correspond pas au tome 10 de « Goblin Slayer ».
+    """
+    if volume_num is None:
+        return False
+    name, volume = parse_result(result_title)
+    if volume != int(volume_num):
+        return False
+    return series_title is None or name == _name_key(series_title)
 
 
 class MissingVolumeSearcher:
@@ -67,7 +93,6 @@ class MissingVolumeSearcher:
                 continue
 
             try:
-                self._throttler.wait_if_needed(source)
                 results = self.sources[source](title, volume_num)
             except Exception as e:
                 # Erreur visible : ne PAS la confondre avec « aucun résultat »
@@ -104,23 +129,54 @@ class MissingVolumeSearcher:
         """Recherche un nouveau volume détecté sur MangaBaka"""
         return self.search_for_volume(title, new_volume_num, sources)
 
+    @staticmethod
+    def prowlarr_queries(clean_title: str, volume_num) -> List[str]:
+        """Requêtes essayées dans l'ordre pour un volume.
+
+        Les indexeurs comparent des mots entiers : « titre 3 » ne trouve pas
+        « Titre.T03 ». Le titre seul (mis en cache pour toute la série) trouve
+        en général tous les volumes ; les variantes « T03 » et « 3 » servent
+        quand le volume n'y figure pas (séries longues, résultats tronqués).
+        """
+        if not volume_num:
+            return [clean_title]
+        n = int(volume_num)
+        return [clean_title, f'{clean_title} T{n:02d}', f'{clean_title} {n}']
+
+    def _prowlarr_items(self, query: str, config) -> List[Dict]:
+        """Résultats bruts d'une requête Prowlarr, en cache (le titre seul est
+        partagé par tous les volumes d'une série)"""
+        from blueprints.prowlarr.client import raw_search
+
+        cache_key = self._cache.generate_key('prowlarr-query', query, 0)
+        items = self._cache.get(cache_key)
+        if items is None:
+            self._throttler.wait_if_needed('prowlarr')
+            items = raw_search(query, timeout=20, config=config)
+            self._cache.set(cache_key, items)
+        return items
+
     def _search_prowlarr(self, title: str, volume_num: int) -> List[Dict]:
         """Recherche via Prowlarr (même configuration que la recherche manuelle)"""
-        from blueprints.prowlarr.client import load_prowlarr_config, get_connection, raw_search, format_results
+        from blueprints.prowlarr.client import load_prowlarr_config, get_connection, format_results
 
         config = load_prowlarr_config()
         if not get_connection(config)[0]:
             return []
 
         clean_title = clean_series_name(title)
-        query = f'{clean_title} {volume_num}' if volume_num else clean_title
-        items = raw_search(query, timeout=20, config=config)
-
-        results = format_results(clean_title, items, source='prowlarr')
-        for result in results:
-            # Pour l'envoi automatique : lien direct de téléchargement en priorité
-            result['link'] = result.get('download_url') or result.get('link', '')
-            result['volume_match'] = matches_volume(result['title'], volume_num)
+        results = []
+        for query in self.prowlarr_queries(clean_title, volume_num):
+            found = format_results(clean_title, self._prowlarr_items(query, config), source='prowlarr')
+            for result in found:
+                # Pour l'envoi automatique : lien direct de téléchargement en priorité
+                result['link'] = result.get('download_url') or result.get('link', '')
+                result['volume_match'] = matches_volume(result['title'], volume_num, title)
+            results.extend(found)
+            if any(r['volume_match'] for r in found):
+                break
+        if volume_num and not any(r['volume_match'] for r in results):
+            logger.info(f"Aucun résultat pour {title} vol. {volume_num}")
         return results
 
     def _deduplicate_and_rank(self, results: List[Dict]) -> List[Dict]:

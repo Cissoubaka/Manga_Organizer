@@ -12,6 +12,9 @@ from audit_log import log_login, log_logout, read_audit_logs, get_user_activity,
 from middleware import IPBlocker
 from flask_limiter.util import get_remote_address
 from paths import data_path, atomic_write_json
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Initialize LoginManager
 login_manager = LoginManager()
@@ -79,7 +82,7 @@ def _load_users():
             with open(USERS_FILE, 'r') as f:
                 return json.load(f)
         except Exception as e:
-            print(f"🔴 ERREUR: {USERS_FILE} illisible ({e}). Aucune connexion possible tant qu'il n'est pas réparé.")
+            logger.exception(f"{USERS_FILE} illisible ({e}). Aucune connexion possible tant qu'il n'est pas réparé.")
             return {}
     return {}
 
@@ -88,12 +91,10 @@ def _save_users(users):
     """Sauvegarde les utilisateurs dans le fichier JSON"""
     try:
         atomic_write_json(USERS_FILE, users, indent=4)
-        print(f"✅ Utilisateurs sauvegardés dans {USERS_FILE}")
+        logger.debug(f"Utilisateurs sauvegardés dans {USERS_FILE}")
         return True
     except Exception as e:
-        print(f"❌ ERREUR sauvegarde utilisateurs: {e}")
-        print(f"   Chemin: {USERS_FILE}")
-        print(f"   Current directory: {os.getcwd()}")
+        logger.exception(f"Sauvegarde des utilisateurs impossible ({USERS_FILE}) : {e}")
         return False
 
 
@@ -109,7 +110,7 @@ def _create_default_user():
         if '1' in users and not users['1'].get('is_admin'):
             users['1']['is_admin'] = True
             changed = True
-            print("✓ Flag is_admin restauré pour l'admin principal (id 1)")
+            logger.info("Flag is_admin restauré pour l'admin principal (id 1)")
         # Comptes encore sur le mot de passe par défaut (installations
         # antérieures au changement obligatoire) : l'imposer aussi
         for user_data in users.values():
@@ -117,13 +118,13 @@ def _create_default_user():
                     and check_password_hash(user_data.get('password_hash', ''), DEFAULT_ADMIN_PASSWORD)):
                 user_data['must_change_password'] = True
                 changed = True
-                print(f"⚠️ {user_data.get('username')} utilise le mot de passe par défaut : "
+                logger.warning(f"{user_data.get('username')} utilise le mot de passe par défaut : "
                       "changement obligatoire à la prochaine connexion")
         if changed:
             _save_users(users)
         return users
     
-    print("⚠️ Aucun utilisateur trouvé. Création de l'utilisateur admin par défaut...")
+    logger.warning("Aucun utilisateur trouvé. Création de l'utilisateur admin par défaut...")
     
     # Créer un user admin avec un mot de passe par défaut
     admin_user = {
@@ -136,13 +137,11 @@ def _create_default_user():
     
     users = {'1': admin_user}
     if not _save_users(users):
-        print("❌ ERREUR: Impossible de sauvegarder l'utilisateur admin par défaut!")
+        logger.error("Impossible de sauvegarder l'utilisateur admin par défaut!")
         return {}
     
-    print("✓ Utilisateur admin créé:")
-    print("  → Username: admin")
-    print(f"  → Password: {DEFAULT_ADMIN_PASSWORD}")
-    print("  → Changement de mot de passe demandé à la première connexion")
+    logger.warning(f"Utilisateur admin créé (identifiant : admin, mot de passe : {DEFAULT_ADMIN_PASSWORD}) : "
+                   "changement de mot de passe demandé à la première connexion")
     
     return users
 
@@ -267,7 +266,7 @@ def login():
                 break
         
         if not user_data or not check_password_hash(user_data.get('password_hash', ''), password):
-            print(f"⚠️ Tentative de connexion échouée pour: {username}")
+            logger.warning(f"Tentative de connexion échouée pour: {username}")
             # 🔐 SÉCURITÉ: Enregistrer la tentative échouée
             attempt_count = IPBlocker.record_failed_attempt(ip_address)
             log_login(username, success=False, ip_address=ip_address, attempt_count=attempt_count)
@@ -280,7 +279,7 @@ def login():
         # 🔐 SÉCURITÉ: Nettoyer les tentatives échouées après succès
         IPBlocker.record_successful_attempt(ip_address)
         
-        print(f"✓ Connexion réussie: {username}")
+        logger.info(f"Connexion réussie: {username}")
         log_login(username, success=True, ip_address=ip_address)
         
         return jsonify({
@@ -304,7 +303,7 @@ def logout():
     """Route de déconnexion"""
     username = current_user.username
     logout_user()
-    print(f"✓ Déconnexion: {username}")
+    logger.info(f"Déconnexion: {username}")
     log_logout(username)
     return jsonify({'success': True, 'message': 'Déconnecté avec succès'})
 
@@ -361,13 +360,13 @@ def change_password():
         
         # Sauvegarder ET vérifier le résultat
         if not _save_users(users):
-            print(f"⚠️ Erreur lors de la sauvegarde du mot de passe pour {current_user.username}")
+            logger.error(f"Erreur lors de la sauvegarde du mot de passe pour {current_user.username}")
             return jsonify({'success': False, 'error': 'Erreur lors de la sauvegarde du mot de passe'}), 500
         
         # Garder la session courante active avec la nouvelle version
         login_user(_user_from_data(current_user.id, user_data), remember=True)
         
-        print(f"✓ Mot de passe changé pour: {current_user.username}")
+        logger.info(f"Mot de passe changé pour: {current_user.username}")
         
         # 🔐 SÉCURITÉ: Enregistrer l'action en audit
         log_audit('AUTH', f'Mot de passe changé pour {current_user.username}', level='INFO')
@@ -375,7 +374,7 @@ def change_password():
         return jsonify({'success': True, 'message': 'Mot de passe changé avec succès'})
     
     except Exception as e:
-        print(f"❌ Erreur change_password: {e}")
+        logger.exception(f"Erreur change_password: {e}")
         return jsonify({'success': False, 'error': f'Erreur: {str(e)}'}), 500
 
 
@@ -505,7 +504,7 @@ def create_user():
         log_audit('USER', f'Utilisateur créé: {username}',
                  admin=current_user.username, new_user_id=user_id)
         
-        print(f"✓ Utilisateur créé: {username} (ID: {user_id})")
+        logger.info(f"Utilisateur créé: {username} (ID: {user_id})")
         
         return jsonify({
             'success': True,
@@ -609,7 +608,7 @@ def update_user(user_id):
                  admin=current_user.username, user_id=user_id, 
                  changes={'is_admin': old_data.get('is_admin') != user_data.get('is_admin')})
         
-        print(f"✓ Utilisateur modifié: {user_data['username']}")
+        logger.info(f"Utilisateur modifié: {user_data['username']}")
         
         return jsonify({
             'success': True,
@@ -651,7 +650,7 @@ def delete_user(user_id):
         log_audit('USER', f'Utilisateur supprimé: {username}',
                  admin=current_user.username, deleted_user_id=user_id)
         
-        print(f"✓ Utilisateur supprimé: {username}")
+        logger.info(f"Utilisateur supprimé: {username}")
         
         return jsonify({
             'success': True,
@@ -699,7 +698,7 @@ def reset_user_password(user_id):
         log_audit('USER', f'Mot de passe réinitialisé: {username}',
                  admin=current_user.username, user_id=user_id)
         
-        print(f"✓ Mot de passe changé pour: {username}")
+        logger.info(f"Mot de passe changé pour: {username}")
         
         return jsonify({
             'success': True,

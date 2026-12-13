@@ -8,12 +8,15 @@ from . import missing_monitor_bp
 import sqlite3
 import database
 import json
-from .detector import MissingVolumeDetector
+from .detector import MissingVolumeDetector, volumes_to_search
 from .searcher import MissingVolumeSearcher
 from .downloader import MissingVolumeDownloader
 from .scheduler import missing_volume_scheduler, monitor_manager
 from paths import atomic_write_json
 import tasks
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def get_db_connection():
@@ -51,7 +54,7 @@ def load_monitor_config():
     except FileNotFoundError:
         return get_default_monitor_config()
     except (OSError, ValueError) as e:
-        print(f"⚠️ Configuration de surveillance illisible ({e}) : valeurs par défaut utilisées")
+        logger.warning(f"Configuration de surveillance illisible ({e}) : valeurs par défaut utilisées")
         return get_default_monitor_config()
 
 
@@ -112,7 +115,7 @@ def save_monitor_config(config):
         atomic_write_json(config_file, config, indent=4)
         return True
     except Exception as e:
-        print(f"Erreur sauvegarde config: {e}")
+        logger.exception(f"Erreur sauvegarde config: {e}")
         return False
 
 
@@ -221,6 +224,7 @@ def get_library_series(library_id):
         cursor.execute('''
             SELECT 
                 s.id,
+                s.library_id,
                 s.title,
                 s.total_volumes as total_local,
                 s.missing_volumes,
@@ -228,14 +232,22 @@ def get_library_series(library_id):
                 COALESCE(s.mangabaka_status, 'Inconnu') as mangabaka_status,
                 COALESCE(mm.enabled, 0) as enabled,
                 mm.search_sources,
-                COALESCE(s.mangabaka_total_volumes, 0) as mangabaka_total_volumes
+                COALESCE(s.mangabaka_total_volumes, 0) as mangabaka_total_volumes,
+                (SELECT MAX(v.volume_number) FROM volumes v WHERE v.series_id = s.id) AS max_volume,
+                s.is_oneshot
             FROM series s
             LEFT JOIN missing_volume_monitor mm ON s.id = mm.series_id
             WHERE s.library_id = ?
             ORDER BY s.title
         ''', (library_id,))
         
-        series = [dict(row) for row in cursor.fetchall()]
+        series = []
+        for row in cursor.fetchall():
+            item = dict(row)
+            item['missing_volumes'] = volumes_to_search(
+                item['missing_volumes'], item.pop('max_volume'),
+                item['mangabaka_total_volumes'], bool(item.pop('is_oneshot')))
+            series.append(item)
         conn.close()
         
         return jsonify({
@@ -455,15 +467,32 @@ def _start_check(name, label, func, **kwargs):
     return jsonify({'success': True, 'started': True}), 202
 
 
+def _checked(func):
+    """Ajoute au journal le bilan d'une vérification lancée à la main"""
+    from .scheduler import log_stats
+
+    def run(**kwargs):
+        stats = func(**kwargs)
+        log_stats(stats)
+        return stats
+    return run
+
+
 @missing_monitor_bp.route('/run-check', methods=['POST'])
 @login_required
 def run_monitor_check():
-    """Lance une vérification manuelle des volumes manquants (tâche de fond)"""
+    """Lance une vérification manuelle des volumes manquants (tâche de fond).
+
+    Sans précision dans la requête, l'envoi automatique suit la configuration
+    (comme la vérification programmée) : réglage global ET réglage de la série.
+    """
     data = request.get_json(silent=True) or {}
+    missing = load_monitor_config().get('monitor_missing_volumes', {})
     return _start_check('monitor', 'Vérification des volumes manquants',
-                        monitor_manager.run_missing_volume_check,
-                        search_enabled=bool(data.get('search_enabled', True)),
-                        download_enabled=bool(data.get('auto_download', False)))
+                        _checked(monitor_manager.run_missing_volume_check),
+                        search_enabled=bool(data.get('search_enabled', missing.get('search_enabled', True))),
+                        download_enabled=bool(data.get('auto_download',
+                                                       missing.get('auto_download_enabled', False))))
 
 
 @missing_monitor_bp.route('/run-check-new-volumes', methods=['POST'])
@@ -471,9 +500,11 @@ def run_monitor_check():
 def run_new_volume_check():
     """Lance une vérification manuelle des nouveaux volumes (tâche de fond)"""
     data = request.get_json(silent=True) or {}
+    new = load_monitor_config().get('monitor_new_volumes', {})
     return _start_check('monitor', 'Vérification des nouveaux volumes',
-                        monitor_manager.run_new_volume_check,
-                        auto_download_enabled=bool(data.get('auto_download', False)))
+                        _checked(monitor_manager.run_new_volume_check),
+                        auto_download_enabled=bool(data.get('auto_download',
+                                                            new.get('auto_download_enabled', False))))
 
 
 @missing_monitor_bp.route('/stats', methods=['GET'])

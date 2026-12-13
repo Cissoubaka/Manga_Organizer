@@ -16,6 +16,12 @@
     <button class="tab-button" data-tab="qbittorrent" onclick="switchTab('qbittorrent')">qBittorrent</button>
     <button class="tab-button" data-tab="monitoring" onclick="switchTab('monitoring')">Surveillance</button>
     <button class="tab-button" data-tab="badges" onclick="switchTab('badges')">Badges</button>
+    <button class="tab-button" data-tab="logging" onclick="switchTab('logging')">Journalisation</button>
+    <div class="app-version">
+        <span>Manga Organizer</span>
+        <span class="mono" id="app-version">{{ app_version }}</span>
+        <a href="https://github.com/Cissoubaka/Manga_Organizer/releases" target="_blank" rel="noopener">Nouveautés</a>
+    </div>
 </nav>
 
 <div class="settings-content">
@@ -458,6 +464,48 @@
                     <button class="btn btn-secondary" onclick="resetBadgeColors()">
                         Réinitialiser aux défauts
                     </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Onglet Journalisation -->
+    <div class="tab-content" id="tab-logging">
+        <div class="settings-section">
+            <div class="section-header">
+                <h2>Journalisation</h2>
+                <p class="section-description">
+                    Niveau de détail du journal technique (scans, imports, MangaBaka, Prowlarr, qBittorrent, erreurs).
+                    Le changement s'applique immédiatement, sans redémarrage.
+                </p>
+            </div>
+
+            <div class="settings-card">
+                <div class="form-group">
+                    <label class="checkbox-label log-level-option">
+                        <input type="radio" name="logLevel" value="INFO">
+                        <span>
+                            <strong>Normal</strong>
+                            <small>Démarrage, tâches, imports, envois de torrents, avertissements et erreurs.</small>
+                        </span>
+                    </label>
+                    <label class="checkbox-label log-level-option">
+                        <input type="radio" name="logLevel" value="DEBUG">
+                        <span>
+                            <strong>Détaillé</strong>
+                            <small>En plus : chaque requête reçue, chaque appel à MangaBaka, Prowlarr et qBittorrent,
+                                le détail des scans. Pour le dépannage : le journal grossit plus vite.</small>
+                        </span>
+                    </label>
+                </div>
+                <p class="hint">
+                    Fichiers : <span class="mono">data/logs/app.log</span> (5 Mo par fichier, 5 archives conservées).
+                    Clés d'API et mots de passe sont masqués.
+                </p>
+                <div id="loggingMessage" class="message"></div>
+                <div class="form-actions">
+                    <button class="btn btn-primary" onclick="saveLogLevel()">Enregistrer</button>
+                    <a class="btn btn-secondary" href="/logs">Voir les logs</a>
                 </div>
             </div>
         </div>

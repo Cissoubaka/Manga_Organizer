@@ -5,6 +5,9 @@ import os
 from cryptography.fernet import Fernet
 
 from paths import DATA_DIR, data_path
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Fichier où stocker la clé de chiffrement
 ENCRYPTION_KEY_FILE = data_path('.encryption_key')
@@ -19,9 +22,9 @@ def ensure_encryption_key():
         fd = os.open(ENCRYPTION_KEY_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, 'wb') as f:
             f.write(key)
-        print("✓ Clé de chiffrement générée et sauvegardée")
+        logger.info("Clé de chiffrement générée et sauvegardée")
     else:
-        print("✓ Clé de chiffrement existante trouvée")
+        logger.debug("Clé de chiffrement existante trouvée")
     
     # Restreindre les droits des fichiers sensibles créés avant cette règle
     for sensitive in (ENCRYPTION_KEY_FILE, data_path('users.json')):
@@ -63,5 +66,6 @@ def decrypt(ciphertext):
         decrypted = cipher.decrypt(ciphertext.encode())
         return decrypted.decode()
     except Exception as e:
-        print(f"Erreur déchiffrement: {e}")
+        logger.warning(f"Déchiffrement impossible ({type(e).__name__}) : la clé de chiffrement a-t-elle changé "
+                       "depuis l'enregistrement de ce mot de passe ?")
         return None

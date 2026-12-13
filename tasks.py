@@ -10,9 +10,11 @@ et expose sa progression pour l'interface.
 Limite : l'état est en mémoire, donc valable pour un seul processus serveur
 (serveur Flask, waitress, ou gunicorn avec un seul worker).
 """
+import logging
 import threading
 import time
-import traceback
+
+logger = logging.getLogger(__name__)
 
 _lock = threading.Lock()
 _state_lock = threading.Lock()
@@ -67,13 +69,20 @@ def _begin(name, label, context=None):
             'result': None, 'error': None,
             'context': context,
         })
+    logger.info(f"Tâche démarrée : {label}")
 
 
 def _end(result=None, error=None):
     with _state_lock:
         _state.update({'running': False, 'finished_at': time.time(),
                        'result': result, 'error': error})
+        label = _state['label']
+        duration = _state['finished_at'] - (_state['started_at'] or _state['finished_at'])
     _lock.release()
+    if error:
+        logger.error(f"Tâche en échec après {duration:.1f} s : {label} ({error})")
+    else:
+        logger.info(f"Tâche terminée en {duration:.1f} s : {label}")
 
 
 class exclusive:
@@ -104,7 +113,7 @@ def run_in_background(name, label, func, *args, task_context=None, **kwargs):
         try:
             result = func(*args, **kwargs)
         except Exception as e:
-            traceback.print_exc()
+            logger.exception(f"Erreur pendant la tâche « {label} »")
             _end(error=str(e))
         else:
             _end(result=result)

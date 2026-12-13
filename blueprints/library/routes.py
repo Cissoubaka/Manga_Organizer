@@ -17,6 +17,9 @@ import shutil
 
 import tasks
 from blueprints.mangabaka.client import NOT_FOUND_RETRY_DAYS
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def busy_response(error):
@@ -248,7 +251,7 @@ def scan_library(library_id):
     except tasks.TaskBusy as e:
         return busy_response(e)
     except Exception as e:
-        print(f"❌ Erreur lors du lancement du scan de la bibliothèque {library_id}: {e}")
+        logger.exception(f"Erreur lors du lancement du scan de la bibliothèque {library_id}: {e}")
         return jsonify({'success': False, 'error': f'Erreur lors du scan: {e}'}), 500
 
 
@@ -268,7 +271,7 @@ def scan_series(series_id):
         return busy_response(e)
     except Exception as e:
         error_msg = str(e)
-        print(f"❌ Erreur lors du scan de la série {series_id}: {error_msg}")
+        logger.exception(f"Erreur lors du scan de la série {series_id}: {error_msg}")
         return jsonify({
             'success': False, 
             'error': f'Erreur lors du scan: {error_msg}'
@@ -335,7 +338,7 @@ def enrich_library(library_id):
         return busy_response(e)
     except Exception as e:
         error_msg = str(e)
-        print(f"❌ Erreur enrichissement bibliothèque {library_id}: {error_msg}")
+        logger.exception(f"Erreur enrichissement bibliothèque {library_id}: {error_msg}")
         return jsonify({
             'success': False,
             'error': f'Erreur lors de l\'enrichissement: {error_msg}'
@@ -460,6 +463,13 @@ def get_series_details(series_id):
             })
 
         conn.close()
+
+        # Même liste que la Surveillance : trous + volumes annoncés par
+        # MangaBaka après le dernier volume possédé
+        from blueprints.missing_monitor.detector import volumes_to_search
+        owned = [v['volume_number'] for v in volumes if v['volume_number']]
+        missing_volumes = volumes_to_search(missing_volumes, max(owned, default=0),
+                                            series_row[10], bool(series_row[18]))
 
         return jsonify({
             'id': series_row[0],
@@ -792,7 +802,7 @@ def move_series():
         })
 
     except Exception as e:
-        print(f"❌ Erreur transfert série: {e}")
+        logger.exception(f"Erreur transfert série: {e}")
         import traceback
         traceback.print_exc()
         return jsonify({'error': f'Erreur lors du transfert : {e}'}), 500
@@ -993,7 +1003,7 @@ def execute_rename(series_id):
     try:
         LibraryScanner().scan_single_series(series_id)
     except Exception as e:
-        print(f"Erreur lors du re-scan: {e}")
+        logger.exception(f"Erreur lors du re-scan: {e}")
 
     return jsonify({'success': True, 'results': results})
 
@@ -1110,7 +1120,7 @@ def load_library_import_config():
             if isinstance(saved, dict):
                 config.update(saved)
         except (OSError, json.JSONDecodeError) as e:
-            print(f"⚠️ Configuration d'import illisible ({config_file}) : {e} — valeurs par défaut utilisées")
+            logger.warning(f"Configuration d'import illisible ({config_file}) : {e} — valeurs par défaut utilisées")
     return config
 
 
@@ -1120,7 +1130,7 @@ def save_library_import_config(config):
         atomic_write_json(current_app.config['LIBRARY_IMPORT_CONFIG_FILE'], config, indent=4)
         return True
     except Exception as e:
-        print(f"Erreur lors de la sauvegarde de la configuration d'import: {e}")
+        logger.exception(f"Erreur lors de la sauvegarde de la configuration d'import: {e}")
         return False
 
 
@@ -1188,7 +1198,7 @@ def find_auto_assign_destination(parsed, config):
         return None
         
     except Exception as e:
-        print(f"Erreur lors de la recherche de destination: {e}")
+        logger.exception(f"Erreur lors de la recherche de destination: {e}")
         return None
 
 
@@ -1201,7 +1211,7 @@ def execute_auto_import(files_to_import, import_base_path):
     try:
         return True, importer.run_import(files_to_import, import_base_path, 'auto_import')
     except Exception as e:
-        print(f"✗ Erreur lors de l'import automatique: {e}")
+        logger.exception(f"Erreur lors de l'import automatique: {e}")
         import traceback
         traceback.print_exc()
         return False, {'operation_id': None, 'imported_count': 0, 'replaced_count': 0,

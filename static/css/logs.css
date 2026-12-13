@@ -1,0 +1,67 @@
+/* Page Logs : journal technique */
+
+.logs-toolbar select { width: auto; min-width: 200px; }
+.logs-search { flex: 1; min-width: 220px; max-width: 420px; }
+.logs-search input { width: 100%; }
+
+.level-pill {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.level-pill:hover { color: var(--text); text-decoration: none; border-color: var(--border-strong); }
+.level-pill.debug { color: var(--warning); border-color: rgba(251, 191, 36, 0.4); }
+
+#live-toggle { display: inline-flex; align-items: center; gap: 8px; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
+#live-toggle.active .live-dot { background: var(--success); box-shadow: 0 0 0 3px var(--success-soft); }
+
+.logs-status { margin: -12px 0 10px; font-size: 0.82rem; color: var(--text-faint); min-height: 1.2em; }
+
+.logs-card { overflow: hidden; }
+.log-list { font-family: var(--mono); font-size: 0.8rem; line-height: 1.5; }
+
+.log-entry {
+    display: grid;
+    grid-template-columns: 148px 92px 190px minmax(0, 1fr);
+    gap: 12px;
+    align-items: baseline;
+    padding: 5px 16px;
+    border-bottom: 1px solid var(--border);
+}
+.log-entry:last-child { border-bottom: none; }
+.log-entry:hover { background: var(--surface-2); }
+.log-entry.has-details { cursor: pointer; }
+.log-entry.new { animation: log-new 1.6s ease-out; }
+@keyframes log-new { from { background: var(--accent-soft); } to { background: transparent; } }
+
+.log-time { color: var(--text-faint); white-space: nowrap; }
+.log-level .badge { font-family: inherit; font-size: 0.7rem; }
+.log-level .badge-debug { background: var(--surface-3); color: var(--text-muted); }
+.log-logger { color: var(--accent-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-message { color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.log-entry.level-ERROR .log-message, .log-entry.level-CRITICAL .log-message { color: var(--danger); }
+.log-entry.level-WARNING .log-message { color: var(--warning); }
+.log-entry.level-DEBUG .log-message { color: var(--text-muted); }
+
+.log-more { color: var(--text-faint); margin-left: 6px; font-size: 0.75rem; }
+.log-details {
+    grid-column: 1 / -1;
+    margin: 4px 0 2px;
+    padding: 10px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-muted);
+    white-space: pre;
+    overflow-x: auto;
+}
+
+@media (max-width: 1100px) {
+    .log-entry { grid-template-columns: 130px 84px minmax(0, 1fr); }
+    .log-logger { display: none; }
+}

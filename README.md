@@ -113,27 +113,13 @@ Les services externes se configurent dans l'application, page **Configuration** 
 
 L'import programmé et la surveillance des volumes se configurent sur les pages **Import** et **Surveillance**.
 
-## Développement
-
-Tests (aucun appel réseau, données dans un dossier temporaire) :
-
-```bash
-pip install -r requirements-dev.txt
-python -m pytest
-```
-
-GitHub Actions lance les tests à chaque push. Pour publier une version sur Docker Hub, poussez un tag de version : les tests sont relancés, puis l'image amd64/arm64 est publiée avec ce tag et `latest`.
-
-```bash
-git tag 0.3.0
-git push origin 0.3.0
-```
-
-Prérequis : les secrets `DOCKERHUB_USERNAME` et `DOCKERHUB_TOKEN` dans les paramètres du dépôt GitHub.
-
 ## Technologies
 
 Flask, SQLite, APScheduler, Waitress, JavaScript sans framework.
+
+## Licence
+
+Manga Organizer est un logiciel libre distribué sous licence [GNU AGPL-3.0](LICENSE). Vous pouvez l'utiliser, le modifier et le redistribuer. Si vous diffusez une version modifiée, ou si vous la mettez à disposition d'autres personnes par le réseau (en tant que service web), vous devez en publier le code source sous la même licence.
 
 ## Données MangaBaka
 

@@ -225,7 +225,7 @@ async function createSeriesDirectory() {
             if (data.series_exists_in_db) warning += '• ' + t('elle est déjà dans la base de données') + '\n';
             if (data.directory_exists) warning += '• ' + t('son dossier existe déjà sur le disque') + '\n';
             warning += '\n' + t('Continuer quand même ?');
-            if (!confirm(warning)) return;
+            if (!await showConfirm(warning, {kind: 'warning', okLabel: t('Continuer')})) return;
         } else {
             showMessage(t('Dossier « {seriesName} » créé', {seriesName}), 'success');
         }

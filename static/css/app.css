@@ -834,6 +834,36 @@ html:has(.modal.active, .modal.show, .modal.open) { overflow: hidden; }
     border-top: 1px solid var(--border);
 }
 
+/* Message and confirmation windows (static/js/dialog.js) */
+.app-dialog { z-index: 2000; }
+.modal-content.app-dialog-box {
+    max-width: 460px;
+    padding: 24px 24px 20px;
+}
+.app-dialog-body { display: flex; gap: 14px; align-items: flex-start; }
+.app-dialog-icon {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    padding: 8px;
+    border-radius: 50%;
+    color: var(--accent-text);
+    background: var(--accent-soft);
+}
+.app-dialog-success .app-dialog-icon { color: var(--success); background: var(--success-soft); }
+.app-dialog-error .app-dialog-icon,
+.app-dialog-danger .app-dialog-icon { color: var(--danger); background: var(--danger-soft); }
+.app-dialog-warning .app-dialog-icon { color: var(--warning); background: var(--warning-soft); }
+.app-dialog-info .app-dialog-icon { color: var(--info, #60a5fa); background: var(--info-soft); }
+.app-dialog-message {
+    margin: 0;
+    padding-top: 9px;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+}
+.app-dialog-actions { margin-top: 20px; padding-top: 0; border-top: none; }
+
 /* ==========================================================================
    Notifications (showMessage)
    ========================================================================== */

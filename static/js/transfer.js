@@ -144,10 +144,10 @@ async function loadLibrarySeries(libraryId, side) {
  */
 function calculateSeriesBadge(series) {
     const colors = {
-        complete: '#10b981',    // vert
-        ongoing: '#ef4444',     // rouge
+        complete: '#10b981',    // green
+        ongoing: '#ef4444',     // red
         incomplete: '#f59e0b',  // orange
-        missing: '#3b82f6'      // bleu
+        missing: '#3b82f6'      // blue
     };
     
     const hasMangaBakaInfo = series.mangabaka_total_volumes;

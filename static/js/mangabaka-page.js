@@ -145,12 +145,12 @@ async function searchWithCustomTitle() {
     const seriesId = document.getElementById('series-select').value;
 
     if (!title) {
-        alert(t('Veuillez entrer un titre'));
+        await showAlert(t('Veuillez entrer un titre'));
         return;
     }
 
     if (!seriesId) {
-        alert(t('Veuillez sélectionner une série'));
+        await showAlert(t('Veuillez sélectionner une série'));
         return;
     }
 
@@ -180,11 +180,11 @@ async function linkSeriesByUrl() {
     const value = document.getElementById('mangabaka-link').value.trim();
     const seriesId = document.getElementById('series-select').value;
     if (!seriesId) {
-        alert(t('Veuillez sélectionner une série'));
+        await showAlert(t('Veuillez sélectionner une série'));
         return;
     }
     if (!value) {
-        alert(t('Veuillez coller un lien ou un ID MangaBaka'));
+        await showAlert(t('Veuillez coller un lien ou un ID MangaBaka'));
         return;
     }
 
@@ -207,7 +207,7 @@ async function linkSeriesByUrl() {
 async function searchSeriesOnMangaBaka() {
     const seriesId = document.getElementById('series-select').value;
     if (!seriesId) {
-        alert(t('Veuillez sélectionner une série'));
+        await showAlert(t('Veuillez sélectionner une série'));
         return;
     }
 
@@ -338,7 +338,7 @@ async function loadAllSeries() {
     const libraryId = document.getElementById('library-select-batch').value;
 
     if (!libraryId) {
-        alert(t('Veuillez sélectionner une bibliothèque'));
+        await showAlert(t('Veuillez sélectionner une bibliothèque'));
         return;
     }
 
@@ -404,7 +404,7 @@ function updateSelectedCount() {
 
 async function startBatchEnrichment() {
     if (selectedSeriesIds.size === 0) {
-        alert(t('Veuillez sélectionner au moins une série'));
+        await showAlert(t('Veuillez sélectionner au moins une série'));
         return;
     }
 
@@ -489,7 +489,7 @@ async function enrichLibrary() {
     const autoScan = document.getElementById('auto-scan').checked;
 
     if (!libraryId) {
-        alert(t('Veuillez sélectionner une bibliothèque'));
+        await showAlert(t('Veuillez sélectionner une bibliothèque'));
         return;
     }
 

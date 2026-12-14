@@ -105,7 +105,7 @@ async function scanImportDirectory() {
     const importPath = document.getElementById('import-path').value;
     
     if (!importPath) {
-        alert('⚠️ ' + t('Veuillez sélectionner un répertoire d\'import'));
+        await showAlert('⚠️ ' + t('Veuillez sélectionner un répertoire d\'import'));
         return;
     }
 
@@ -373,18 +373,18 @@ function updateGroupSeriesOptions(groupKey) {
     datalist.innerHTML = series.map(s => `<option value="${escapeHtml(s.title)}"></option>`).join('');
 }
 
-function quickAssignGroup(seriesTitle) {
+async function quickAssignGroup(seriesTitle) {
     const groupKey = seriesTitle.replace(/\s+/g, '-').replace(/[^a-zA-Z0-9-_]/g, '');
     const libraryId = parseInt(document.getElementById(`group-lib-${groupKey}`).value);
     const seriesName = document.getElementById(`group-series-${groupKey}`).value.trim();
     
     if (!libraryId) {
-        alert('⚠️ ' + t('Veuillez sélectionner une bibliothèque'));
+        await showAlert('⚠️ ' + t('Veuillez sélectionner une bibliothèque'));
         return;
     }
     
     if (!seriesName) {
-        alert('⚠️ ' + t('Veuillez entrer un nom de série'));
+        await showAlert('⚠️ ' + t('Veuillez entrer un nom de série'));
         return;
     }
     
@@ -425,13 +425,13 @@ function quickAssignGroup(seriesTitle) {
         }
     });
     
-    alert('✅ ' + t('{count} fichier(s) assigné(s) à « {seriesName} »', {count: assignedCount, seriesName}) + ' ' + (existingSeries ? t('(série existante)') : t('(nouvelle série)')));
+    await showAlert('✅ ' + t('{count} fichier(s) assigné(s) à « {seriesName} »', {count: assignedCount, seriesName}) + ' ' + (existingSeries ? t('(série existante)') : t('(nouvelle série)')));
     updateImportStats();
     displayImportFiles();
 }
 
-function removeGroupDestination(seriesTitle) {
-    if (!confirm(t('Retirer l\'assignation de tous les fichiers de "{seriesTitle}" ?', {seriesTitle}))) {
+async function removeGroupDestination(seriesTitle) {
+    if (!await showConfirm(t('Retirer l\'assignation de tous les fichiers de "{seriesTitle}" ?', {seriesTitle}), {okLabel: t('Retirer')})) {
         return;
     }
     
@@ -459,17 +459,17 @@ function updateQuickSeriesOptions(fileIndex) {
     datalist.innerHTML = series.map(s => `<option value="${escapeHtml(s.title)}"></option>`).join('');
 }
 
-function quickAssign(fileIndex) {
+async function quickAssign(fileIndex) {
     const libraryId = parseInt(document.getElementById(`quick-lib-${fileIndex}`).value);
     const seriesName = document.getElementById(`quick-series-${fileIndex}`).value.trim();
     
     if (!libraryId) {
-        alert('⚠️ ' + t('Veuillez sélectionner une bibliothèque'));
+        await showAlert('⚠️ ' + t('Veuillez sélectionner une bibliothèque'));
         return;
     }
     
     if (!seriesName) {
-        alert('⚠️ ' + t('Veuillez entrer un nom de série'));
+        await showAlert('⚠️ ' + t('Veuillez entrer un nom de série'));
         return;
     }
     
@@ -568,13 +568,13 @@ function loadLibrarySeries() {
     };
 }
 
-function assignDestination() {
+async function assignDestination() {
     console.debug('assignDestination called, currentFileIndex=', currentFileIndex);
     const libraryId = parseInt(document.getElementById('destination-library').value);
     const seriesValue = document.getElementById('destination-series').value;
     
     if (!libraryId || !seriesValue) {
-        alert('⚠️ ' + t('Veuillez sélectionner une bibliothèque et une série'));
+        await showAlert('⚠️ ' + t('Veuillez sélectionner une bibliothèque et une série'));
         return;
     }
     
@@ -589,7 +589,7 @@ function assignDestination() {
     if (seriesValue === '__new__') {
         const newSeriesName = document.getElementById('new-series-name').value.trim();
         if (!newSeriesName) {
-            alert('⚠️ ' + t('Veuillez entrer un nom pour la nouvelle série'));
+            await showAlert('⚠️ ' + t('Veuillez entrer un nom pour la nouvelle série'));
             return;
         }
         
@@ -607,7 +607,7 @@ function assignDestination() {
         const series = seriesList.find(s => parseInt(s.id) === seriesId);
 
         if (!series) {
-            alert('⚠️ ' + t('Série introuvable dans la bibliothèque sélectionnée. Vérifiez la bibliothèque choisie.'));
+            await showAlert('⚠️ ' + t('Série introuvable dans la bibliothèque sélectionnée. Vérifiez la bibliothèque choisie.'));
             console.warn('assignDestination: series not found', { libraryId, seriesId, seriesList });
             return;
         }
@@ -667,7 +667,7 @@ function calculateSimilarity(str1, str2) {
 
 async function autoMatchAll() {
     if (allLibraries.length === 0) {
-        alert('⚠️ ' + t('Aucune bibliothèque disponible'));
+        await showAlert('⚠️ ' + t('Aucune bibliothèque disponible'));
         return;
     }
 
@@ -717,7 +717,7 @@ async function autoMatchAll() {
         }
     }
 
-    alert('✅ ' + t('{matchCount} fichier(s) assigné(s) automatiquement', {matchCount}));
+    await showAlert('✅ ' + t('{matchCount} fichier(s) assigné(s) automatiquement', {matchCount}));
     updateImportStats();
     displayImportFiles();
 }
@@ -726,13 +726,13 @@ async function executeImport() {
     const filesToImport = importFiles.filter(f => f.destination);
     
     if (filesToImport.length === 0) {
-        alert('⚠️ ' + t('Aucun fichier à importer'));
+        await showAlert('⚠️ ' + t('Aucun fichier à importer'));
         return;
     }
 
     const importPath = document.getElementById('import-path').value;
 
-    if (!confirm(t('Voulez-vous importer {count} fichier(s) ?\n\nLes fichiers seront déplacés vers leurs destinations.\n\nRègles de gestion des doublons :\n- Si le nouveau fichier est plus gros : remplacement (ancien → _old_files)\n- Si le nouveau fichier est plus petit : ignoré (→ _doublons)', {count: filesToImport.length}))) {
+    if (!await showConfirm(t('Voulez-vous importer {count} fichier(s) ?\n\nLes fichiers seront déplacés vers leurs destinations.\n\nRègles de gestion des doublons :\n- Si le nouveau fichier est plus gros : remplacement (ancien → _old_files)\n- Si le nouveau fichier est plus petit : ignoré (→ _doublons)', {count: filesToImport.length}), {okLabel: t('Importer')})) {
         return;
     }
 
@@ -770,7 +770,7 @@ async function executeImport() {
                 message += '🧹 ' + t('Répertoires vides nettoyés : {cleaned_directories}', {cleaned_directories: data.cleaned_directories}) + '\n';
             }
             
-            alert(message);
+            await showAlert(message);
             
             if (data.failed_count > 0) {
                 console.log('Échecs:', data.failures);
@@ -779,18 +779,18 @@ async function executeImport() {
             // Reload the scan
             await scanImportDirectory();
         } else {
-            alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
+            await showAlert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
         }
     } catch (error) {
-        alert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
+        await showAlert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
     } finally {
         importBtn.disabled = false;
         importBtn.textContent = t('Importer les fichiers assignés');
     }
 }
 
-function clearImport() {
-    if (!confirm(t('Voulez-vous effacer tous les résultats du scan ?'))) {
+async function clearImport() {
+    if (!await showConfirm(t('Voulez-vous effacer tous les résultats du scan ?'), {danger: true, okLabel: t('Effacer')})) {
         return;
     }
     
@@ -803,11 +803,11 @@ async function cleanupEmptyDirectories() {
     const importPath = document.getElementById('import-path').value;
     
     if (!importPath) {
-        alert('⚠️ ' + t('Veuillez d\'abord sélectionner un répertoire d\'import'));
+        await showAlert('⚠️ ' + t('Veuillez d\'abord sélectionner un répertoire d\'import'));
         return;
     }
 
-    if (!confirm(t('Nettoyer les répertoires vides du répertoire d\'import ?\n\nLes répertoires _old_files et _doublons ne seront pas touchés.'))) {
+    if (!await showConfirm(t('Nettoyer les répertoires vides du répertoire d\'import ?\n\nLes répertoires _old_files et _doublons ne seront pas touchés.'), {okLabel: t('Nettoyer')})) {
         return;
     }
 
@@ -824,15 +824,15 @@ async function cleanupEmptyDirectories() {
 
         if (data.success) {
             if (data.cleaned_directories > 0) {
-                alert('🧹 ' + t('Nettoyage terminé !\n\n{cleaned_directories} répertoire(s) vide(s) supprimé(s)', {cleaned_directories: data.cleaned_directories}));
+                await showAlert('🧹 ' + t('Nettoyage terminé !\n\n{cleaned_directories} répertoire(s) vide(s) supprimé(s)', {cleaned_directories: data.cleaned_directories}));
             } else {
-                alert('✅ ' + t('Aucun répertoire vide à nettoyer'));
+                await showAlert('✅ ' + t('Aucun répertoire vide à nettoyer'));
             }
         } else {
-            alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
+            await showAlert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
         }
     } catch (error) {
-        alert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
+        await showAlert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
     }
 }
 
@@ -1143,16 +1143,16 @@ async function showHistoryDetails(operationId) {
             // Scroll to the details
             detailsDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         } else {
-            alert(t('Erreur: Impossible de charger les détails'));
+            await showAlert(t('Erreur: Impossible de charger les détails'));
         }
     } catch (error) {
         console.error('Erreur:', error);
-        alert(t('Erreur:') + ' ' + error.message);
+        await showAlert(t('Erreur:') + ' ' + error.message);
     }
 }
 
 async function undoImportOperation(operationId) {
-    if (!confirm(t('Êtes-vous sûr de vouloir annuler cette opération d\'import ?\n\nLes fichiers retourneront dans le répertoire d\'import et les fichiers remplacés seront remis dans la bibliothèque.'))) {
+    if (!await showConfirm(t('Êtes-vous sûr de vouloir annuler cette opération d\'import ?\n\nLes fichiers retourneront dans le répertoire d\'import et les fichiers remplacés seront remis dans la bibliothèque.'), {danger: true, okLabel: t('Annuler l\'import'), cancelLabel: t('Fermer')})) {
         return;
     }
     
@@ -1168,14 +1168,14 @@ async function undoImportOperation(operationId) {
         
         if (data.success) {
             const details = (data.errors && data.errors.length) ? `\n\n${data.errors.join('\n')}` : '';
-            alert(`✅ ${data.message}${details}`);
-            loadImportHistory(); // Recharger l'historique
+            await showAlert(`✅ ${data.message}${details}`);
+            loadImportHistory(); // Reload the history
         } else {
-            alert('❌ ' + t('Erreur: {error}', {error: data.error}));
+            await showAlert('❌ ' + t('Erreur: {error}', {error: data.error}));
         }
     } catch (error) {
         console.error('Erreur:', error);
-        alert(t('Erreur:') + ' ' + error.message);
+        await showAlert(t('Erreur:') + ' ' + error.message);
     }
 }
 

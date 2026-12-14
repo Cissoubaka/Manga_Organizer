@@ -253,8 +253,8 @@ function toggleAutoScroll() {
 /**
  * Clear live feed
  */
-function clearFeed() {
-    if (confirm(t('Vider le flux ?'))) {
+async function clearFeed() {
+    if (await showConfirm(t('Vider le flux ?'), {okLabel: t('Vider')})) {
         state.feed = [];
         state.eventCount = 0;
         state.loginCount = 0;

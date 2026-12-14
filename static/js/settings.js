@@ -67,8 +67,8 @@ async function testConnection() {
     }
 }
 
-function resetSettings() {
-    if (!confirm(t('Voulez-vous réinitialiser la configuration aMule/eMule ?'))) return;
+async function resetSettings() {
+    if (!await showConfirm(t('Voulez-vous réinitialiser la configuration aMule/eMule ?'), {danger: true, okLabel: t('Réinitialiser')})) return;
     document.getElementById('emuleEnabled').checked = false;
     document.getElementById('emuleType').value = 'amule';
     document.getElementById('emuleHost').value = '127.0.0.1';
@@ -156,8 +156,8 @@ async function testProwlarrConnection() {
     }
 }
 
-function resetProwlarrSettings() {
-    if (!confirm(t('Voulez-vous réinitialiser la configuration Prowlarr ?'))) return;
+async function resetProwlarrSettings() {
+    if (!await showConfirm(t('Voulez-vous réinitialiser la configuration Prowlarr ?'), {danger: true, okLabel: t('Réinitialiser')})) return;
     document.getElementById('prowlarrEnabled').checked = false;
     document.getElementById('prowlarrUrl').value = '';
     document.getElementById('prowlarrPort').value = '9696';
@@ -385,7 +385,7 @@ function initBadgeColorPickers() {
     });
 }
 
-function saveBadgeColors() {
+async function saveBadgeColors() {
     const colors = {
         complete: document.getElementById('badgeColorComplete')?.value || '#10b981',
         ongoing: document.getElementById('badgeColorOngoing')?.value || '#ef4444',
@@ -401,10 +401,10 @@ function saveBadgeColors() {
         if (document.getElementById('settingsMessage')) {
             showSettingsMessage('settingsMessage', t('Couleurs des badges sauvegardées !'), 'success');
         } else {
-            alert(t('Couleurs des badges sauvegardées !'));
+            await showAlert(t('Couleurs des badges sauvegardées !'));
         }
     } catch (e) {
-        alert(t('Couleurs des badges sauvegardées !'));
+        await showAlert(t('Couleurs des badges sauvegardées !'));
     }
     
     // Refresh the page to apply the changes
@@ -413,8 +413,8 @@ function saveBadgeColors() {
     }, 1000);
 }
 
-function resetBadgeColors() {
-    if (!confirm(t('Êtes-vous sûr de vouloir réinitialiser les couleurs aux valeurs par défaut ?'))) {
+async function resetBadgeColors() {
+    if (!await showConfirm(t('Êtes-vous sûr de vouloir réinitialiser les couleurs aux valeurs par défaut ?'), {danger: true, okLabel: t('Réinitialiser')})) {
         return;
     }
     
@@ -560,8 +560,8 @@ async function testQbittorrentConnection() {
     }
 }
 
-function resetQbittorrentSettings() {
-    if (!confirm(t('Voulez-vous réinitialiser la configuration qBittorrent ?'))) return;
+async function resetQbittorrentSettings() {
+    if (!await showConfirm(t('Voulez-vous réinitialiser la configuration qBittorrent ?'), {danger: true, okLabel: t('Réinitialiser')})) return;
     document.getElementById('qbittorrentEnabled').checked = false;
     document.getElementById('qbittorrentUrl').value = 'http://localhost';
     document.getElementById('qbittorrentPort').value = '8080';

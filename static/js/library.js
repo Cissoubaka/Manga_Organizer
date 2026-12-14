@@ -179,10 +179,10 @@ function getSeriesStatus(series) {
 
 // Status pill of a series (colours customisable in the settings)
 const BADGE_DEFAULT_COLORS = {
-    complete: '#10b981',    // vert
-    ongoing: '#ef4444',     // rouge
+    complete: '#10b981',    // green
+    ongoing: '#ef4444',     // red
     incomplete: '#f59e0b',  // orange
-    missing: '#3b82f6'      // bleu
+    missing: '#3b82f6'      // blue
 };
 
 function calculateSeriesBadge(series) {
@@ -270,7 +270,7 @@ async function scanLibrary(passedLibraryId) {
     let libId = passedLibraryId || libraryId;
     
     if (!libId) {
-        alert('❌ ' + t('Erreur: Aucune bibliothèque sélectionnée'));
+        await showAlert('❌ ' + t('Erreur: Aucune bibliothèque sélectionnée'));
         return;
     }
     
@@ -287,17 +287,17 @@ async function scanLibrary(passedLibraryId) {
             });
             const start = await response.json();
             if (!start.success) {
-                alert('❌ ' + t('Erreur:') + ' ' + (start.error || t('Erreur inconnue')));
+                await showAlert('❌ ' + t('Erreur:') + ' ' + (start.error || t('Erreur inconnue')));
                 return;
             }
         } catch (error) {
-            alert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
+            await showAlert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
             return;
         }
         await followLibraryTask('scan');
     } else {
         // index.html mode: the "Scan" button on the library list
-        if (!confirm(t('Voulez-vous scanner cette bibliothèque ? Cela peut prendre du temps.'))) {
+        if (!await showConfirm(t('Voulez-vous scanner cette bibliothèque ? Cela peut prendre du temps.'), {okLabel: t('Scanner')})) {
             return;
         }
 
@@ -305,13 +305,13 @@ async function scanLibrary(passedLibraryId) {
             const data = await MangaBakaAPI.startScanAndWait(libId);
 
             if (data.success) {
-                alert('✅ ' + t('Scan terminé ! {series_count} séries trouvées.', {series_count: data.series_count}));
+                await showAlert('✅ ' + t('Scan terminé ! {series_count} séries trouvées.', {series_count: data.series_count}));
                 location.reload();
             } else {
-                alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
+                await showAlert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
             }
         } catch (error) {
-            alert('❌ ' + t('Erreur:') + ' ' + error.message);
+            await showAlert('❌ ' + t('Erreur:') + ' ' + error.message);
         }
     }
 }
@@ -326,7 +326,7 @@ async function scanSeries(seriesId) {
         const data = await response.json();
         
         if (data.success) {
-            alert('✅ ' + t('Scan de la série terminé !\n{volumes_count} volume(s) détecté(s).', {volumes_count: data.volumes_count}));
+            await showAlert('✅ ' + t('Scan de la série terminé !\n{volumes_count} volume(s) détecté(s).', {volumes_count: data.volumes_count}));
             // Reload the series details
             const seriesData = await fetch(`/api/series/${seriesId}`);
             if (seriesData.ok) {
@@ -337,10 +337,10 @@ async function scanSeries(seriesId) {
                 }
             }
         } else {
-            alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
+            await showAlert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
         }
     } catch (error) {
-        alert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
+        await showAlert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
     }
 }
 
@@ -364,15 +364,15 @@ async function toggleOneshot(seriesId) {
                 }
             }, 500);
         } else {
-            alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
+            await showAlert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
         }
     } catch (error) {
-        alert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
+        await showAlert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
     }
 }
 
 async function enrichAllSeries() {
-    if (!confirm(t('Enrichir toutes les séries sans infos MangaBaka?\n\nCette opération peut prendre du temps...'))) {
+    if (!await showConfirm(t('Enrichir toutes les séries sans infos MangaBaka?\n\nCette opération peut prendre du temps...'), {okLabel: t('Enrichir')})) {
         return;
     }
 
@@ -389,32 +389,32 @@ async function enrichAllSeries() {
         let data = await startEnrich(false);
 
         if (!data.success) {
-            alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
+            await showAlert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
             return;
         }
         // Series not found during a recent pass are skipped:
         // only retry them on request
         if (!data.started && data.skipped_not_found) {
-            if (!confirm(t('Toutes les séries restantes ({count}) ont déjà été cherchées sans succès ces 30 derniers jours.', {count: data.skipped_not_found})
+            if (!await showConfirm(t('Toutes les séries restantes ({count}) ont déjà été cherchées sans succès ces 30 derniers jours.', {count: data.skipped_not_found})
                 + '\n\n' + t('Les rechercher à nouveau quand même ?') + '\n\n💡 '
                 + t('Pour une série précise, collez son lien MangaBaka dans sa fiche.'))) {
                 return;
             }
             data = await startEnrich(true);
             if (!data.success) {
-                alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
+                await showAlert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
                 return;
             }
         }
         if (!data.started) {
-            alert('ℹ️ ' + (data.message || t('Aucune série à enrichir')));
+            await showAlert('ℹ️ ' + (data.message || t('Aucune série à enrichir')));
             return;
         }
         if (data.skipped_not_found) {
             showMessage(t('{count} série(s) introuvable(s) récemment ignorée(s) (nouvel essai automatique après 30 jours)', {count: data.skipped_not_found}), 'info', 6000);
         }
     } catch (error) {
-        alert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
+        await showAlert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
         return;
     }
 
@@ -463,12 +463,12 @@ function markTaskSeen(state) {
     if (state && state.finished_at) localStorage.setItem('lastSeenTaskFinishedAt', String(state.finished_at));
 }
 
-function showTaskResult(name, state) {
+async function showTaskResult(name, state) {
     markTaskSeen(state);
     if (state.error) {
-        alert('❌ ' + t('Erreur:') + ' ' + state.error);
+        await showAlert('❌ ' + t('Erreur:') + ' ' + state.error);
     } else {
-        alert(LIBRARY_TASKS[name].resultMessage(state.result || {}));
+        await showAlert(LIBRARY_TASKS[name].resultMessage(state.result || {}));
     }
 }
 
@@ -872,7 +872,7 @@ async function copyLink(link, button) {
             button.classList.remove('copied');
         }, 2000);
     } catch (error) {
-        alert(t('Erreur lors de la copie:') + ' ' + error);
+        await showAlert(t('Erreur lors de la copie:') + ' ' + error);
     }
 }
 
@@ -988,7 +988,7 @@ async function addTagToSeries(seriesId) {
     const tagText = input.value.trim();
     
     if (!tagText) {
-        alert(t('Veuillez entrer un tag'));
+        await showAlert(t('Veuillez entrer un tag'));
         return;
     }
     
@@ -1001,7 +1001,7 @@ async function addTagToSeries(seriesId) {
         
         // Check that the tag does not exist yet
         if (tags.includes(tagText)) {
-            alert(t('Ce tag existe déjà'));
+            await showAlert(t('Ce tag existe déjà'));
             input.value = '';
             return;
         }
@@ -1024,11 +1024,11 @@ async function addTagToSeries(seriesId) {
             // Reload the library data to update the filters
             loadLibraryData();
         } else {
-            alert(t('Erreur lors de l\'ajout du tag'));
+            await showAlert(t('Erreur lors de l\'ajout du tag'));
         }
     } catch (error) {
         console.error('Erreur:', error);
-        alert(t('Erreur lors de l\'ajout du tag'));
+        await showAlert(t('Erreur lors de l\'ajout du tag'));
     }
 }
 
@@ -1063,11 +1063,11 @@ async function removeTagFromSeries(seriesId, tag, event) {
             // Reload the library data to update the filters
             loadLibraryData();
         } else {
-            alert(t('Erreur lors de la suppression du tag'));
+            await showAlert(t('Erreur lors de la suppression du tag'));
         }
     } catch (error) {
         console.error('Erreur:', error);
-        alert(t('Erreur lors de la suppression du tag'));
+        await showAlert(t('Erreur lors de la suppression du tag'));
     }
 }
 
@@ -1289,11 +1289,11 @@ async function executeRename(event) {
     const pattern = document.getElementById('rename-pattern-input').value;
     
     if (!pattern.trim()) {
-        alert(t('Veuillez entrer un pattern de renommage'));
+        await showAlert(t('Veuillez entrer un pattern de renommage'));
         return;
     }
     
-    if (!confirm(t('Êtes-vous sûr de vouloir renommer tous les fichiers de cette série?\n\nCette action ne peut pas être annulée.'))) {
+    if (!await showConfirm(t('Êtes-vous sûr de vouloir renommer tous les fichiers de cette série?\n\nCette action ne peut pas être annulée.'), {danger: true, okLabel: t('Renommer')})) {
         return;
     }
     
@@ -1321,7 +1321,7 @@ async function executeRename(event) {
         const previewData = await previewResponse.json();
         
         if (previewData.error) {
-            alert(t('Erreur: {error}', {error: previewData.error}));
+            await showAlert(t('Erreur: {error}', {error: previewData.error}));
             btn.disabled = false;
             btn.textContent = t('Appliquer le renommage');
             return;
@@ -1350,7 +1350,7 @@ async function executeRename(event) {
         const executeData = await executeResponse.json();
         
         if (executeData.error) {
-            alert(t('Erreur: {error}', {error: executeData.error}));
+            await showAlert(t('Erreur: {error}', {error: executeData.error}));
             btn.disabled = false;
             btn.textContent = t('Appliquer le renommage');
             return;
@@ -1365,7 +1365,7 @@ async function executeRename(event) {
             resultMessage += '\n⚠️ ' + t('{failed} erreur(s)', {failed});
         }
         
-        alert(resultMessage);
+        await showAlert(resultMessage);
         
         // Close the modals and reload the series list
         closeRenameModal();
@@ -1373,7 +1373,7 @@ async function executeRename(event) {
         loadLibraryData();
         
     } catch (error) {
-        alert(t('Erreur: {message}', {message: escapeHtml(error.message)}));
+        await showAlert('❌ ' + t('Erreur: {message}', {message: error.message}));
         btn.disabled = false;
         btn.textContent = t('Appliquer le renommage');
     }

@@ -101,19 +101,19 @@ async function createLibrary(event) {
         const data = await response.json();
 
         if (data.success) {
-            alert('✅ ' + t('Bibliothèque créée avec succès !'));
+            await showAlert('✅ ' + t('Bibliothèque créée avec succès !'));
             closeCreateModal();
             loadLibraries();
         } else {
-            alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
+            await showAlert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
         }
     } catch (error) {
-        alert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
+        await showAlert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
     }
 }
 
 async function scanLibrary(libraryId) {
-    if (!confirm(t('Voulez-vous scanner cette bibliothèque ? Cela peut prendre du temps.'))) {
+    if (!await showConfirm(t('Voulez-vous scanner cette bibliothèque ? Cela peut prendre du temps.'), {okLabel: t('Scanner')})) {
         return;
     }
 
@@ -121,13 +121,13 @@ async function scanLibrary(libraryId) {
         const data = await MangaBakaAPI.startScanAndWait(libraryId);
 
         if (data.success) {
-            alert('✅ ' + t('Scan terminé ! {series_count} séries trouvées.', {series_count: data.series_count}));
+            await showAlert('✅ ' + t('Scan terminé ! {series_count} séries trouvées.', {series_count: data.series_count}));
             loadLibraries();
         } else {
-            alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
+            await showAlert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
         }
     } catch (error) {
-        alert('❌ ' + t('Erreur:') + ' ' + error.message);
+        await showAlert('❌ ' + t('Erreur:') + ' ' + error.message);
     }
 }
 
@@ -137,7 +137,7 @@ async function deleteLibraryConfirm(libraryId) {
     
     const libraryName = library.name;
     
-    if (!confirm(t('Voulez-vous vraiment supprimer la bibliothèque "{libraryName}" ?\n\nCela supprimera toutes les données associées (séries et volumes scannés).\nLes fichiers sur votre disque ne seront PAS supprimés.', {libraryName}))) {
+    if (!await showConfirm(t('Voulez-vous vraiment supprimer la bibliothèque "{libraryName}" ?\n\nCela supprimera toutes les données associées (séries et volumes scannés).\nLes fichiers sur votre disque ne seront PAS supprimés.', {libraryName}), {danger: true, okLabel: t('Supprimer')})) {
         return;
     }
 
@@ -149,13 +149,13 @@ async function deleteLibraryConfirm(libraryId) {
         const data = await response.json();
 
         if (data.success) {
-            alert('✅ ' + t('Bibliothèque supprimée avec succès !'));
+            await showAlert('✅ ' + t('Bibliothèque supprimée avec succès !'));
             loadLibraries();
         } else {
-            alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
+            await showAlert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
         }
     } catch (error) {
-        alert('❌ ' + t('Erreur:') + ' ' + error.message);
+        await showAlert('❌ ' + t('Erreur:') + ' ' + error.message);
     }
 }
 

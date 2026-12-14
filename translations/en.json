@@ -1090,5 +1090,12 @@
  "Validation CSRF échouée": "CSRF validation failed",
  "Activité suspecte détectée": "Suspicious activity detected",
  "Limite de taux dépassée": "Rate limit exceeded",
- "Erreur applicative": "Application error"
+ "Erreur applicative": "Application error",
+ "Confirmer": "Confirm",
+ "Importer": "Import",
+ "Nettoyer": "Clean up",
+ "Renommer": "Rename",
+ "Retirer": "Remove",
+ "Annuler l'import": "Undo import",
+ "Continuer": "Continue"
 }

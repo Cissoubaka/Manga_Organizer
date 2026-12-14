@@ -1,15 +1,15 @@
 {% extends 'base.html' %}
 
-{% block title %}Journal d'audit · Temps réel{% endblock %}
-{% block page_title %}Journal d'audit{% endblock %}
-{% block subtitle %}Événements en temps réel, actualisés toutes les 5 secondes{% endblock %}
+{% block title %}{{ _("Journal d'audit · Temps réel") }}{% endblock %}
+{% block page_title %}{{ _("Journal d'audit") }}{% endblock %}
+{% block subtitle %}{{ _('Événements en temps réel, actualisés toutes les 5 secondes') }}{% endblock %}
 
 {% block styles %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/audit.css') }}">
 {% endblock %}
 
 {% block header_actions %}
-<span id="connection-status" class="connection-status disconnected">Hors ligne</span>
+<span id="connection-status" class="connection-status disconnected">{{ _('Hors ligne') }}</span>
 {% endblock %}
 
 {% block content %}
@@ -19,48 +19,48 @@
 <div class="stats audit-live-stats">
     <div class="stat-card">
         <div class="stat-value" id="event-count">0</div>
-        <div class="stat-label">Événements</div>
+        <div class="stat-label">{{ _('Événements') }}</div>
     </div>
     <div class="stat-card">
         <div class="stat-value" id="login-count">0</div>
-        <div class="stat-label">Connexions</div>
+        <div class="stat-label">{{ _('Connexions') }}</div>
     </div>
     <div class="stat-card stat-danger">
         <div class="stat-value" id="alert-count">0</div>
-        <div class="stat-label">Alertes</div>
+        <div class="stat-label">{{ _('Alertes') }}</div>
     </div>
 </div>
 
 <section id="alerts-section" class="alerts-section hidden">
-    <div class="section-heading"><h2>Alertes actives</h2></div>
+    <div class="section-heading"><h2>{{ _('Alertes actives') }}</h2></div>
     <div id="alerts-container" class="alerts-container"></div>
 </section>
 
 <div class="monitor-layout">
     <section>
         <div class="section-heading">
-            <h2>Flux</h2>
+            <h2>{{ _('Flux') }}</h2>
             <div class="feed-controls">
-                <button onclick="toggleAutoScroll()" class="btn btn-ghost btn-sm" id="auto-scroll-btn">Défilement auto : activé</button>
-                <button onclick="pauseMonitoring()" class="btn btn-secondary btn-sm" id="pause-btn">Pause</button>
-                <button onclick="clearFeed()" class="btn btn-ghost btn-sm">Vider</button>
+                <button onclick="toggleAutoScroll()" class="btn btn-ghost btn-sm" id="auto-scroll-btn">{{ _('Défilement auto : activé') }}</button>
+                <button onclick="pauseMonitoring()" class="btn btn-secondary btn-sm" id="pause-btn">{{ _('Pause') }}</button>
+                <button onclick="clearFeed()" class="btn btn-ghost btn-sm">{{ _('Vider') }}</button>
             </div>
         </div>
         <div class="card card-flush">
             <div id="live-feed" class="live-feed">
-                <div class="no-data">En attente d'événements…</div>
+                <div class="no-data">{{ _("En attente d'événements…") }}</div>
             </div>
         </div>
     </section>
 
     <aside class="monitor-side">
         <div class="card">
-            <h3>Par utilisateur</h3>
-            <div id="user-stats" class="stats-list"><p class="hint">Aucune donnée</p></div>
+            <h3>{{ _('Par utilisateur') }}</h3>
+            <div id="user-stats" class="stats-list"><p class="hint">{{ _('Aucune donnée') }}</p></div>
         </div>
         <div class="card">
-            <h3>Par type d'action</h3>
-            <div id="action-stats" class="stats-list"><p class="hint">Aucune donnée</p></div>
+            <h3>{{ _("Par type d'action") }}</h3>
+            <div id="action-stats" class="stats-list"><p class="hint">{{ _('Aucune donnée') }}</p></div>
         </div>
     </aside>
 </div>

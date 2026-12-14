@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ lang }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ "Mot de passe" if mode == "change" else "Connexion" }} · Manga Organizer</title>
+    <title>{{ _("Mot de passe") if mode == "change" else _("Connexion") }} · Manga Organizer</title>
     {% include '_head_icons.html' %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
     <style>
@@ -25,7 +25,10 @@
             cursor: pointer;
         }
         .secondary-link:hover { color: var(--text); text-decoration: underline; }
+        .auth-lang { display: flex; justify-content: center; margin-top: 18px; }
     </style>
+    <script src="{{ url_for('i18n_catalog', lang=lang) }}?v={{ app_version }}"></script>
+    <script src="{{ url_for('static', filename='js/i18n.js') }}"></script>
     <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
 </head>
 <body class="auth-page">
@@ -35,7 +38,7 @@
             <img class="brand-logo" src="{{ url_for('static', filename='icons/favicon.svg') }}" alt="">
             <div>
                 <h1>Manga Organizer</h1>
-                <p>{{ "Changement du mot de passe" if mode == "change" else "Connectez-vous pour continuer" }}</p>
+                <p>{{ _("Changement du mot de passe") if mode == "change" else _("Connectez-vous pour continuer") }}</p>
             </div>
         </div>
 
@@ -44,44 +47,48 @@
 {% if mode == 'change' %}
         <div class="alert alert-info">
             {% if required %}
-            Bonjour {{ username }}, choisissez un nouveau mot de passe pour continuer :
-            le mot de passe actuel est un mot de passe par défaut ou a été réinitialisé.
+            {{ _('Bonjour {username}, choisissez un nouveau mot de passe pour continuer : le mot de passe actuel est un mot de passe par défaut ou a été réinitialisé.', username=username) }}
             {% else %}
-            Choisissez un nouveau mot de passe pour {{ username }}.
+            {{ _('Choisissez un nouveau mot de passe pour {username}.', username=username) }}
             {% endif %}
         </div>
 
         <form id="change-form">
             <div class="form-group">
-                <label for="old-password">Mot de passe actuel</label>
+                <label for="old-password">{{ _('Mot de passe actuel') }}</label>
                 <input type="password" id="old-password" required autocomplete="current-password">
             </div>
             <div class="form-group">
-                <label for="new-password">Nouveau mot de passe <span class="text-faint">(8 caractères minimum)</span></label>
+                <label for="new-password">{{ _('Nouveau mot de passe') }} <span class="text-faint">{{ _('(8 caractères minimum)') }}</span></label>
                 <input type="password" id="new-password" required minlength="8" autocomplete="new-password">
             </div>
             <div class="form-group">
-                <label for="confirm-password">Confirmer le nouveau mot de passe</label>
+                <label for="confirm-password">{{ _('Confirmer le nouveau mot de passe') }}</label>
                 <input type="password" id="confirm-password" required minlength="8" autocomplete="new-password">
             </div>
-            <button type="submit" id="submit-btn" class="btn btn-primary">Changer le mot de passe</button>
+            <button type="submit" id="submit-btn" class="btn btn-primary">{{ _('Changer le mot de passe') }}</button>
         </form>
-        {% if not required %}<a href="/" class="secondary-link" style="text-align:center">Annuler</a>{% endif %}
-        <button type="button" id="logout-link" class="secondary-link">Se déconnecter</button>
+        {% if not required %}<a href="/" class="secondary-link" style="text-align:center">{{ _('Annuler') }}</a>{% endif %}
+        <button type="button" id="logout-link" class="secondary-link">{{ _('Se déconnecter') }}</button>
 {% else %}
         <form id="login-form">
             <div class="form-group">
-                <label for="username">Nom d'utilisateur</label>
+                <label for="username">{{ _("Nom d'utilisateur") }}</label>
                 <input type="text" id="username" name="username" required autocomplete="username">
             </div>
             <div class="form-group">
-                <label for="password">Mot de passe</label>
+                <label for="password">{{ _('Mot de passe') }}</label>
                 <input type="password" id="password" name="password" placeholder="••••••••"
                        required autocomplete="current-password">
             </div>
-            <button type="submit" id="submit-btn" class="btn btn-primary">Se connecter</button>
+            <button type="submit" id="submit-btn" class="btn btn-primary">{{ _('Se connecter') }}</button>
         </form>
 {% endif %}
+        <div class="auth-lang">
+            <select class="lang-select" title="{{ _('Langue') }}" aria-label="{{ _('Langue') }}" onchange="setLanguage(this.value)">
+                {% for code, name in languages.items() %}<option value="{{ code }}"{% if code == lang %} selected{% endif %}>{{ name }}</option>{% endfor %}
+            </select>
+        </div>
     </main>
 
     <script>
@@ -97,7 +104,7 @@
             errorDiv.classList.remove('show')
         }
 
-        // Page de retour après connexion : chemin relatif de ce site uniquement
+        // Return page after login: relative path of this site only
         // (ni URL absolue, redirection ouverte, ni javascript:)
         function getNextUrl() {
             const next = new URLSearchParams(window.location.search).get('next') || '/'
@@ -107,7 +114,7 @@
             return next
         }
 
-        // Envoie une requête JSON et désactive le bouton pendant l'attente
+        // Sends a JSON request and disables the button while waiting
         async function submitJson(url, payload, busyText) {
             hideError()
             submitBtn.disabled = true
@@ -121,11 +128,11 @@
                 })
                 const data = await response.json()
                 if (!data.success) {
-                    showError(data.error || 'Erreur')
+                    showError(data.error || t('Erreur'))
                 }
                 return data
             } catch (error) {
-                showError('Erreur serveur : ' + error.message)
+                showError(t('Erreur serveur : {error}', {error: error.message}))
                 return { success: false }
             } finally {
                 submitBtn.disabled = false
@@ -141,14 +148,14 @@
         document.getElementById('change-form').addEventListener('submit', async (e) => {
             e.preventDefault()
             if (newInput.value !== confirmInput.value) {
-                showError('Les deux nouveaux mots de passe ne correspondent pas')
+                showError(t('Les deux nouveaux mots de passe ne correspondent pas'))
                 confirmInput.focus()
                 return
             }
             const data = await submitJson('/auth/change-password', {
                 old_password: oldInput.value,
                 new_password: newInput.value
-            }, 'Enregistrement...')
+            }, t('Enregistrement...'))
             if (data.success) {
                 window.location.href = getNextUrl()
             }
@@ -168,13 +175,13 @@
             e.preventDefault()
             const username = usernameInput.value.trim()
             if (!username || !passwordInput.value) {
-                showError('Veuillez entrer vos identifiants')
+                showError(t('Veuillez entrer vos identifiants'))
                 return
             }
             const data = await submitJson('/auth/login', {
                 username: username,
                 password: passwordInput.value
-            }, 'Connexion...')
+            }, t('Connexion...'))
             if (data.success) {
                 const next = getNextUrl()
                 window.location.href = data.user.must_change_password

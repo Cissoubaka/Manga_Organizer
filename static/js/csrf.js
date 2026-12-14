@@ -1,7 +1,7 @@
 /**
- * Protection CSRF : ajoute le jeton (cookie csrf_token posé par le serveur)
- * dans l'en-tête X-CSRFToken de toutes les requêtes fetch modifiantes vers
- * la même origine. À charger avant tout autre script de la page.
+ * CSRF protection: adds the token (csrf_token cookie set by the server)
+ * to the X-CSRFToken header of every modifying fetch request to
+ * the same origin. Load it before any other script of the page.
  */
 (function () {
     const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS', 'TRACE'];

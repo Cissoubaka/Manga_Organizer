@@ -1,6 +1,6 @@
 """
-Mise à jour quotidienne des séries en cours depuis MangaBaka
-(statut, nombre de volumes, couverture...)
+Daily update of the ongoing series from MangaBaka
+(status, volume count, cover...)
 """
 import logging
 from datetime import datetime, timedelta
@@ -9,12 +9,13 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 import tasks
 from .client import refresh_ongoing
+from i18n import _
 
 logger = logging.getLogger(__name__)
 
-# Heure de la mise à jour quotidienne (la nuit : machine peu sollicitée)
+# Time of the daily update (at night: machine mostly idle)
 REFRESH_HOUR, REFRESH_MINUTE = 4, 30
-# Si une autre tâche lourde tourne à ce moment-là, nouvel essai après ce délai
+# If another heavy task is running at that time, retry after this delay
 RETRY_DELAY_MINUTES = 30
 
 
@@ -36,7 +37,7 @@ class RefreshScheduler:
 
     def run(self):
         try:
-            with tasks.exclusive('refresh', 'Mise à jour MangaBaka des séries en cours'):
+            with tasks.exclusive('refresh', _('Mise à jour MangaBaka des séries en cours')):
                 result = refresh_ongoing(self.db_path)
             logger.info(f"Mise à jour MangaBaka : {result['refreshed_count']}/{result['total']} "
                         f"séries, {len(result['changes'])} changement(s), {len(result['errors'])} erreur(s)")

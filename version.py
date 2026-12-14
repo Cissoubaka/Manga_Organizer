@@ -1,9 +1,9 @@
-"""Numéro de version de Manga Organizer.
+"""Version number of Manga Organizer.
 
-Ordre de recherche :
-1. variable d'environnement APP_VERSION (fixée dans l'image Docker à partir du tag git) ;
-2. `git describe --tags` pour une installation depuis le dépôt (ex. 0.2.3 ou 0.2.3-1-g6f7e3ec) ;
-3. « dev ».
+Lookup order:
+1. APP_VERSION environment variable (set in the Docker image from the git tag);
+2. `git describe --tags` for an installation from the repository (e.g. 0.2.3 or 0.2.3-1-g6f7e3ec);
+3. "dev".
 """
 import os
 import subprocess

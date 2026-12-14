@@ -1,5 +1,5 @@
 """
-Configuration centralisée de l'application
+Centralised application configuration
 """
 import os
 import sqlite3
@@ -17,11 +17,11 @@ PLACEHOLDER_SECRET_KEYS = {
 
 
 def _get_secret_key():
-    """SECRET_KEY : variable d'environnement, sinon clé générée et conservée.
+    """SECRET_KEY: environment variable, otherwise a generated and kept key.
 
-    - une valeur d'exemple (docker-compose, .env.example) est refusée ;
-    - sans variable, une clé aléatoire est générée une fois dans
-      DATA_DIR/.secret_key (droits 600) : les sessions survivent aux redémarrages.
+    - an example value (docker-compose, .env.example) is rejected;
+    - without the variable, a random key is generated once in
+      DATA_DIR/.secret_key (mode 600): sessions survive restarts.
     """
     secret_key = os.environ.get('SECRET_KEY', '').strip()
 
@@ -49,38 +49,38 @@ def _get_secret_key():
 class Config:
     """Configuration de base"""
     
-    # 🔐 SÉCURITÉ: SECRET_KEY générée ou récupérée depuis l'env
+    # 🔐 SECURITY: SECRET_KEY generated or read from the environment
     SECRET_KEY = _get_secret_key()
     
-    # 🔐 SÉCURITÉ: DEBUG configurable, sensible à FLASK_ENV
+    # 🔐 SECURITY: configurable DEBUG, follows FLASK_ENV
     DEBUG = os.environ.get('DEBUG', 'False').lower() in ['true', '1', 'yes']
     
-    # 🔐 SÉCURITÉ: Session cookies sécurisés
-    # Cookies « Secure » (envoyés uniquement en HTTPS) : à activer quand
-    # l'application est servie en HTTPS (directement ou via un reverse proxy).
-    # Activé en HTTP simple, le navigateur n'enverrait jamais le cookie et la
-    # connexion serait impossible.
+    # 🔐 SECURITY: secure session cookies
+    # "Secure" cookies (sent over HTTPS only): enable them when
+    # the application is served over HTTPS (directly or through a reverse proxy).
+    # Enabled over plain HTTP, the browser would never send the cookie and
+    # login would be impossible.
     SESSION_COOKIE_SECURE = os.environ.get('SESSION_COOKIE_SECURE', 'false').lower() in ['true', '1', 'yes']
     REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
     REMEMBER_COOKIE_HTTPONLY = True
     REMEMBER_COOKIE_SAMESITE = 'Lax'
     REMEMBER_COOKIE_DURATION = 86400 * 30  # 30 jours
-    SESSION_COOKIE_HTTPONLY = True  # Pas d'accès via JavaScript
+    SESSION_COOKIE_HTTPONLY = True  # No access from JavaScript
     SESSION_COOKIE_SAMESITE = 'Lax'  # Protection CSRF
     SESSION_COOKIE_NAME = 'manga_organizer_session'
     PERMANENT_SESSION_LIFETIME = 86400 * 7  # 7 jours
     
-    # 🔐 SÉCURITÉ: CSRF Protection sur toutes les requêtes modifiantes
-    # (jeton envoyé par static/js/csrf.js dans l'en-tête X-CSRFToken)
+    # 🔐 SECURITY: CSRF protection on every modifying request
+    # (token sent by static/js/csrf.js in the X-CSRFToken header)
     WTF_CSRF_CHECK_DEFAULT = True
-    WTF_CSRF_TIME_LIMIT = None  # valable toute la session (pages laissées ouvertes)
+    WTF_CSRF_TIME_LIMIT = None  # valid for the whole session (pages left open)
     
     # Chemins
     BASE_DIR = paths.BASE_DIR
     DATA_DIR = paths.DATA_DIR
     COVERS_DIR = paths.COVERS_DIR
     
-    # Bases de données
+    # Databases
     DATABASE = os.path.join(DATA_DIR, 'manga_library.db')
     
     # Fichiers de configuration
@@ -89,8 +89,8 @@ class Config:
     MISSING_MONITOR_CONFIG_FILE = os.path.join(DATA_DIR, 'missing_monitor_config.json')
     LIBRARY_IMPORT_CONFIG_FILE = os.path.join(DATA_DIR, 'library_import_config.json')
     
-    # eMule/aMule par défaut
-    # Pour Docker: utiliser AMULE_HOST pour configurer l'adresse
+    # Default eMule/aMule
+    # For Docker: use AMULE_HOST to set the address
     AMULE_HOST = os.environ.get('AMULE_HOST', '127.0.0.1')
     EMULE_CONFIG = {
         'enabled': False,
@@ -101,7 +101,7 @@ class Config:
         'password': ''
     }
     
-    # Prowlarr par défaut
+    # Default Prowlarr
     PROWLARR_CONFIG = {
         'enabled': False,
         'url': 'http://127.0.0.1',
@@ -110,7 +110,7 @@ class Config:
         'selected_indexers': []
     }
     
-    # qBittorrent par défaut
+    # Default qBittorrent
     QBITTORRENT_CONFIG_FILE = os.path.join(DATA_DIR, 'qbittorrent_config.json')
     QBITTORRENT_CONFIG = {
         'enabled': False,
@@ -125,31 +125,31 @@ class Config:
         'auto_import_enabled': False,
         'import_path': '',
         'auto_assign_enabled': True,
-        'auto_assign_rules': [],  # Liste des règles d'auto-assignation
+        'auto_assign_rules': [],  # List of the auto-assignment rules
         'auto_import_interval': 60,  # en minutes
         'auto_import_interval_unit': 'minutes'  # 'minutes', 'hours', 'days'
     }
     
     @staticmethod
     def init_app(app):
-        """Initialise les répertoires et la base de données"""
+        """Initialises the folders and the database"""
         os.makedirs(Config.DATA_DIR, exist_ok=True)
         os.makedirs(Config.COVERS_DIR, exist_ok=True)
         
-        # Initialiser la base de données si elle n'existe pas
+        # Initialise the database if it does not exist
         Config._init_database(Config.DATABASE)
     
     @staticmethod
     def _init_database(db_path):
-        """Initialise les tables de la base de données SQLite"""
+        """Initialises the tables of the SQLite database"""
         
         conn = database.connect(db_path, timeout=30.0)
         cursor = conn.cursor()
         
-        # Activer le mode WAL (Write-Ahead Logging) pour de meilleures performances concurrentes
+        # Enable WAL mode (Write-Ahead Logging) for better concurrency
         cursor.execute('PRAGMA journal_mode=WAL')
         
-        # Table des bibliothèques
+        # Libraries table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS libraries (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -161,7 +161,7 @@ class Config:
             )
         ''')
         
-        # Table des séries
+        # Series table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS series (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -176,7 +176,7 @@ class Config:
             )
         ''')
         
-        # Table des volumes
+        # Volumes table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS volumes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -198,14 +198,14 @@ class Config:
         
         conn.commit()
         
-        # Colonnes de métadonnées MangaBaka (migre les anciennes colonnes Nautiljon)
+        # MangaBaka metadata columns (migrates the old Nautiljon columns)
         Config._add_metadata_columns(conn)
         
-        # Ajouter les tables de surveillance des volumes manquants
+        # Add the missing volume monitoring tables
         Config._add_missing_monitor_tables(conn, db_path)
         
-        # Les cascades ON DELETE n'étaient pas actives avant l'activation de
-        # PRAGMA foreign_keys : nettoyer les lignes orphelines accumulées
+        # ON DELETE cascades were not active before PRAGMA foreign_keys
+        # was enabled: clean up the orphan rows that piled up
         removed = database.purge_orphans(conn)
         if any(removed.values()):
             details = ', '.join(f'{n} {t}' for t, n in removed.items() if n)
@@ -213,7 +213,7 @@ class Config:
         
         conn.close()
 
-    # Colonnes de métadonnées de la table series (source : API MangaBaka)
+    # Metadata columns of the series table (source: MangaBaka API)
     METADATA_COLUMNS = [
         ('mangabaka_id', 'INTEGER'),
         ('mangabaka_url', 'TEXT'),
@@ -225,14 +225,14 @@ class Config:
         ('mangabaka_year_start', 'INTEGER'),
         ('mangabaka_year_end', 'INTEGER'),
         ('mangabaka_updated_at', 'TIMESTAMP'),
-        # Dernière recherche par titre sans résultat : l'enrichissement de la
-        # bibliothèque ne la retente qu'après NOT_FOUND_RETRY_DAYS
+        # Last title search without a result: the library enrichment
+        # only retries it after NOT_FOUND_RETRY_DAYS
         ('mangabaka_not_found_at', 'TIMESTAMP'),
         ('tags', 'TEXT'),  # JSON array de tags
-        ('is_oneshot', 'INTEGER DEFAULT 0')  # 1 = one-shot (pas de volumes)
+        ('is_oneshot', 'INTEGER DEFAULT 0')  # 1 = one-shot (no volumes)
     ]
 
-    # Anciennes colonnes Nautiljon reprises telles quelles par MangaBaka
+    # Old Nautiljon columns taken over as is by MangaBaka
     LEGACY_NAUTILJON_COLUMNS = [
         'url', 'cover_path', 'total_volumes', 'editor', 'status',
         'mangaka', 'year_start', 'year_end', 'updated_at'
@@ -240,22 +240,22 @@ class Config:
 
     @staticmethod
     def _add_metadata_columns(conn):
-        """Crée les colonnes de métadonnées, en migrant les données Nautiljon existantes"""
+        """Creates the metadata columns, migrating the existing Nautiljon data"""
         cursor = conn.cursor()
         
         cursor.execute("PRAGMA table_info(series)")
         existing_columns = {row[1] for row in cursor.fetchall()}
         
-        # Migration unique : renommer nautiljon_* en mangabaka_* pour conserver
-        # statut, nombre de volumes, couverture... (badges et moniteur)
+        # One-time migration: rename nautiljon_* to mangabaka_* to keep
+        # status, volume count, cover... (badges and monitor)
         if 'nautiljon_status' in existing_columns and 'mangabaka_status' not in existing_columns:
             for name in Config.LEGACY_NAUTILJON_COLUMNS:
                 if f'nautiljon_{name}' in existing_columns:
                     cursor.execute(f"ALTER TABLE series RENAME COLUMN nautiljon_{name} TO mangabaka_{name}")
                     existing_columns.discard(f'nautiljon_{name}')
                     existing_columns.add(f'mangabaka_{name}')
-            # Les URL Nautiljon ne sont pas des URL MangaBaka : sans mangabaka_id,
-            # ces séries restent « à enrichir » et seront mises à jour par MangaBaka
+            # Nautiljon URLs are not MangaBaka URLs: without mangabaka_id,
+            # these series stay "to enrich" and will be updated by MangaBaka
             cursor.execute("UPDATE series SET mangabaka_url = NULL WHERE mangabaka_url LIKE '%nautiljon%'")
             logger.info("Colonnes Nautiljon migrées vers MangaBaka (données conservées)")
         
@@ -271,10 +271,10 @@ class Config:
 
     @staticmethod
     def _add_missing_monitor_tables(conn, db_path):
-        """Crée les tables de surveillance des volumes manquants si elles n'existent pas"""
+        """Creates the missing volume monitoring tables if they do not exist"""
         cursor = conn.cursor()
         
-        # Table de surveillance des bibliothèques
+        # Library monitoring table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS missing_volume_library (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -285,7 +285,7 @@ class Config:
             )
         ''')
         
-        # Table de surveillance des séries
+        # Series monitoring table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS missing_volume_monitor (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -299,7 +299,7 @@ class Config:
             )
         ''')
         
-        # Table d'historique des téléchargements automatiques
+        # Automatic download history table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS missing_volume_downloads (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -316,7 +316,7 @@ class Config:
 
 
 class DevelopmentConfig(Config):
-    """Configuration de développement"""
+    """Development configuration"""
     DEBUG = True
 
 

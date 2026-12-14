@@ -1,31 +1,31 @@
 {% extends 'base.html' %}
-{% block title %}Bibliothèque{% endblock %}
+{% block title %}{{ _('Bibliothèque') }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/library.css') }}">{% endblock %}
 {% block heading %}
-<h1 id="library-title">Bibliothèque</h1>
-<p class="subtitle mono" id="library-path">Chargement…</p>
+<h1 id="library-title">{{ _('Bibliothèque') }}</h1>
+<p class="subtitle mono" id="library-path">{{ _('Chargement…') }}</p>
 {% endblock %}
 {% block header_actions %}
-<button class="btn btn-secondary" id="scan-btn" onclick="scanLibrary()">{{ icon('refresh') }}<span>Scanner</span></button>
-<button class="btn" id="enrich-btn" onclick="enrichAllSeries()">{{ icon('sparkles') }}<span>Enrichir</span></button>
+<button class="btn btn-secondary" id="scan-btn" onclick="scanLibrary()">{{ icon('refresh') }}<span>{{ _('Scanner') }}</span></button>
+<button class="btn" id="enrich-btn" onclick="enrichAllSeries()">{{ icon('sparkles') }}<span>{{ _('Enrichir') }}</span></button>
 {% endblock %}
 
 {% block content %}
 <div class="stats">
     <div class="stat-card">
-        <div class="stat-label">Séries</div>
+        <div class="stat-label">{{ _('Séries') }}</div>
         <div class="stat-value" id="series-count">–</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Volumes</div>
+        <div class="stat-label">{{ _('Volumes') }}</div>
         <div class="stat-value" id="volumes-count">–</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Taille totale</div>
+        <div class="stat-label">{{ _('Taille totale') }}</div>
         <div class="stat-value" id="total-size">–</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Pages en moyenne</div>
+        <div class="stat-label">{{ _('Pages en moyenne') }}</div>
         <div class="stat-value" id="avg-pages">–</div>
     </div>
 </div>
@@ -33,23 +33,23 @@
 <div class="library-toolbar">
     <div class="search-field">
         {{ icon('search') }}
-        <input type="search" class="search-box" id="search" placeholder="Filtrer les séries…" oninput="filterSeries()" autocomplete="off">
+        <input type="search" class="search-box" id="search" placeholder="{{ _('Filtrer les séries…') }}" oninput="filterSeries()" autocomplete="off">
     </div>
-    <div class="segmented" id="status-filter" role="group" aria-label="Statut">
-        <button type="button" data-status="all" class="active" onclick="setStatusFilter('all')">Toutes</button>
-        <button type="button" data-status="ongoing" onclick="setStatusFilter('ongoing')">En cours</button>
-        <button type="button" data-status="completed" onclick="setStatusFilter('completed')">Terminées</button>
+    <div class="segmented" id="status-filter" role="group" aria-label="{{ _('Statut') }}">
+        <button type="button" data-status="all" class="active" onclick="setStatusFilter('all')">{{ _('Toutes') }}</button>
+        <button type="button" data-status="ongoing" onclick="setStatusFilter('ongoing')">{{ _('En cours') }}</button>
+        <button type="button" data-status="completed" onclick="setStatusFilter('completed')">{{ _('Terminées') }}</button>
     </div>
-    <button type="button" class="chip" id="filter-btn" onclick="toggleMissingFilter()">Volumes manquants</button>
-    <button type="button" class="chip" id="filter-unenriched-btn" onclick="toggleUnenrichedFilter()">Non enrichies</button>
-    <button type="button" class="icon-btn" onclick="loadLibraryData()" title="Recharger les données">{{ icon('refresh') }}</button>
+    <button type="button" class="chip" id="filter-btn" onclick="toggleMissingFilter()">{{ _('Volumes manquants') }}</button>
+    <button type="button" class="chip" id="filter-unenriched-btn" onclick="toggleUnenrichedFilter()">{{ _('Non enrichies') }}</button>
+    <button type="button" class="icon-btn" onclick="loadLibraryData()" title="{{ _('Recharger les données') }}">{{ icon('refresh') }}</button>
     <span class="result-count" id="result-count"></span>
 </div>
 
 <div class="series-grid" id="series-grid">
     <div class="loading">
         <div class="spinner"></div>
-        <p>Chargement des données…</p>
+        <p>{{ _('Chargement des données…') }}</p>
     </div>
 </div>
 {% endblock %}

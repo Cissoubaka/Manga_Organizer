@@ -1,56 +1,56 @@
 {% extends 'base.html' %}
-{% block title %}Import{% endblock %}
+{% block title %}{{ _('Import') }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/import.css') }}">{% endblock %}
-{% block page_title %}Import{% endblock %}
-{% block subtitle %}Rangez les nouveaux fichiers dans vos bibliothèques{% endblock %}
+{% block page_title %}{{ _('Import') }}{% endblock %}
+{% block subtitle %}{{ _('Rangez les nouveaux fichiers dans vos bibliothèques') }}{% endblock %}
 
 {% block content %}
 <!-- Import manuel -->
 <section class="card">
     <div class="card-header">
         <div>
-            <div class="card-title">Import manuel</div>
-            <p class="text-muted" style="font-size: 0.88rem">Analysez un dossier, vérifiez les destinations proposées puis importez.</p>
+            <div class="card-title">{{ _('Import manuel') }}</div>
+            <p class="text-muted" style="font-size: 0.88rem">{{ _('Analysez un dossier, vérifiez les destinations proposées puis importez.') }}</p>
         </div>
     </div>
     <div class="form-row">
         <input type="text" id="import-path" class="import-path-input mono" placeholder="/chemin/vers/dossier/import"
                onkeydown="if (event.key === 'Enter') scanImportDirectory()">
-        <button type="button" class="btn" onclick="scanImportDirectory()">{{ icon('search') }}Analyser</button>
+        <button type="button" class="btn" onclick="scanImportDirectory()">{{ icon('search') }}{{ _('Analyser') }}</button>
     </div>
     <input type="file" id="import-folder-browser" webkitdirectory directory multiple hidden onchange="handleImportFolderSelect(event)">
-    <small class="form-help">Le chemin est mémorisé pour la prochaine fois.</small>
+    <small class="form-help">{{ _('Le chemin est mémorisé pour la prochaine fois.') }}</small>
 </section>
 
-<!-- Résultats de l'analyse -->
+<!-- Analysis results -->
 <div id="scan-results" style="display: none; margin-top: 24px">
     <div class="stats import-stats">
         <div class="stat-card">
-            <div class="stat-label">Fichiers trouvés</div>
+            <div class="stat-label">{{ _('Fichiers trouvés') }}</div>
             <div class="stat-value" id="files-found">0</div>
         </div>
         <div class="stat-card">
-            <div class="stat-label">Assignés</div>
+            <div class="stat-label">{{ _('Assignés') }}</div>
             <div class="stat-value" id="matches-found">0</div>
         </div>
         <div class="stat-card">
-            <div class="stat-label">À assigner</div>
+            <div class="stat-label">{{ _('À assigner') }}</div>
             <div class="stat-value" id="unassigned-count">0</div>
         </div>
     </div>
 
     <div class="toolbar">
-        <button class="btn btn-secondary" onclick="autoMatchAll()">Assignation automatique</button>
-        <button class="btn btn-secondary" onclick="cleanupEmptyDirectories()">Nettoyer les dossiers vides</button>
-        <button class="btn btn-ghost" onclick="clearImport()">Effacer</button>
+        <button class="btn btn-secondary" onclick="autoMatchAll()">{{ _('Assignation automatique') }}</button>
+        <button class="btn btn-secondary" onclick="cleanupEmptyDirectories()">{{ _('Nettoyer les dossiers vides') }}</button>
+        <button class="btn btn-ghost" onclick="clearImport()">{{ _('Effacer') }}</button>
         <span class="spacer"></span>
-        <button class="btn" onclick="executeImport()" id="import-btn" disabled>Importer les fichiers assignés</button>
+        <button class="btn" onclick="executeImport()" id="import-btn" disabled>{{ _('Importer les fichiers assignés') }}</button>
     </div>
 
     <div id="import-files-container">
         <div class="loading">
             <div class="spinner"></div>
-            <p>Analyse en cours…</p>
+            <p>{{ _('Analyse en cours…') }}</p>
         </div>
     </div>
 </div>
@@ -59,45 +59,45 @@
     <!-- Import automatique -->
     <section class="card">
         <div class="card-header">
-            <div class="card-title">Import automatique</div>
+            <div class="card-title">{{ _('Import automatique') }}</div>
         </div>
 
         <label class="checkbox-label">
             <input type="checkbox" id="auto-import-enabled">
-            <span>Activer l'import automatique</span>
+            <span>{{ _("Activer l'import automatique") }}</span>
         </label>
-        <small class="form-help" style="margin: 4px 0 14px 26px">Les fichiers dont la destination est reconnue sont importés automatiquement.</small>
+        <small class="form-help" style="margin: 4px 0 14px 26px">{{ _('Les fichiers dont la destination est reconnue sont importés automatiquement.') }}</small>
 
         <label class="checkbox-label">
             <input type="checkbox" id="auto-assign-enabled" checked>
-            <span>Autoriser l'assignation automatique</span>
+            <span>{{ _("Autoriser l'assignation automatique") }}</span>
         </label>
-        <small class="form-help" style="margin: 4px 0 18px 26px">Associe chaque fichier à une série existante quand c'est possible.</small>
+        <small class="form-help" style="margin: 4px 0 18px 26px">{{ _("Associe chaque fichier à une série existante quand c'est possible.") }}</small>
 
         <div class="form-group">
-            <label for="auto-import-path">Dossier surveillé</label>
+            <label for="auto-import-path">{{ _('Dossier surveillé') }}</label>
             <input type="text" id="auto-import-path" class="mono" placeholder="/chemin/vers/dossier/auto-import">
         </div>
 
         <div class="form-group">
-            <label for="auto-import-interval">Fréquence</label>
+            <label for="auto-import-interval">{{ _('Fréquence') }}</label>
             <div class="form-row">
-                <span class="text-muted">Toutes les</span>
+                <span class="text-muted">{{ _('Toutes les') }}</span>
                 <input type="number" id="auto-import-interval" value="60" min="1" max="10080" style="max-width: 90px">
                 <select id="auto-import-interval-unit" style="max-width: 140px">
-                    <option value="minutes">minutes</option>
-                    <option value="hours">heures</option>
-                    <option value="days">jours</option>
+                    <option value="minutes">{{ _('minutes') }}</option>
+                    <option value="hours">{{ _('heures') }}</option>
+                    <option value="days">{{ _('jours') }}</option>
                 </select>
             </div>
         </div>
 
         <div class="form-actions" style="justify-content: flex-start; flex-wrap: wrap">
-            <button class="btn" onclick="saveAutoImportConfig()">Enregistrer</button>
-            <button class="btn btn-secondary" onclick="loadAutoImportConfig()">Recharger</button>
+            <button class="btn" onclick="saveAutoImportConfig()">{{ _('Enregistrer') }}</button>
+            <button class="btn btn-secondary" onclick="loadAutoImportConfig()">{{ _('Recharger') }}</button>
             <span class="spacer" style="flex: 1"></span>
             <button class="btn btn-secondary" id="test-auto-import-btn" onclick="testAutoImport()"
-                    title="Lance un vrai import, avec assignation automatique">Lancer l'import maintenant</button>
+                    title="{{ _('Lance un vrai import, avec assignation automatique') }}">{{ _("Lancer l'import maintenant") }}</button>
         </div>
         <div id="auto-import-status" style="margin-top: 14px; display: none;"></div>
     </section>
@@ -105,8 +105,8 @@
     <!-- Historique -->
     <section class="card">
         <div class="card-header">
-            <div class="card-title">Historique</div>
-            <button class="btn btn-ghost btn-sm" onclick="loadImportHistory()">{{ icon('refresh') }}Actualiser</button>
+            <div class="card-title">{{ _('Historique') }}</div>
+            <button class="btn btn-ghost btn-sm" onclick="loadImportHistory()">{{ icon('refresh') }}{{ _('Actualiser') }}</button>
         </div>
 
         <div id="history-container" style="display: none;">
@@ -114,12 +114,12 @@
                 <table id="history-table" class="table">
                     <thead>
                         <tr>
-                            <th>Date</th>
-                            <th>Statut</th>
-                            <th class="num">Importés</th>
-                            <th class="num">Remplacés</th>
-                            <th class="num">Ignorés</th>
-                            <th class="num">Erreurs</th>
+                            <th>{{ _('Date') }}</th>
+                            <th>{{ _('Statut') }}</th>
+                            <th class="num">{{ _('Importés') }}</th>
+                            <th class="num">{{ _('Remplacés') }}</th>
+                            <th class="num">{{ _('Ignorés') }}</th>
+                            <th class="num">{{ _('Erreurs') }}</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -127,13 +127,13 @@
                 </table>
             </div>
             <div id="history-empty" class="text-muted" style="padding: 20px; text-align: center; display: none;">
-                Aucun import pour l'instant
+                {{ _("Aucun import pour l'instant") }}
             </div>
         </div>
 
         <div id="history-loading" class="loading" style="padding: 24px">
             <div class="spinner"></div>
-            <p>Chargement de l'historique…</p>
+            <p>{{ _("Chargement de l'historique…") }}</p>
         </div>
     </section>
 </div>
@@ -142,36 +142,36 @@
 {% block modals %}
 <div class="modal" id="select-destination-modal">
     <div class="modal-content" style="max-width: 560px">
-        <button class="close-modal" type="button" onclick="closeDestinationModal()" aria-label="Fermer">×</button>
+        <button class="close-modal" type="button" onclick="closeDestinationModal()" aria-label="{{ _('Fermer') }}">×</button>
         <div class="modal-header">
-            <h2 class="modal-title">Choisir la destination</h2>
-            <p class="modal-subtitle" id="file-to-assign">Fichier : …</p>
+            <h2 class="modal-title">{{ _('Choisir la destination') }}</h2>
+            <p class="modal-subtitle" id="file-to-assign">{{ _('Fichier : …') }}</p>
         </div>
 
         <div class="destination-selector">
             <div class="form-group">
-                <label for="destination-library">Bibliothèque</label>
+                <label for="destination-library">{{ _('Bibliothèque') }}</label>
                 <select id="destination-library" onchange="loadLibrarySeries()">
-                    <option value="">Sélectionner une bibliothèque</option>
+                    <option value="">{{ _('Sélectionner une bibliothèque') }}</option>
                 </select>
             </div>
 
             <div class="form-group">
-                <label for="destination-series">Série</label>
+                <label for="destination-series">{{ _('Série') }}</label>
                 <select id="destination-series">
-                    <option value="">Sélectionner une série</option>
-                    <option value="__new__">+ Créer une nouvelle série</option>
+                    <option value="">{{ _('Sélectionner une série') }}</option>
+                    <option value="__new__">+ {{ _('Créer une nouvelle série') }}</option>
                 </select>
             </div>
 
             <div class="form-group" id="new-series-name-group" style="display: none;">
-                <label for="new-series-name">Nom de la nouvelle série</label>
-                <input type="text" id="new-series-name" placeholder="Nom de la série">
+                <label for="new-series-name">{{ _('Nom de la nouvelle série') }}</label>
+                <input type="text" id="new-series-name" placeholder="{{ _('Nom de la série') }}">
             </div>
 
             <div class="form-actions">
-                <button class="btn btn-secondary" onclick="closeDestinationModal()">Annuler</button>
-                <button class="btn" onclick="assignDestination()">Valider</button>
+                <button class="btn btn-secondary" onclick="closeDestinationModal()">{{ _('Annuler') }}</button>
+                <button class="btn" onclick="assignDestination()">{{ _('Valider') }}</button>
             </div>
         </div>
     </div>

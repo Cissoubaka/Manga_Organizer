@@ -1,13 +1,13 @@
 #!/bin/bash
 set -e
 
-# Script de démarrage du container
+# Container startup script
 
-# Vérifier que amulecmd est disponible
+# Check that amulecmd is available
 if ! command -v amulecmd &> /dev/null; then
     echo "⚠️ Avertissement : amulecmd n'a pas pu être installé"
     echo "L'intégration aMule ne sera pas disponible"
 fi
 
-# Démarrer l'application Flask
+# Start the Flask application
 exec python3 run.py

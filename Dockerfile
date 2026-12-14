@@ -1,13 +1,13 @@
-# Utiliser une image Debian complète pour avoir accès à plus de paquets
+# Use a full Debian image to get access to more packages
 FROM debian:trixie
 
-# Configurer les sources APT pour inclure contrib et non-free
+# Configure the APT sources to include contrib and non-free
 RUN echo "deb http://deb.debian.org/debian trixie main contrib non-free non-free-firmware" > /etc/apt/sources.list && \
     echo "deb http://deb.debian.org/debian-security trixie-security main contrib non-free non-free-firmware" >> /etc/apt/sources.list && \
     apt-get update -o Acquire::Retries=3 -o Acquire::http::timeout=60
 
-# Installer Python et les dépendances système
-# (unrar non-free gère les archives RAR5, contrairement à unrar-free)
+# Install Python and the system dependencies
+# (non-free unrar handles RAR5 archives, unlike unrar-free)
 RUN apt-get install -y --no-install-recommends \
     python3 \
     python3-pip \
@@ -21,24 +21,24 @@ RUN apt-get install -y --no-install-recommends \
     amule-utils \
     && rm -rf /var/lib/apt/lists/*
 
-# Définir le répertoire de travail
+# Set the working directory
 WORKDIR /app
 
-# Copier les requirements et installer les dépendances Python
+# Copy the requirements and install the Python dependencies
 COPY requirements.txt .
 RUN pip3 install --no-cache-dir --break-system-packages -r requirements.txt
 
-# Copier l'application (.dockerignore exclut data/, .env et les secrets)
+# Copy the application (.dockerignore excludes data/, .env and the secrets)
 COPY . .
 
-# Rendre le script d'entrypoint exécutable et créer les répertoires
+# Make the entrypoint script executable and create the directories
 RUN chmod +x docker-entrypoint.sh && mkdir -p data/covers
 
-# Exposer le port de l'application
+# Expose the application port
 EXPOSE 5000
 
-# Définir les variables d'environnement
-# APP_VERSION : tag git transmis par le workflow de publication (affiché dans Configuration)
+# Set the environment variables
+# APP_VERSION: git tag passed by the publishing workflow (shown in Settings)
 ARG APP_VERSION=dev
 ENV PYTHONUNBUFFERED=1 \
     APP_VERSION=${APP_VERSION}

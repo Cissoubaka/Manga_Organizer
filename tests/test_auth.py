@@ -1,4 +1,4 @@
-"""Authentification, CSRF, droits et changement obligatoire du mot de passe"""
+"""Authentication, CSRF, rights and mandatory password change"""
 import json
 
 import pytest
@@ -37,7 +37,7 @@ def test_droits_lecteur(reader, admin, tmp_path):
 
 @pytest.fixture
 def user(admin):
-    """Utilisateur créé pour le test : (id, nom, mot de passe)"""
+    """User created for the test: (id, name, password)"""
     import uuid
     name = 'u' + uuid.uuid4().hex[:8]
     response = admin.post('/auth/users', {'username': name, 'password': 'Initial123'})
@@ -58,7 +58,7 @@ def test_reinitialisation_impose_un_changement(app, admin, user):
     client, response = login(app, name, 'Temporaire1')
     assert response.get_json()['user']['must_change_password'] is True
 
-    # Tout est bloqué sauf la page de changement et la déconnexion
+    # Everything is blocked except the change page and logout
     page = client.get('/')
     assert page.status_code == 302 and '/auth/change-password' in page.headers['Location']
     api = client.get('/api/libraries')
@@ -67,7 +67,7 @@ def test_reinitialisation_impose_un_changement(app, admin, user):
     assert client.get('/auth/change-password').status_code == 200
     assert client.get('/auth/current-user').status_code == 200
 
-    # Mots de passe refusés
+    # Rejected passwords
     def change(old, new):
         return client.post('/auth/change-password', {'old_password': old, 'new_password': new})
     assert change('Temporaire1', 'Temporaire1').status_code == 400   # identique
@@ -85,12 +85,12 @@ def test_compte_admin_par_defaut(monkeypatch, tmp_path):
     users_file = tmp_path / 'users.json'
     monkeypatch.setattr(auth, 'USERS_FILE', str(users_file))
 
-    # Premier démarrage : admin/admin123 avec changement obligatoire
+    # First start: admin/admin123 with mandatory change
     auth._create_default_user()
     users = json.loads(users_file.read_text())
     assert users['1']['username'] == 'admin' and users['1']['must_change_password'] is True
 
-    # Installation antérieure encore sur admin123, sans drapeau : détectée
+    # Older installation still on admin123, without the flag: detected
     users['1'].pop('must_change_password')
     users_file.write_text(json.dumps(users))
     auth._create_default_user()

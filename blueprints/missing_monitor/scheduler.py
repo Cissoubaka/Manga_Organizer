@@ -1,5 +1,5 @@
 """
-Scheduleur pour surveillance automatique des volumes manquants
+Scheduler for the automatic monitoring of missing volumes
 """
 import logging
 from datetime import datetime
@@ -9,6 +9,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 
 import tasks
+from i18n import _
 
 logger = logging.getLogger(__name__)
 
@@ -16,24 +17,24 @@ VALID_UNITS = ('minutes', 'hours', 'days')
 
 
 def make_trigger(interval_value, interval_unit):
-    """IntervalTrigger validé : lève ValueError si l'intervalle est invalide"""
+    """Validated IntervalTrigger: raises ValueError if the interval is invalid"""
     if interval_unit not in VALID_UNITS:
-        raise ValueError(f"Unité d'intervalle invalide : {interval_unit!r}")
+        raise ValueError(_("Unité d'intervalle invalide : {interval_unit}", interval_unit=repr(interval_unit)))
     try:
         value = int(interval_value)
     except (TypeError, ValueError):
-        raise ValueError(f"Intervalle invalide : {interval_value!r}") from None
+        raise ValueError(_('Intervalle invalide : {interval_value}', interval_value=repr(interval_value))) from None
     if value < 1:
-        raise ValueError("L'intervalle doit être d'au moins 1")
+        raise ValueError(_("L'intervalle doit être d'au moins 1"))
     return IntervalTrigger(**{interval_unit: value})
 
 
 class MissingVolumeScheduler:
-    """Gère la surveillance automatique des volumes manquants.
+    """Runs the automatic monitoring of missing volumes.
 
-    Une seule instance (missing_volume_scheduler, plus bas) : elle est
-    initialisée avec l'app au démarrage et reconfigurée à chaque sauvegarde de
-    la configuration via apply_config().
+    A single instance (missing_volume_scheduler, below): it is
+    initialised with the app at startup and reconfigured each time
+    the settings are saved, through apply_config().
     """
 
     JOBS = {
@@ -47,18 +48,18 @@ class MissingVolumeScheduler:
         self.app = app
 
     def init_app(self, app):
-        """Initialiser le scheduler avec l'app Flask"""
+        """Initialises the scheduler with the Flask app"""
         self.app = app
 
     def start(self):
-        """Démarrer le scheduler"""
+        """Starts the scheduler"""
         if self.scheduler is None:
             self.scheduler = BackgroundScheduler(daemon=True)
             self.scheduler.start()
             logger.info("Scheduler de surveillance des volumes manquants démarré")
 
     def stop(self):
-        """Arrêter le scheduler"""
+        """Stops the scheduler"""
         if self.scheduler and self.scheduler.running:
             self.scheduler.shutdown(wait=False)
             self.scheduler = None
@@ -77,9 +78,9 @@ class MissingVolumeScheduler:
         logger.info(f"Tâche « {name} » programmée : tous les {interval_value} {interval_unit}")
 
     def apply_config(self, config):
-        """(Re)programme les trois tâches selon la configuration de surveillance.
+        """(Re)schedules the three jobs from the monitoring settings.
 
-        Lève ValueError si un intervalle est invalide (rien n'est modifié dans ce cas).
+        Raises ValueError if an interval is invalid (nothing is changed in that case).
         """
         missing = config.get('monitor_missing_volumes', {}) or {}
         new = config.get('monitor_new_volumes', {}) or {}
@@ -89,18 +90,18 @@ class MissingVolumeScheduler:
              missing.get('check_interval', 12), missing.get('check_interval_unit', 'hours')),
             ('missing_monitor_new_volumes', bool(new.get('enabled', False)),
              new.get('check_interval', 6), new.get('check_interval_unit', 'hours')),
-            # Ancien réglage global (compatibilité)
+            # Old global setting (compatibility)
             ('missing_monitor_auto_check', bool(config.get('auto_check_enabled', False)),
              config.get('auto_check_interval', 60), config.get('auto_check_interval_unit', 'minutes')),
         ]
-        # Valider tout avant de toucher aux tâches existantes
-        for _, enabled, value, unit in plan:
+        # Validate everything before touching the existing jobs
+        for _job, enabled, value, unit in plan:
             if enabled:
                 make_trigger(value, unit)
         for job_id, enabled, value, unit in plan:
             self._set_job(job_id, enabled, value, unit)
 
-    # ------------------------------------------------------------ Exécutions
+    # ------------------------------------------------------------ Runs
 
     def _run_in_context(self, label, func):
         if not self.app:
@@ -128,7 +129,7 @@ class MissingVolumeScheduler:
             if new.get('enabled', False):
                 log_stats(monitor_manager.run_new_volume_check(
                     auto_download_enabled=new.get('auto_download_enabled', False)))
-        self._run_in_context('Surveillance des volumes', run)
+        self._run_in_context(_('Surveillance des volumes'), run)
 
     def _run_missing_volume_monitor(self):
         def run():
@@ -138,7 +139,7 @@ class MissingVolumeScheduler:
                 log_stats(monitor_manager.run_missing_volume_check(
                     search_enabled=missing.get('search_enabled', True),
                     download_enabled=missing.get('auto_download_enabled', False)))
-        self._run_in_context('Surveillance des volumes manquants', run)
+        self._run_in_context(_('Surveillance des volumes manquants'), run)
 
     def _run_new_volume_monitor(self):
         def run():
@@ -147,7 +148,7 @@ class MissingVolumeScheduler:
             if new.get('enabled', False):
                 log_stats(monitor_manager.run_new_volume_check(
                     auto_download_enabled=new.get('auto_download_enabled', False)))
-        self._run_in_context('Surveillance des nouveaux volumes', run)
+        self._run_in_context(_('Surveillance des nouveaux volumes'), run)
 
 
 def log_stats(stats):
@@ -157,7 +158,7 @@ def log_stats(stats):
 
 
 class MonitorManager:
-    """Gestionnaire central de la surveillance"""
+    """Central monitoring manager"""
 
     def __init__(self):
         self.detector = None
@@ -165,7 +166,7 @@ class MonitorManager:
         self.downloader = None
 
     def initialize(self):
-        """Initialise tous les composants"""
+        """Initialises every component"""
         from .detector import MissingVolumeDetector
         from .searcher import MissingVolumeSearcher
         from .downloader import MissingVolumeDownloader
@@ -175,10 +176,10 @@ class MonitorManager:
         self.downloader = MissingVolumeDownloader()
 
     def _try_download(self, results, title, vol_num, stats):
-        """Envoie le meilleur résultat correspondant EXACTEMENT au volume.
+        """Sends the best result matching the volume EXACTLY.
 
-        Rien n'est envoyé si aucun résultat ne porte ce numéro de volume, ou si
-        ce volume a déjà été envoyé récemment (évite les doublons à chaque passage).
+        Nothing is sent if no result carries this volume number, or if
+        this volume was already sent recently (avoids duplicates on each run).
         """
         exact = [r for r in results if r.get('volume_match') and r.get('link')]
         if not exact:
@@ -196,10 +197,10 @@ class MonitorManager:
 
     def run_missing_volume_check(self, search_enabled: bool = True,
                                  download_enabled: bool = False) -> Dict:
-        """Recherche les volumes manquants des séries surveillées.
+        """Searches the missing volumes of the monitored series.
 
-        Un téléchargement n'est envoyé que si l'envoi automatique est activé
-        globalement (download_enabled) ET pour la série.
+        A download is sent only if automatic sending is enabled
+        globally (download_enabled) AND for the series.
         """
         self.initialize()
         check_start = datetime.now()
@@ -231,7 +232,7 @@ class MonitorManager:
                         try:
                             results = self.searcher.search_for_volume(title, vol_num, sources)
                         except Exception as e:
-                            msg = f"Erreur recherche {title} vol {vol_num}: {e}"
+                            msg = _('Erreur recherche {title} vol {vol_num}: {error}', title=title, vol_num=vol_num, error=e)
                             stats['errors'].append(msg)
                             logger.error(msg)
                             continue
@@ -246,7 +247,7 @@ class MonitorManager:
                     self.detector.update_last_checked(series['monitor_id'])
 
         except Exception as e:
-            msg = f"Erreur exécution surveillance: {e}"
+            msg = _('Erreur exécution surveillance: {error}', error=e)
             stats['errors'].append(msg)
             logger.error(msg, exc_info=True)
 
@@ -255,10 +256,10 @@ class MonitorManager:
         return stats
 
     def run_new_volume_check(self, auto_download_enabled: bool = False) -> Dict:
-        """Détecte les nouveaux volumes via MangaBaka, puis cherche sur Prowlarr.
+        """Detects the new volumes through MangaBaka, then searches Prowlarr.
 
-        Le prochain volume attendu est le plus grand numéro possédé + 1 (et non
-        le nombre de fichiers, faux dès qu'il manque des volumes).
+        The next expected volume is the highest owned number + 1 (and not
+        the number of files, wrong as soon as volumes are missing).
         """
         self.initialize()
         check_start = datetime.now()
@@ -304,12 +305,12 @@ class MonitorManager:
                         self._try_download(results, title, new_volume_num, stats)
 
                 except Exception as e:
-                    msg = f"Erreur vérification {title}: {e}"
+                    msg = _('Erreur vérification {title}: {error}', title=title, error=e)
                     stats['errors'].append(msg)
                     logger.error(msg)
 
         except Exception as e:
-            msg = f"Erreur exécution surveillance nouveaux volumes: {e}"
+            msg = _('Erreur exécution surveillance nouveaux volumes: {error}', error=e)
             stats['errors'].append(msg)
             logger.error(msg, exc_info=True)
 

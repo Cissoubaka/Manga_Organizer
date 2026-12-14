@@ -1,81 +1,81 @@
 {% extends 'base.html' %}
-{% block title %}Surveillance{% endblock %}
+{% block title %}{{ _('Surveillance') }}{% endblock %}
 {% block styles %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/library.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/missing-monitor.css') }}">
 {% endblock %}
-{% block page_title %}Surveillance{% endblock %}
-{% block subtitle %}Recherche automatique des volumes manquants de vos séries{% endblock %}
+{% block page_title %}{{ _('Surveillance') }}{% endblock %}
+{% block subtitle %}{{ _('Recherche automatique des volumes manquants de vos séries') }}{% endblock %}
 {% block header_actions %}
-<a href="/settings#monitoring" class="btn btn-ghost">{{ icon('sliders') }}Réglages</a>
-<button class="btn" onclick="runManualCheck()">{{ icon('refresh') }}Vérifier maintenant</button>
+<a href="/settings#monitoring" class="btn btn-ghost">{{ icon('sliders') }}{{ _('Réglages') }}</a>
+<button class="btn" onclick="runManualCheck()">{{ icon('refresh') }}{{ _('Vérifier maintenant') }}</button>
 {% endblock %}
 
 {% block content %}
 <div class="tabs">
-    <button class="tab-button active" data-tab="overview">Aperçu</button>
-    <button class="tab-button" data-tab="series">Séries suivies</button>
-    <button class="tab-button" data-tab="search">Recherche manuelle</button>
-    <button class="tab-button" data-tab="history">Historique</button>
+    <button class="tab-button active" data-tab="overview">{{ _('Aperçu') }}</button>
+    <button class="tab-button" data-tab="series">{{ _('Séries suivies') }}</button>
+    <button class="tab-button" data-tab="search">{{ _('Recherche manuelle') }}</button>
+    <button class="tab-button" data-tab="history">{{ _('Historique') }}</button>
 </div>
 
 <div class="tabs-content">
-    <!-- Aperçu -->
+    <!-- Overview -->
     <div class="tab-pane active" id="overview">
         <div class="stats stats-grid">
             <div class="stat-card">
-                <div class="stat-label">Séries suivies</div>
+                <div class="stat-label">{{ _('Séries suivies') }}</div>
                 <div class="stat-value" id="monitored-count">0</div>
             </div>
             <div class="stat-card">
-                <div class="stat-label">Volumes manquants</div>
+                <div class="stat-label">{{ _('Volumes manquants') }}</div>
                 <div class="stat-value" id="missing-count">0</div>
             </div>
             <div class="stat-card">
-                <div class="stat-label">Téléchargements</div>
+                <div class="stat-label">{{ _('Téléchargements') }}</div>
                 <div class="stat-value" id="download-count">0</div>
             </div>
         </div>
 
         <section class="card">
             <div class="card-header">
-                <div class="card-title">Derniers téléchargements</div>
-                <button class="btn btn-ghost btn-sm" onclick="refreshStats()">{{ icon('refresh') }}Actualiser</button>
+                <div class="card-title">{{ _('Derniers téléchargements') }}</div>
+                <button class="btn btn-ghost btn-sm" onclick="refreshStats()">{{ icon('refresh') }}{{ _('Actualiser') }}</button>
             </div>
             <div class="downloads-list" id="recent-downloads">
-                <p class="no-data">Chargement…</p>
+                <p class="no-data">{{ _('Chargement…') }}</p>
             </div>
         </section>
     </div>
 
-    <!-- Séries suivies -->
+    <!-- Monitored series -->
     <div class="tab-pane" id="series">
-        <div class="section-title" style="margin-top: 0">Bibliothèques surveillées</div>
+        <div class="section-title" style="margin-top: 0">{{ _('Bibliothèques surveillées') }}</div>
         <div class="libraries-selection" id="libraries-selection">
-            <p class="no-data">Chargement des bibliothèques…</p>
+            <p class="no-data">{{ _('Chargement des bibliothèques…') }}</p>
         </div>
 
-        <div class="section-title">Séries</div>
+        <div class="section-title">{{ _('Séries') }}</div>
         <div class="toolbar">
             <div class="search-field" style="flex: 1; max-width: 380px">
                 {{ icon('search') }}
-                <input type="search" id="series-search" placeholder="Filtrer les séries…" class="search-input">
+                <input type="search" id="series-search" placeholder="{{ _('Filtrer les séries…') }}" class="search-input">
             </div>
             <select id="series-status-filter" class="filter-select" style="max-width: 220px">
-                <option value="all">Tous les états</option>
-                <option value="missing">Volumes manquants</option>
-                <option value="complete">Complètes</option>
-                <option value="ongoing">Parution en cours</option>
+                <option value="all">{{ _('Tous les états') }}</option>
+                <option value="missing">{{ _('Volumes manquants') }}</option>
+                <option value="complete">{{ _('Complètes') }}</option>
+                <option value="ongoing">{{ _('Parution en cours') }}</option>
             </select>
-            <div class="segmented" role="group" aria-label="Surveillance">
-                <button type="button" id="filter-all-series" onclick="filterByMonitoredStatus('all')">Toutes</button>
-                <button type="button" id="filter-monitored" onclick="filterByMonitoredStatus('monitored')">Suivies</button>
-                <button type="button" id="filter-not-monitored" onclick="filterByMonitoredStatus('not-monitored')">Non suivies</button>
+            <div class="segmented" role="group" aria-label="{{ _('Surveillance') }}">
+                <button type="button" id="filter-all-series" onclick="filterByMonitoredStatus('all')">{{ _('Toutes') }}</button>
+                <button type="button" id="filter-monitored" onclick="filterByMonitoredStatus('monitored')">{{ _('Suivies') }}</button>
+                <button type="button" id="filter-not-monitored" onclick="filterByMonitoredStatus('not-monitored')">{{ _('Non suivies') }}</button>
             </div>
         </div>
 
         <div class="monitor-list" id="monitor-series-list">
-            <p class="no-data">Sélectionnez une bibliothèque pour voir ses séries</p>
+            <p class="no-data">{{ _('Sélectionnez une bibliothèque pour voir ses séries') }}</p>
         </div>
     </div>
 
@@ -84,23 +84,23 @@
         <section class="card search-form">
             <div class="search-form-row">
                 <div class="form-group">
-                    <label for="search-title">Titre</label>
-                    <input type="text" id="search-title" placeholder="Ex. : Dragon Ball, One Piece…" class="search-input"
+                    <label for="search-title">{{ _('Titre') }}</label>
+                    <input type="text" id="search-title" placeholder="{{ _('Ex. : Dragon Ball, One Piece…') }}" class="search-input"
                            onkeydown="if (event.key === 'Enter') searchVolume()">
                 </div>
                 <div class="form-group" style="max-width: 140px">
-                    <label for="search-volume">Volume</label>
+                    <label for="search-volume">{{ _('Volume') }}</label>
                     <input type="number" id="search-volume" placeholder="5" min="1" class="search-input"
                            onkeydown="if (event.key === 'Enter') searchVolume()">
                 </div>
                 <div class="form-group" style="flex: 0 0 auto">
-                    <label>Source</label>
+                    <label>{{ _('Source') }}</label>
                     <label class="checkbox-label" style="height: 40px">
                         <input type="checkbox" name="search-source" value="prowlarr" checked>
                         <span>Prowlarr</span>
                     </label>
                 </div>
-                <button class="btn" onclick="searchVolume()">{{ icon('search') }}Rechercher</button>
+                <button class="btn" onclick="searchVolume()">{{ icon('search') }}{{ _('Rechercher') }}</button>
             </div>
         </section>
 
@@ -109,7 +109,7 @@
         </div>
 
         <div id="no-search-yet" class="no-data">
-            Saisissez un titre et un numéro de volume pour lancer une recherche.
+            {{ _('Saisissez un titre et un numéro de volume pour lancer une recherche.') }}
         </div>
     </div>
 
@@ -117,13 +117,13 @@
     <div class="tab-pane" id="history">
         <div class="toolbar">
             <select id="history-filter" class="filter-select" style="max-width: 240px">
-                <option value="all">Tous les événements</option>
-                <option value="success">Succès</option>
-                <option value="error">Erreurs</option>
+                <option value="all">{{ _('Tous les événements') }}</option>
+                <option value="success">{{ _('Succès') }}</option>
+                <option value="error">{{ _('Erreurs') }}</option>
             </select>
         </div>
         <div class="history-list" id="history-list">
-            <p class="no-data">Chargement…</p>
+            <p class="no-data">{{ _('Chargement…') }}</p>
         </div>
     </div>
 </div>
@@ -136,43 +136,43 @@
 <div id="download-modal" class="modal">
     <div class="modal-content" style="max-width: 520px">
         <div class="modal-header">
-            <h2>Télécharger le volume</h2>
-            <button class="modal-close" onclick="closeDownloadModal()" aria-label="Fermer">×</button>
+            <h2>{{ _('Télécharger le volume') }}</h2>
+            <button class="modal-close" onclick="closeDownloadModal()" aria-label="{{ _('Fermer') }}">×</button>
         </div>
         <div class="modal-body">
             <div class="form-group">
-                <label for="modal-title">Titre</label>
+                <label for="modal-title">{{ _('Titre') }}</label>
                 <input type="text" id="modal-title" readonly>
             </div>
             <div class="form-group">
-                <label for="modal-volume">Volume</label>
+                <label for="modal-volume">{{ _('Volume') }}</label>
                 <input type="text" id="modal-volume" readonly>
             </div>
             <div class="form-group">
-                <label for="modal-link">Lien magnet / torrent</label>
+                <label for="modal-link">{{ _('Lien magnet / torrent') }}</label>
                 <input type="text" id="modal-link" class="mono" readonly>
             </div>
             <div class="form-group">
-                <label for="modal-client">Client de téléchargement</label>
+                <label for="modal-client">{{ _('Client de téléchargement') }}</label>
                 <select id="modal-client">
-                    <option value="">Détection automatique</option>
+                    <option value="">{{ _('Détection automatique') }}</option>
                     <option value="qbittorrent">qBittorrent</option>
-                    <option value="transmission">Transmission</option>
-                    <option value="deluge">Deluge</option>
+                    <option value="transmission">{{ _('Transmission') }}</option>
+                    <option value="deluge">{{ _('Deluge') }}</option>
                 </select>
             </div>
         </div>
         <div class="modal-footer">
-            <button class="btn btn-secondary" onclick="closeDownloadModal()">Annuler</button>
-            <button class="btn" onclick="confirmDownload()">Télécharger</button>
+            <button class="btn btn-secondary" onclick="closeDownloadModal()">{{ _('Annuler') }}</button>
+            <button class="btn" onclick="confirmDownload()">{{ _('Télécharger') }}</button>
         </div>
     </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-{# Fiche des séries (viewSeries) : chargée avant missing-monitor.js, dont les
-   fonctions homonymes (addTorrentToQbittorrent…) restent celles de la page #}
+{# Series sheet (viewSeries): loaded before missing-monitor.js, whose
+   functions of the same name (addTorrentToQbittorrent…) stay the page's ones #}
 <script src="{{ url_for('static', filename='js/library.js') }}"></script>
 <script src="{{ url_for('static', filename='js/mangabaka.js') }}"></script>
 <script src="{{ url_for('static', filename='js/missing-monitor.js') }}"></script>

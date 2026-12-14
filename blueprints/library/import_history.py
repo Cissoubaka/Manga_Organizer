@@ -1,5 +1,5 @@
 """
-Historique des imports de fichiers
+File import history
 """
 import os
 import shutil
@@ -8,12 +8,13 @@ import sqlite3
 import database
 from flask import current_app
 import logging
+from i18n import _
 
 logger = logging.getLogger(__name__)
 
 
 def init_import_history_table():
-    """Initialise la table d'historique des imports"""
+    """Initialises the import history table"""
     try:
         conn = database.connect(current_app.config['DATABASE'], timeout=120.0)
         cursor = conn.cursor()
@@ -54,7 +55,7 @@ def init_import_history_table():
             )
         ''')
         
-        # Colonnes ajoutées après coup : chemins de l'ancien fichier en cas de remplacement
+        # Columns added later: paths of the old file when it was replaced
         cursor.execute('PRAGMA table_info(import_history_files)')
         existing = {row[1] for row in cursor.fetchall()}
         for column in ('previous_path', 'previous_moved_to'):
@@ -70,7 +71,7 @@ def init_import_history_table():
 
 
 def log_import_operation(operation_id, operation_type, import_path, status='started', details=None):
-    """Enregistre une opération d'import"""
+    """Records an import operation"""
     conn = None
     try:
         conn = database.connect(current_app.config['DATABASE'], timeout=120.0)
@@ -116,7 +117,7 @@ def log_import_file(operation_id, filename, source_path, destination_path, serie
 
 
 def update_import_operation(operation_id, status, imported_count, replaced_count, skipped_count, failed_count):
-    """Met à jour le statut d'une opération d'import"""
+    """Updates the status of an import operation"""
     conn = None
     try:
         conn = database.connect(current_app.config['DATABASE'], timeout=120.0)
@@ -140,7 +141,7 @@ def update_import_operation(operation_id, status, imported_count, replaced_count
 
 
 def get_import_history(limit=50):
-    """Récupère l'historique des imports"""
+    """Gets the import history"""
     conn = None
     try:
         conn = database.connect(current_app.config['DATABASE'], timeout=120.0)
@@ -164,19 +165,19 @@ def get_import_history(limit=50):
 
 
 def get_operation_details(operation_id):
-    """Récupère les détails d'une opération"""
+    """Gets the details of an operation"""
     conn = None
     try:
         conn = database.connect(current_app.config['DATABASE'], timeout=120.0)
         conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
         
-        # Récupérer l'opération
+        # Get the operation
         cursor.execute('SELECT * FROM import_history WHERE operation_id = ?', (operation_id,))
         row = cursor.fetchone()
         operation = dict(row) if row else None
         
-        # Récupérer les fichiers de cette opération
+        # Get the files of this operation
         cursor.execute('''
             SELECT * FROM import_history_files 
             WHERE operation_id = ? 
@@ -195,22 +196,22 @@ def get_operation_details(operation_id):
 
 
 def _move_back(current_path, original_path):
-    """Remet un fichier à son emplacement d'origine (sans jamais écraser)"""
+    """Moves a file back to its original location (never overwriting)"""
     if not current_path or not os.path.exists(current_path):
-        raise FileNotFoundError(f"fichier introuvable : {current_path}")
+        raise FileNotFoundError(_('fichier introuvable : {current_path}', current_path=current_path))
     if not original_path:
-        raise ValueError("emplacement d'origine inconnu")
+        raise ValueError(_("emplacement d'origine inconnu"))
     if os.path.exists(original_path):
-        raise FileExistsError(f"un fichier existe déjà à {original_path}")
+        raise FileExistsError(_('un fichier existe déjà à {original_path}', original_path=original_path))
     os.makedirs(os.path.dirname(original_path), exist_ok=True)
     shutil.move(current_path, original_path)
 
 
 def _undo_file(record):
-    """Annule l'action sur un fichier. Retourne un avertissement éventuel."""
+    """Undoes the action on a file. Returns a possible warning."""
     action = record['action']
     if action in ('imported', 'skipped'):
-        # Importé : retour depuis la bibliothèque ; ignoré : retour depuis _doublons
+        # Imported: back from the library; skipped: back from _doublons
         _move_back(record['destination_path'], record['source_path'])
         return None
 
@@ -221,7 +222,7 @@ def _undo_file(record):
         if previous_path and previous_moved_to:
             _move_back(previous_moved_to, previous_path)
             return None
-        return "ancien fichier non restauré automatiquement (voir le dossier _old_files)"
+        return _("ancien fichier non restauré automatiquement (voir le dossier _old_files)")
 
     return None
 
@@ -230,19 +231,19 @@ UNDOABLE_ACTIONS = ('imported', 'replaced', 'skipped')
 
 
 def undo_import_operation(operation_id):
-    """Annule une opération d'import : chaque fichier retourne dans le répertoire
-    d'import, les fichiers remplacés reviennent dans la bibliothèque, puis les
-    séries concernées sont rescannées.
+    """Undoes an import operation: every file goes back to the import
+    folder, replaced files go back to the library, then the
+    series involved are scanned again.
 
-    Retourne (succès, message, erreurs).
+    Returns (success, message, errors).
     """
     operation_details = get_operation_details(operation_id)
     if not operation_details or not operation_details['operation']:
-        return False, "Opération non trouvée", []
+        return False, _("Opération non trouvée"), []
 
     operation = operation_details['operation']
     if operation['status'] not in ('completed', 'partially_undone'):
-        return False, "Seules les opérations terminées peuvent être annulées", []
+        return False, _("Seules les opérations terminées peuvent être annulées"), []
 
     undone, warnings, errors = 0, [], []
     series_ids = set()
@@ -272,7 +273,7 @@ def undo_import_operation(operation_id):
         finally:
             conn.close()
 
-    # Remettre la base en accord avec le disque
+    # Bring the database back in line with the disk
     from .scanner import LibraryScanner
     scanner = LibraryScanner(db_path)
     for series_id in series_ids:
@@ -289,7 +290,7 @@ def undo_import_operation(operation_id):
     finally:
         conn.close()
 
-    message = f"Annulation : {undone} fichier(s) remis à leur emplacement d'origine"
+    message = _("Annulation : {undone} fichier(s) remis à leur emplacement d'origine", undone=undone)
     if errors:
         message += f" ({len(errors)} erreur(s), relancez l'annulation après correction)"
     return True, message, errors + warnings

@@ -2,53 +2,53 @@
 {% block title %}MangaBaka{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/mangabaka.css') }}">{% endblock %}
 {% block page_title %}MangaBaka{% endblock %}
-{% block subtitle %}Informations, couvertures et statut de parution des séries · Données
+{% block subtitle %}{{ _('Informations, couvertures et statut de parution des séries') }} · {{ _('Données') }}
 <a href="https://mangabaka.org" target="_blank" rel="noopener">MangaBaka</a>
 (<a href="https://mangabaka.org/about/data-license" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>){% endblock %}
 
 {% block content %}
 <div class="tabs" role="tablist">
-    <button class="tab active" data-tab="single" onclick="switchTab('single')">Une série</button>
-    <button class="tab" data-tab="batch" onclick="switchTab('batch')">Par lot</button>
-    <button class="tab" data-tab="library" onclick="switchTab('library')">Bibliothèque entière</button>
-    <button class="tab" data-tab="help" onclick="switchTab('help')">Aide</button>
+    <button class="tab active" data-tab="single" onclick="switchTab('single')">{{ _('Une série') }}</button>
+    <button class="tab" data-tab="batch" onclick="switchTab('batch')">{{ _('Par lot') }}</button>
+    <button class="tab" data-tab="library" onclick="switchTab('library')">{{ _('Bibliothèque entière') }}</button>
+    <button class="tab" data-tab="help" onclick="switchTab('help')">{{ _('Aide') }}</button>
 </div>
 
-<!-- Une série -->
+<!-- One series -->
 <div id="single" class="tab-content active">
     <div class="mb-columns">
         <section class="card">
             <div class="form-group">
-                <label for="library-select-single">Bibliothèque</label>
+                <label for="library-select-single">{{ _('Bibliothèque') }}</label>
                 <select id="library-select-single" onchange="onLibrarySelectChange()">
-                    <option value="">Chargement des bibliothèques…</option>
+                    <option value="">{{ _('Chargement des bibliothèques…') }}</option>
                 </select>
             </div>
             <div class="form-group">
-                <label for="series-select">Série</label>
+                <label for="series-select">{{ _('Série') }}</label>
                 <select id="series-select" onchange="onSeriesSelectChange()">
-                    <option value="">Sélectionnez d'abord une bibliothèque</option>
+                    <option value="">{{ _("Sélectionnez d'abord une bibliothèque") }}</option>
                 </select>
             </div>
-            <button class="btn btn-block" onclick="searchSeriesOnMangaBaka()">{{ icon('search') }}Chercher avec le titre de la série</button>
+            <button class="btn btn-block" onclick="searchSeriesOnMangaBaka()">{{ icon('search') }}{{ _('Chercher avec le titre de la série') }}</button>
 
-            <div class="or-divider"><span>ou</span></div>
+            <div class="or-divider"><span>{{ _('ou') }}</span></div>
 
             <div class="form-group">
-                <label for="custom-search-title">Chercher un autre titre</label>
+                <label for="custom-search-title">{{ _('Chercher un autre titre') }}</label>
                 <div class="form-row">
-                    <input type="text" id="custom-search-title" placeholder="Ex. : GANGSTA, One Piece…"
+                    <input type="text" id="custom-search-title" placeholder="{{ _('Ex. : GANGSTA, One Piece…') }}"
                            onkeydown="if (event.key === 'Enter') searchWithCustomTitle()">
-                    <button class="btn btn-secondary" onclick="searchWithCustomTitle()">Rechercher</button>
+                    <button class="btn btn-secondary" onclick="searchWithCustomTitle()">{{ _('Rechercher') }}</button>
                 </div>
             </div>
 
             <div class="form-group" style="margin-bottom: 0">
-                <label for="mangabaka-link">Associer directement une fiche</label>
+                <label for="mangabaka-link">{{ _('Associer directement une fiche') }}</label>
                 <div class="form-row">
-                    <input type="text" id="mangabaka-link" placeholder="https://mangabaka.org/manga/12345 ou 12345"
+                    <input type="text" id="mangabaka-link" placeholder="{{ _('https://mangabaka.org/manga/12345 ou 12345') }}"
                            onkeydown="if (event.key === 'Enter') linkSeriesByUrl()">
-                    <button class="btn btn-secondary" onclick="linkSeriesByUrl()">Associer</button>
+                    <button class="btn btn-secondary" onclick="linkSeriesByUrl()">{{ _('Associer') }}</button>
                 </div>
             </div>
         </section>
@@ -57,58 +57,57 @@
             <div id="search-results" class="results-container" style="display: none;"></div>
             <div id="enrich-result"></div>
             <div class="mb-results-empty text-faint">
-                Choisissez une série puis lancez une recherche : les fiches MangaBaka correspondantes s'afficheront ici.
+                {{ _("Choisissez une série puis lancez une recherche : les fiches MangaBaka correspondantes s'afficheront ici.") }}
             </div>
         </section>
     </div>
 </div>
 
-<!-- Par lot -->
+<!-- Batch -->
 <div id="batch" class="tab-content">
     <div class="toolbar">
         <select id="library-select-batch" onchange="onBatchLibrarySelectChange()" style="max-width: 320px">
-            <option value="">Chargement des bibliothèques…</option>
+            <option value="">{{ _('Chargement des bibliothèques…') }}</option>
         </select>
-        <button class="btn btn-secondary" onclick="selectAllSeries()">Tout sélectionner</button>
-        <button class="btn btn-ghost" onclick="deselectAllSeries()">Tout désélectionner</button>
+        <button class="btn btn-secondary" onclick="selectAllSeries()">{{ _('Tout sélectionner') }}</button>
+        <button class="btn btn-ghost" onclick="deselectAllSeries()">{{ _('Tout désélectionner') }}</button>
         <span id="selected-count" class="text-muted"></span>
         <span class="spacer"></span>
-        <button class="btn" onclick="startBatchEnrichment()">{{ icon('sparkles') }}Enrichir la sélection</button>
+        <button class="btn" onclick="startBatchEnrichment()">{{ icon('sparkles') }}{{ _('Enrichir la sélection') }}</button>
     </div>
     <div class="series-select-list" id="series-list"></div>
     <div id="batch-result"></div>
 </div>
 
-<!-- Bibliothèque entière -->
+<!-- Whole library -->
 <div id="library" class="tab-content">
     <div class="mb-columns">
         <section class="card">
-            <div class="card-title">Enrichir une bibliothèque</div>
+            <div class="card-title">{{ _('Enrichir une bibliothèque') }}</div>
             <p class="text-muted" style="margin: 4px 0 16px; font-size: 0.9rem">
-                Recherche toutes les séries qui ne sont pas encore associées à MangaBaka.
+                {{ _('Recherche toutes les séries qui ne sont pas encore associées à MangaBaka.') }}
             </p>
             <div class="form-group">
-                <label for="library-select">Bibliothèque</label>
+                <label for="library-select">{{ _('Bibliothèque') }}</label>
                 <select id="library-select">
-                    <option value="">Chargement…</option>
+                    <option value="">{{ _('Chargement…') }}</option>
                 </select>
             </div>
             <label class="checkbox-label" style="margin-bottom: 18px">
                 <input type="checkbox" id="auto-scan" checked>
-                Scanner la bibliothèque avant l'enrichissement
+                {{ _("Scanner la bibliothèque avant l'enrichissement") }}
             </label>
-            <button class="btn btn-block" onclick="enrichLibrary()">{{ icon('sparkles') }}Enrichir la bibliothèque</button>
+            <button class="btn btn-block" onclick="enrichLibrary()">{{ icon('sparkles') }}{{ _('Enrichir la bibliothèque') }}</button>
             <div id="library-result" style="margin-top: 16px"></div>
         </section>
 
         <section class="card">
-            <div class="card-title">Mettre à jour les séries en cours</div>
+            <div class="card-title">{{ _('Mettre à jour les séries en cours') }}</div>
             <p class="text-muted" style="margin: 4px 0 16px; font-size: 0.9rem">
-                Statut, nombre de volumes et couverture des séries enrichies qui ne sont pas terminées.
-                Fait automatiquement chaque nuit pour les informations de plus de 7 jours.
+                {{ _('Statut, nombre de volumes et couverture des séries enrichies qui ne sont pas terminées. Fait automatiquement chaque nuit pour les informations de plus de 7 jours.') }}
             </p>
             <p id="refresh-pending" class="refresh-pending"></p>
-            <button class="btn btn-secondary btn-block" onclick="refreshOngoing()">{{ icon('refresh') }}Mettre à jour maintenant</button>
+            <button class="btn btn-secondary btn-block" onclick="refreshOngoing()">{{ icon('refresh') }}{{ _('Mettre à jour maintenant') }}</button>
             <div id="refresh-result" style="margin-top: 16px"></div>
         </section>
     </div>
@@ -117,26 +116,23 @@
 <!-- Aide -->
 <div id="help" class="tab-content">
     <section class="card prose">
-        <h2>Enrichir avec MangaBaka</h2>
-        <p>L'enrichissement associe chaque série de vos bibliothèques à sa fiche MangaBaka et récupère :
-           le nombre total de volumes, le statut de parution, les années, le mangaka, l'éditeur et la couverture.</p>
+        <h2>{{ _('Enrichir avec MangaBaka') }}</h2>
+        <p>{{ _("L'enrichissement associe chaque série de vos bibliothèques à sa fiche MangaBaka et récupère : le nombre total de volumes, le statut de parution, les années, le mangaka, l'éditeur et la couverture.") }}</p>
 
-        <h3>Une série</h3>
-        <p>Choisissez une série, lancez la recherche et cliquez sur la bonne fiche. Si la recherche ne la trouve pas,
-           cherchez un autre titre (titre original, anglais…) ou collez directement le lien de la fiche MangaBaka.</p>
+        <h3>{{ _('Une série') }}</h3>
+        <p>{{ _('Choisissez une série, lancez la recherche et cliquez sur la bonne fiche. Si la recherche ne la trouve pas, cherchez un autre titre (titre original, anglais…) ou collez directement le lien de la fiche MangaBaka.') }}</p>
 
-        <h3>Par lot</h3>
-        <p>Cochez plusieurs séries d'une bibliothèque : chacune est associée automatiquement au résultat le plus proche.</p>
+        <h3>{{ _('Par lot') }}</h3>
+        <p>{{ _("Cochez plusieurs séries d'une bibliothèque : chacune est associée automatiquement au résultat le plus proche.") }}</p>
 
-        <h3>Bibliothèque entière</h3>
-        <p>Recherche toutes les séries non enrichies d'une bibliothèque, après un scan facultatif. Les séries introuvables
-           lors d'un passage récent sont ignorées pendant 30 jours.</p>
+        <h3>{{ _('Bibliothèque entière') }}</h3>
+        <p>{{ _("Recherche toutes les séries non enrichies d'une bibliothèque, après un scan facultatif. Les séries introuvables lors d'un passage récent sont ignorées pendant 30 jours.") }}</p>
 
-        <h3>Bon à savoir</h3>
+        <h3>{{ _('Bon à savoir') }}</h3>
         <ul>
-            <li>Les informations sont enregistrées dans votre base : l'enrichissement n'est fait qu'une fois.</li>
-            <li>Les séries en cours de parution sont mises à jour automatiquement chaque nuit.</li>
-            <li>Une mauvaise association se corrige depuis la fiche de la série, en collant le bon lien.</li>
+            <li>{{ _("Les informations sont enregistrées dans votre base : l'enrichissement n'est fait qu'une fois.") }}</li>
+            <li>{{ _('Les séries en cours de parution sont mises à jour automatiquement chaque nuit.') }}</li>
+            <li>{{ _('Une mauvaise association se corrige depuis la fiche de la série, en collant le bon lien.') }}</li>
         </ul>
     </section>
 </div>

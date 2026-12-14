@@ -116,7 +116,7 @@ function previewData() {
             exportState.previewData = data.data;
             displayPreview(data);
         } else {
-            showMessage('Erreur : ' + data.error, 'error', 6000);
+            showMessage(t('Erreur :') + ' ' + data.error, 'error', 6000);
         }
     })
     .catch(error => console.error('Preview error:', error))
@@ -135,9 +135,9 @@ function displayPreview(data) {
     
     tbody.innerHTML = data.data.map(record => `
         <tr>
-            <td class="nowrap text-muted">${escapeHtml(new Date(record.timestamp).toLocaleString('fr-FR'))}</td>
+            <td class="nowrap text-muted">${escapeHtml(new Date(record.timestamp).toLocaleString(uiLocale()))}</td>
             <td>${escapeHtml(record.username || '–')}</td>
-            <td>${escapeHtml(record.action || '–')}</td>
+            <td>${escapeHtml(record.action ? t(record.action) : '–')}</td>
             <td class="mono">${escapeHtml(record.ip_address || '–')}</td>
             <td>${levelBadge(record.level || 'INFO')}</td>
         </tr>
@@ -168,7 +168,7 @@ function updateStatsDisplay(data) {
         const hours = Math.ceil((newest - oldest) / (1000 * 60 * 60));
         
         document.getElementById('stat-duration').textContent = 
-            hours > 24 ? `${Math.ceil(hours / 24)} jours` : `${hours} heures`;
+            hours > 24 ? t('{count} jours', {count: Math.ceil(hours / 24)}) : t('{count} heures', {count: hours});
     }
 }
 
@@ -198,7 +198,7 @@ function downloadReport() {
     .then(async response => {
         const type = response.headers.get('Content-Type') || '';
         if (response.ok && type.includes('application/pdf')) {
-            // Le PDF arrive en binaire : nom de fichier dans Content-Disposition
+            // The PDF arrives as binary: file name in Content-Disposition
             const disposition = response.headers.get('Content-Disposition') || '';
             const match = disposition.match(/filename="?([^";]+)"?/);
             return { success: true, blob: await response.blob(),
@@ -216,12 +216,12 @@ function downloadReport() {
             
             addToRecentExports(format, data.filename);
         } else {
-            showMessage('Erreur : ' + data.error, 'error', 6000);
+            showMessage(t('Erreur :') + ' ' + data.error, 'error', 6000);
         }
     })
     .catch(error => {
         console.error('Download error:', error);
-        showMessage('Erreur lors du téléchargement', 'error', 6000);
+        showMessage(t('Erreur lors du téléchargement'), 'error', 6000);
     })
     .finally(() => showLoadingSpinner(false));
 }
@@ -254,7 +254,7 @@ function addToRecentExports(format, filename) {
     const export_item = {
         format: format,
         filename: filename,
-        timestamp: new Date().toLocaleString('fr-FR')
+        timestamp: new Date().toLocaleString(uiLocale())
     };
     
     exportState.recentExports.unshift(export_item);
@@ -279,7 +279,7 @@ function renderRecentExports() {
     const container = document.getElementById('downloads-list');
     
     if (exportState.recentExports.length === 0) {
-        container.innerHTML = '<p class="hint">Aucun export récent</p>';
+        container.innerHTML = '<p class="hint">' + t('Aucun export récent') + '</p>';
         return;
     }
     

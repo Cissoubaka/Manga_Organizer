@@ -1,3 +1,3 @@
 """
-Package contenant tous les blueprints de l'application
+Package containing every blueprint of the application
 """

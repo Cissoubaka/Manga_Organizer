@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Découvrir : étapes série → bibliothèque → sources
+   Discover: steps series → library → sources
    ========================================================================== */
 
 .stepper {
@@ -38,7 +38,7 @@
 
 .step > * + * { margin-top: 20px; }
 
-/* Étape 1 */
+/* Step 1 */
 .discover-search { display: flex; gap: 12px; }
 .discover-search .search-field { flex: 1; }
 
@@ -79,7 +79,7 @@
 .discover-sub { font-size: 0.84rem; color: var(--text-muted); }
 .discover-meta { margin-top: auto; font-size: 0.8rem; color: var(--text-faint); }
 
-/* Étape 2 */
+/* Step 2 */
 .discover-columns {
     display: grid;
     grid-template-columns: minmax(280px, 360px) 1fr;
@@ -120,7 +120,7 @@
 .library-path { font-size: 0.78rem; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .library-stats { font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-/* Étape 3 */
+/* Step 3 */
 .sources-card { display: flex; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
 .selection-summary { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 260px; }
 .sources-form { display: flex; align-items: flex-end; gap: 10px; }

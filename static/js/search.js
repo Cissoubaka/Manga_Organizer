@@ -1,6 +1,6 @@
 /**
- * Recherche de volumes sur Prowlarr.
- * Les fonctions d'affichage des résultats sont aussi utilisées par la page Découvrir.
+ * Volume search on Prowlarr.
+ * The result display functions are also used by the Discover page.
  */
 
 let currentResults = [];
@@ -16,12 +16,12 @@ function formatBytes(bytes) {
 }
 
 function safeUrl(url) {
-    // N'autorise que les liens http(s)/magnet (jamais javascript:)
+    // Only allows http(s)/magnet links (never javascript:)
     return /^(https?:\/\/|magnet:)/i.test(url || '') ? escapeHtml(url) : '#';
 }
 
 /**
- * Carte d'un résultat Prowlarr. Le lien passe par data-link, jamais dans le code du onclick.
+ * Card of a Prowlarr result. The link goes through data-link, never into the onclick code.
  */
 function prowlarrResultHtml(result) {
     const meta = [];
@@ -32,23 +32,23 @@ function prowlarrResultHtml(result) {
             : `<span>${escapeHtml(result.tracker)}</span>`);
     }
     if (result.size) meta.push(`<span>${formatBytes(result.size)}</span>`);
-    if (result.seeders > 0) meta.push(`<span class="text-success">${result.seeders} seeders</span>`);
+    if (result.seeders > 0) meta.push(`<span class="text-success">${t('{seeders} seeders', {seeders: result.seeders})}</span>`);
     const peers = result.peers ?? result.leechers;
-    if (peers > 0) meta.push(`<span>${peers} pairs</span>`);
+    if (peers > 0) meta.push(`<span>${t('{peers} pairs', {peers})}</span>`);
     if (result.publish_date) {
         const date = new Date(result.publish_date);
-        if (!isNaN(date)) meta.push(`<span>${date.toLocaleDateString('fr-FR')}</span>`);
+        if (!isNaN(date)) meta.push(`<span>${date.toLocaleDateString(uiLocale())}</span>`);
     }
 
     const downloadUrl = result.download_url || result.link || '';
     const actions = [];
     if (downloadUrl) {
         actions.push(`<button class="add-button" data-link="${escapeHtml(downloadUrl)}"
-            onclick="addTorrentToQbittorrent(this.dataset.link, this)">Envoyer à qBittorrent</button>`);
-        actions.push(`<a class="copy-button" href="${safeUrl(downloadUrl)}" target="_blank" rel="noopener">Fichier .torrent</a>`);
+            onclick="addTorrentToQbittorrent(this.dataset.link, this)">${t('Envoyer à qBittorrent')}</button>`);
+        actions.push(`<a class="copy-button" href="${safeUrl(downloadUrl)}" target="_blank" rel="noopener">${t('Fichier .torrent')}</a>`);
     }
     if (result.info_url && result.info_url !== downloadUrl) {
-        actions.push(`<a class="copy-button" href="${safeUrl(result.info_url)}" target="_blank" rel="noopener">Page source</a>`);
+        actions.push(`<a class="copy-button" href="${safeUrl(result.info_url)}" target="_blank" rel="noopener">${t('Page source')}</a>`);
     }
 
     return `
@@ -67,18 +67,18 @@ async function searchProwlarr() {
     const volume = document.getElementById('volumeInput').value;
 
     if (!query) {
-        showMessage('Entrez au moins un titre', 'warning');
+        showMessage(t('Entrez au moins un titre'), 'warning');
         document.getElementById('searchInput').focus();
         return;
     }
 
     const resultsDiv = document.getElementById('results');
-    resultsDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Recherche sur Prowlarr…</div>';
+    resultsDiv.innerHTML = '<div class="loading"><div class="spinner"></div>' + t('Recherche sur Prowlarr…') + '</div>';
     document.getElementById('filterBox').hidden = true;
 
     try {
         const params = new URLSearchParams({ query });
-        if (volume) params.append('volume', volume);
+        if (volume) params.append(t('volume'), volume);
 
         const response = await fetch(`/api/prowlarr/search?${params}`);
         const data = await response.json();
@@ -87,7 +87,7 @@ async function searchProwlarr() {
             resultsDiv.innerHTML = `
                 <div class="alert alert-error">
                     ${escapeHtml(data.error)}
-                    · <a href="/settings">Configurer Prowlarr</a>
+                    · <a href="/settings">${t('Configurer Prowlarr')}</a>
                 </div>`;
             return;
         }
@@ -102,7 +102,7 @@ async function searchProwlarr() {
             updateFilterStats();
         }
     } catch (error) {
-        resultsDiv.innerHTML = `<div class="alert alert-error">Erreur : ${escapeHtml(error.message)}</div>`;
+        resultsDiv.innerHTML = `<div class="alert alert-error">${t('Erreur : {message}', {message: escapeHtml(error.message)})}</div>`;
     }
 }
 
@@ -133,8 +133,8 @@ function displayProwlarrResults(results) {
     if (results.length === 0) {
         resultsDiv.innerHTML = `
             <div class="no-data">
-                <h3>Aucun résultat</h3>
-                <p>Essayez d'autres mots-clés ou modifiez le filtre.</p>
+                <h3>${t('Aucun résultat')}</h3>
+                <p>${t('Essayez d\'autres mots-clés ou modifiez le filtre.')}</p>
             </div>`;
         return;
     }
@@ -146,9 +146,9 @@ async function copyAllLinks(button) {
     const links = currentResults.map(r => r.download_url || r.link || r.guid).filter(Boolean);
     try {
         await navigator.clipboard.writeText(links.join('\n'));
-        showMessage(`${links.length} lien(s) copié(s)`, 'success');
+        showMessage(t('{count} lien(s) copié(s)', {count: links.length}), 'success');
     } catch (error) {
-        showMessage('Copie impossible : ' + error.message, 'error');
+        showMessage(t('Copie impossible :') + ' ' + error.message, 'error');
     }
 }
 
@@ -162,14 +162,14 @@ function flashButton(button, text, ok, originalText) {
     }, 3000);
 }
 
-// Ajouter un torrent à qBittorrent avec la catégorie par défaut
+// Add a torrent to qBittorrent with the default category
 async function addTorrentToQbittorrent(torrentUrl, button) {
     const originalText = button.textContent;
-    button.textContent = 'Envoi…';
+    button.textContent = t('Envoi…');
     button.disabled = true;
 
     try {
-        // La catégorie par défaut est appliquée par le serveur
+        // The default category is applied by the server
         const payload = { torrent_url: torrentUrl };
 
         const response = await fetch('/api/qbittorrent/add', {
@@ -179,10 +179,10 @@ async function addTorrentToQbittorrent(torrentUrl, button) {
         });
         const data = await response.json();
 
-        if (!data.success) throw new Error(data.error || 'Erreur inconnue');
-        flashButton(button, 'Ajouté', true, originalText);
+        if (!data.success) throw new Error(data.error || t('Erreur inconnue'));
+        flashButton(button, t('Ajouté'), true, originalText);
     } catch (error) {
-        flashButton(button, 'Erreur', false, originalText);
-        showMessage('Erreur : ' + error.message, 'error', 6000);
+        flashButton(button, t('Erreur'), false, originalText);
+        showMessage(t('Erreur :') + ' ' + error.message, 'error', 6000);
     }
 }

@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 
-{% block title %}Recherche{% endblock %}
-{% block page_title %}Recherche{% endblock %}
-{% block subtitle %}Chercher des volumes sur les indexeurs Prowlarr{% endblock %}
+{% block title %}{{ _('Recherche') }}{% endblock %}
+{% block page_title %}{{ _('Recherche') }}{% endblock %}
+{% block subtitle %}{{ _('Chercher des volumes sur les indexeurs Prowlarr') }}{% endblock %}
 
 {% block styles %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/search.css') }}">
@@ -12,34 +12,34 @@
 <section class="card search-card">
     <form class="search-form" onsubmit="event.preventDefault(); searchProwlarr();">
         <div class="form-group search-title">
-            <label for="searchInput">Titre</label>
+            <label for="searchInput">{{ _('Titre') }}</label>
             <div class="search-field">
                 {{ icon('search') }}
-                <input type="text" id="searchInput" placeholder="Nom de la série…" autocomplete="off" autofocus>
+                <input type="text" id="searchInput" placeholder="{{ _('Nom de la série…') }}" autocomplete="off" autofocus>
             </div>
         </div>
         <div class="form-group search-volume">
-            <label for="volumeInput">Volume</label>
+            <label for="volumeInput">{{ _('Volume') }}</label>
             <input type="number" id="volumeInput" placeholder="N°" min="1">
         </div>
-        <button type="submit" class="btn btn-primary">{{ icon('search') }}<span>Rechercher</span></button>
+        <button type="submit" class="btn btn-primary">{{ icon('search') }}<span>{{ _('Rechercher') }}</span></button>
     </form>
 </section>
 
 <div class="results-toolbar" id="filterBox" hidden>
     <div class="search-field">
         {{ icon('search') }}
-        <input type="text" id="filterInput" placeholder="Filtrer par titre ou indexeur…" oninput="filterResults()">
+        <input type="text" id="filterInput" placeholder="{{ _('Filtrer par titre ou indexeur…') }}" oninput="filterResults()">
     </div>
-    <span class="results-count"><strong id="filteredCount">0</strong> / <span id="totalCount">0</span> résultats</span>
+    <span class="results-count"><strong id="filteredCount">0</strong> / <span id="totalCount">0</span> {{ _('résultats') }}</span>
     <span class="spacer"></span>
-    <button class="btn btn-ghost btn-sm" onclick="clearFilter()">Réinitialiser</button>
-    <button class="btn btn-secondary btn-sm" onclick="copyAllLinks(this)">Copier tous les liens</button>
+    <button class="btn btn-ghost btn-sm" onclick="clearFilter()">{{ _('Réinitialiser') }}</button>
+    <button class="btn btn-secondary btn-sm" onclick="copyAllLinks(this)">{{ _('Copier tous les liens') }}</button>
 </div>
 
 <div id="results">
     <div class="no-data">
-        <p>Saisissez un titre, et éventuellement un numéro de volume, puis lancez la recherche.</p>
+        <p>{{ _('Saisissez un titre, et éventuellement un numéro de volume, puis lancez la recherche.') }}</p>
     </div>
 </div>
 {% endblock %}

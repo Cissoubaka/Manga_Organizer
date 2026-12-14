@@ -1,5 +1,5 @@
 """
-Routes pour l'intégration eMule/aMule
+Routes for the eMule/aMule integration
 """
 from flask import request, jsonify, current_app
 from flask_login import login_required, current_user
@@ -12,12 +12,13 @@ import subprocess
 
 from encryption import encrypt, decrypt
 from paths import atomic_write_json
+from i18n import _
 
 logger = logging.getLogger(__name__)
 
 
 def load_emule_config():
-    """Charge la configuration eMule (mot de passe déchiffré dans password_decrypted)"""
+    """Loads the eMule settings (decrypted password in password_decrypted)"""
     config_file = current_app.config['CONFIG_FILE']
     cfg = current_app.config['EMULE_CONFIG'].copy()
 
@@ -38,14 +39,14 @@ def load_emule_config():
 
 
 def save_emule_config(config):
-    """Sauvegarde la configuration eMule (mot de passe chiffré une seule fois)"""
+    """Saves the eMule settings (password encrypted only once)"""
     config_file = current_app.config['CONFIG_FILE']
     try:
         config_to_save = dict(config)
         new_password = config_to_save.pop('password_decrypted', None)
         if new_password:
             config_to_save['password'] = encrypt(new_password)
-        # Sinon 'password' reste la valeur déjà chiffrée lue dans le fichier
+        # Otherwise 'password' keeps the already encrypted value read from the file
         atomic_write_json(config_file, config_to_save, indent=4)
         return True
     except Exception as e:
@@ -65,44 +66,44 @@ def _amulecmd(config, command):
 
 
 def add_ed2k_link(link, config=None):
-    """Ajoute un lien ED2K à aMule. Retourne (succès, message).
+    """Adds an ED2K link to aMule. Returns (success, message).
 
-    Utilisé par la route /api/emule/add et par le moniteur de volumes manquants.
+    Used by the /api/emule/add route and by the missing volume monitor.
     """
     config = config or load_emule_config()
     if not config.get('enabled'):
-        return False, 'aMule non activé'
+        return False, _('aMule non activé')
 
     link = (link or '').strip()
-    # Un lien ed2k ne contient ni espace de contrôle ni retour à la ligne :
-    # on refuse tout ce qui pourrait glisser une autre commande amulecmd
+    # An ed2k link contains neither control whitespace nor line breaks:
+    # reject anything that could slip in another amulecmd command
     if not link.lower().startswith('ed2k://') or any(c in link for c in '\r\n\t'):
-        return False, 'Lien ED2K invalide'
+        return False, _('Lien ED2K invalide')
 
     try:
         result = _amulecmd(config, f'add {link}')
     except FileNotFoundError:
         return False, 'amulecmd introuvable'
     except subprocess.TimeoutExpired:
-        return False, 'Timeout de connexion à aMule'
+        return False, _('Timeout de connexion à aMule')
 
     if result.returncode == 0:
-        return True, 'Lien ajouté à aMule'
-    return False, (result.stderr or result.stdout or 'Erreur aMule').strip()[:300]
+        return True, _('Lien ajouté à aMule')
+    return False, (result.stderr or result.stdout or _('Erreur aMule')).strip()[:300]
 
 
 @emule_bp.route('/config', methods=['GET', 'POST'])
 @login_required
 @admin_required_for('POST')
 def emule_config():
-    """Configuration eMule (lecture complète et modification réservées aux admins)"""
+    """eMule settings (full read and changes reserved to admins)"""
 
     if request.method == 'GET':
         config = load_emule_config()
         if not current_user.is_admin:
-            # La page de recherche a seulement besoin de savoir si aMule est actif
+            # The search page only needs to know whether aMule is enabled
             return jsonify({'enabled': config.get('enabled', False)})
-        # Masquer le mot de passe
+        # Mask the password
         return jsonify({
             'enabled': config.get('enabled', False),
             'type': config.get('type', 'amule'),
@@ -121,16 +122,16 @@ def emule_config():
         try:
             config['ec_port'] = int(new_config.get('ec_port', 4712))
         except (TypeError, ValueError):
-            return jsonify({'success': False, 'error': 'Port EC invalide'}), 400
+            return jsonify({'success': False, 'error': _('Port EC invalide')}), 400
 
-        # Ne change le mot de passe que s'il n'est pas masqué
+        # Only change the password if it is not masked
         new_password = new_config.get('password', '')
         if new_password and new_password != '****':
             config['password_decrypted'] = new_password
 
         if save_emule_config(config):
             return jsonify({'success': True})
-        return jsonify({'success': False, 'error': 'Erreur de sauvegarde'}), 500
+        return jsonify({'success': False, 'error': _('Erreur de sauvegarde')}), 500
 
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
@@ -139,11 +140,11 @@ def emule_config():
 @emule_bp.route('/add', methods=['POST'])
 @login_required
 def add_to_emule():
-    """Ajoute un lien ED2K à eMule"""
+    """Adds an ED2K link to eMule"""
     data = request.get_json(silent=True) or {}
     link = data.get('link')
     if not link:
-        return jsonify({'success': False, 'error': 'Lien manquant'}), 400
+        return jsonify({'success': False, 'error': _('Lien manquant')}), 400
 
     success, message = add_ed2k_link(link)
     if success:
@@ -154,18 +155,18 @@ def add_to_emule():
 @emule_bp.route('/test', methods=['GET'])
 @login_required
 def test_connection():
-    """Test la connexion à eMule"""
+    """Tests the connection to eMule"""
     config = load_emule_config()
     if not config.get('enabled'):
-        return jsonify({'success': False, 'error': 'aMule non activé'}), 400
+        return jsonify({'success': False, 'error': _('aMule non activé')}), 400
 
     try:
         result = _amulecmd(config, 'status')
     except FileNotFoundError:
         return jsonify({'success': False, 'error': 'amulecmd introuvable'}), 500
     except subprocess.TimeoutExpired:
-        return jsonify({'success': False, 'error': 'Timeout de connexion à aMule'}), 504
+        return jsonify({'success': False, 'error': _('Timeout de connexion à aMule')}), 504
 
     if result.returncode == 0:
-        return jsonify({'success': True, 'message': 'Connexion réussie'})
+        return jsonify({'success': True, 'message': _('Connexion réussie')})
     return jsonify({'success': False, 'error': (result.stderr or 'Erreur aMule')[:300]}), 502

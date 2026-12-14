@@ -1,5 +1,5 @@
-// Le libraryId est défini par le template HTML
-// Si ce n'est pas défini (par exemple depuis index.html), on le récupère depuis l'URL
+// The libraryId is defined by the HTML template
+// If it is not defined (e.g. from index.html), get it from the URL
 if (typeof window.libraryId === 'undefined') {
     const params = new URLSearchParams(window.location.search);
     const urlLibraryId = params.get('libraryId');
@@ -17,7 +17,7 @@ async function loadLibraryInfo() {
         const titleEl = document.getElementById('library-title');
         const pathEl = document.getElementById('library-path');
         
-        // Ne charger que si on est sur la page library.html
+        // Only load when on the library.html page
         if (!titleEl || !pathEl) {
             return;
         }
@@ -27,7 +27,7 @@ async function loadLibraryInfo() {
         
         titleEl.textContent = library.name;
         pathEl.textContent = library.path;
-        document.title = `${library.name} · Manga Organizer`;
+        document.title = t('{name} · Manga Organizer', {name: library.name});
     } catch (error) {
         console.error('Erreur chargement bibliothèque:', error);
     }
@@ -35,18 +35,18 @@ async function loadLibraryInfo() {
 
 
 async function loadLibraryData(options = {}) {
-    // options.quiet : rafraîchit sans afficher le chargement (garde la position de défilement)
+    // options.quiet: refreshes without showing the loading state (keeps the scroll position)
     console.log('loadLibraryData appelée, libraryId:', libraryId);
     const grid = document.getElementById('series-grid');
     
-    // Ne charger les données que si on est sur la page library.html
+    // Only load the data when on the library.html page
     if (!grid) {
         console.warn('series-grid non trouvé, pas sur library.html');
         return;
     }
     
     if (!options.quiet) {
-        grid.innerHTML = '<div class="loading"><div class="spinner"></div><p>Chargement des données...</p></div>';
+        grid.innerHTML = '<div class="loading"><div class="spinner"></div><p>' + t('Chargement des données...') + '</p></div>';
     }
 
     try {
@@ -65,16 +65,16 @@ async function loadLibraryData(options = {}) {
         
         seriesData = series;
         updateStats(stats);
-        // Réappliquer la recherche et les filtres actifs
+        // Apply the active search and filters again
         filterSeries();
     } catch (error) {
         console.error('Erreur dans loadLibraryData:', error);
-        grid.innerHTML = `<div class="no-data"><h3>Erreur de chargement</h3><p>${escapeHtml(error.message)}</p></div>`;
+        grid.innerHTML = `<div class="no-data"><h3>${t('Erreur de chargement')}</h3><p>${escapeHtml(error.message)}</p></div>`;
     }
 }
 
 function updateStats(stats) {
-    // Vérifier que les éléments de stats existent (ils n'existent que sur library.html)
+    // Check that the stats elements exist (they only exist on library.html)
     const seriesCountEl = document.getElementById('series-count');
     const volumesCountEl = document.getElementById('volumes-count');
     const totalSizeEl = document.getElementById('total-size');
@@ -91,29 +91,29 @@ function displaySeries(series) {
     const counter = document.getElementById('result-count');
     if (counter) {
         counter.textContent = series.length === seriesData.length
-            ? `${series.length} série${series.length > 1 ? 's' : ''}`
-            : `${series.length} / ${seriesData.length} séries`;
+            ? (series.length > 1 ? t('{count} séries', {count: series.length}) : t('{count} série', {count: series.length}))
+            : t('{shown} / {total} séries', {shown: series.length, total: seriesData.length});
     }
 
     if (series.length === 0) {
         grid.innerHTML = seriesData.length
-            ? '<div class="no-data"><h3>Aucune série ne correspond</h3><p>Modifiez la recherche ou les filtres.</p></div>'
-            : '<div class="no-data"><h3>Aucune série</h3><p>Scannez la bibliothèque pour détecter vos séries.</p></div>';
+            ? '<div class="no-data"><h3>' + t('Aucune série ne correspond') + '</h3><p>' + t('Modifiez la recherche ou les filtres.') + '</p></div>'
+            : '<div class="no-data"><h3>' + t('Aucune série') + '</h3><p>' + t('Scannez la bibliothèque pour détecter vos séries.') + '</p></div>';
         return;
     }
 
     grid.innerHTML = series.map(s => {
         const missing = s.is_oneshot ? [] : (s.missing_volumes || []);
         const total = s.mangabaka_total_volumes;
-        const count = s.is_oneshot ? 'One-shot'
-            : total ? `${s.total_volumes} / ${total}` : `${s.total_volumes} vol.`;
+        const count = s.is_oneshot ? t('One-shot')
+            : total ? `${s.total_volumes} / ${total}` : t('{count} vol.', {count: s.total_volumes});
         let meta;
         if (s.is_oneshot) {
-            meta = 'One-shot';
+            meta = t('One-shot');
         } else if (missing.length) {
-            meta = `<span class="warn">${missing.length} manquant${missing.length > 1 ? 's' : ''}</span> · ${s.total_volumes} vol.`;
+            meta = `<span class="warn">${missing.length > 1 ? t('{count} manquants', {count: missing.length}) : t('{count} manquant', {count: missing.length})}</span> · ${t('{count} vol.', {count: s.total_volumes})}`;
         } else {
-            meta = `${s.total_volumes} volume${s.total_volumes > 1 ? 's' : ''}`;
+            meta = s.total_volumes > 1 ? t('{count} volumes', {count: s.total_volumes}) : t('{count} volume', {count: s.total_volumes});
         }
         return `
         <button type="button" class="series-card" onclick="viewSeries(${s.id})">
@@ -133,11 +133,11 @@ function seriesInitials(title) {
         .slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 }
 
-// Couverture : image MangaBaka, ou emplacement vide si la série n'est pas enrichie
+// Cover: MangaBaka image, or an empty placeholder if the series is not enriched
 function seriesCoverHtml(s) {
     const path = s.mangabaka_cover_path || '';
-    const label = s.mangabaka_url ? 'Pas d\'image'
-        : s.mangabaka_not_found ? 'Introuvable sur MangaBaka' : 'Non enrichie';
+    const label = s.mangabaka_url ? t('Pas d\'image')
+        : s.mangabaka_not_found ? t('Introuvable sur MangaBaka') : t('Non enrichie');
     const empty = `<div class="series-cover-empty"><span class="initials">${escapeHtml(seriesInitials(s.title))}</span>${label}</div>`;
     if (/^covers\/[^/]+$/.test(path)) {
         return `<img src="/${escapeHtml(path)}" alt="" loading="lazy"
@@ -147,7 +147,7 @@ function seriesCoverHtml(s) {
     return empty;
 }
 
-// Fonction utilitaire pour déterminer le statut d'une série (pour le filtre)
+// Helper deciding the status of a series (for the filter)
 function getSeriesStatus(series) {
     const hasMangaBakaInfo = series.mangabaka_total_volumes;
     const hasMissingVolumes = series.missing_volumes && series.missing_volumes.length > 0;
@@ -160,24 +160,24 @@ function getSeriesStatus(series) {
     const volumesMatch = hasMangaBakaInfo && series.total_volumes === series.mangabaka_total_volumes;
     const volumesDontMatch = hasMangaBakaInfo && series.total_volumes !== series.mangabaka_total_volumes;
     
-    // Pour le FILTRE, seule "Finie" (vraiment finie, sans manquants) est "completed"
-    // Toutes les autres (Manquant, Incomplet, En cours) sont "ongoing"
+    // For the FILTER, only "Finished" (really finished, nothing missing) is "completed"
+    // All the others (Missing, Incomplete, Ongoing) are "ongoing"
     
-    // "Finie" : volumes locaux = volumes MangaBaka ET série terminée sur MangaBaka ET pas de manquants
+    // "Finished": local volumes = MangaBaka volumes AND series finished on MangaBaka AND nothing missing
     if (volumesMatch && isMangaBakaComplete && !hasMissingVolumes) {
         return 'completed';
     }
     
-    // Tout le reste est "ongoing"
+    // Everything else is "ongoing"
     if (hasMissingVolumes || volumesDontMatch || isMangaBakaOngoing) {
         return 'ongoing';
     }
     
-    // Si pas d'info MangaBaka, considérer comme "unknown"
+    // Without MangaBaka info, treat as "unknown"
     return 'unknown';
 }
 
-// Pastille de statut d'une série (couleurs personnalisables dans la configuration)
+// Status pill of a series (colours customisable in the settings)
 const BADGE_DEFAULT_COLORS = {
     complete: '#10b981',    // vert
     ongoing: '#ef4444',     // rouge
@@ -189,7 +189,7 @@ function calculateSeriesBadge(series) {
     let colors = BADGE_DEFAULT_COLORS;
     try {
         colors = { ...BADGE_DEFAULT_COLORS, ...(JSON.parse(localStorage.getItem('badgeColors')) || {}) };
-    } catch (e) { /* valeur illisible : couleurs par défaut */ }
+    } catch (e) { /* unreadable value: default colours */ }
     const badge = (color, label) =>
         `<span class="status-badge" style="--badge: ${escapeHtml(color)}">${label}</span>`;
 
@@ -204,11 +204,11 @@ function calculateSeriesBadge(series) {
     const volumesMatch = hasMangaBakaInfo && series.total_volumes === series.mangabaka_total_volumes;
     const volumesDontMatch = hasMangaBakaInfo && series.total_volumes !== series.mangabaka_total_volumes;
 
-    // « Manquant » est testé avant « Finie » : les volumes manquants sont prioritaires
-    if (isMangaBakaComplete && hasMissingVolumes) return badge(colors.missing, 'Manquant');
-    if (volumesMatch && isMangaBakaComplete) return badge(colors.complete, 'Finie');
-    if (hasMissingVolumes && !isMangaBakaComplete) return badge(colors.incomplete, 'Incomplet');
-    if (volumesDontMatch || isMangaBakaOngoing) return badge(colors.ongoing, 'En cours');
+    // "Missing" is tested before "Finished": missing volumes take priority
+    if (isMangaBakaComplete && hasMissingVolumes) return badge(colors.missing, t('Manquant'));
+    if (volumesMatch && isMangaBakaComplete) return badge(colors.complete, t('Finie'));
+    if (hasMissingVolumes && !isMangaBakaComplete) return badge(colors.incomplete, t('Incomplet'));
+    if (volumesDontMatch || isMangaBakaOngoing) return badge(colors.ongoing, t('En cours'));
     return '';
 }
 
@@ -226,7 +226,7 @@ function filterSeries() {
         filtered = filtered.filter(s => !s.mangabaka_url);
     }
     
-    // Utiliser la fonction getSeriesStatus pour cohérence avec les badges
+    // Use getSeriesStatus for consistency with the badges
     if (seriesStatusFilter === 'completed') {
         filtered = filtered.filter(s => getSeriesStatus(s) === 'completed');
     } else if (seriesStatusFilter === 'ongoing') {
@@ -244,7 +244,7 @@ function setStatusFilter(status) {
     filterSeries();
 }
 
-// Conservé pour compatibilité : fait défiler Toutes → Terminées → En cours
+// Kept for compatibility: cycles All → Finished → Ongoing
 function toggleStatusFilter() {
     const next = { all: 'completed', completed: 'ongoing', ongoing: 'all' };
     setStatusFilter(next[seriesStatusFilter] || 'all');
@@ -264,21 +264,21 @@ function toggleUnenrichedFilter() {
 
 async function scanLibrary(passedLibraryId) {
     // Support deux modes d'appel:
-    // 1. Depuis library.html: sans paramètre, utilise libraryId global et event.target pour le bouton
-    // 2. Depuis index.html: avec libraryId en paramètre
+    // 1. From library.html: without a parameter, uses the global libraryId and event.target for the button
+    // 2. From index.html: with libraryId as a parameter
     
     let libId = passedLibraryId || libraryId;
     
     if (!libId) {
-        alert('❌ Erreur: Aucune bibliothèque sélectionnée');
+        alert('❌ ' + t('Erreur: Aucune bibliothèque sélectionnée'));
         return;
     }
     
-    // Vérifier si on est sur library.html en regardant si l'élément series-grid existe
+    // Check whether we are on library.html by looking for the series-grid element
     const isLibraryPage = document.getElementById('series-grid') !== null;
     
     if (isLibraryPage) {
-        // Mode library.html: le bouton "Scanner" sur la page de détail
+        // library.html mode: the "Scan" button on the detail page
         try {
             const response = await fetch(`/api/scan/${libId}`, {
                 method: 'POST',
@@ -287,17 +287,17 @@ async function scanLibrary(passedLibraryId) {
             });
             const start = await response.json();
             if (!start.success) {
-                alert('❌ Erreur: ' + (start.error || 'Erreur inconnue'));
+                alert('❌ ' + t('Erreur:') + ' ' + (start.error || t('Erreur inconnue')));
                 return;
             }
         } catch (error) {
-            alert('❌ Erreur de connexion: ' + error.message);
+            alert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
             return;
         }
         await followLibraryTask('scan');
     } else {
-        // Mode index.html: le bouton "Scanner" sur la liste des bibliothèques
-        if (!confirm('Voulez-vous scanner cette bibliothèque ? Cela peut prendre du temps.')) {
+        // index.html mode: the "Scan" button on the library list
+        if (!confirm(t('Voulez-vous scanner cette bibliothèque ? Cela peut prendre du temps.'))) {
             return;
         }
 
@@ -305,13 +305,13 @@ async function scanLibrary(passedLibraryId) {
             const data = await MangaBakaAPI.startScanAndWait(libId);
 
             if (data.success) {
-                alert(`✅ Scan terminé ! ${data.series_count} séries trouvées.`);
+                alert('✅ ' + t('Scan terminé ! {series_count} séries trouvées.', {series_count: data.series_count}));
                 location.reload();
             } else {
-                alert('❌ Erreur: ' + (data.error || 'Erreur inconnue'));
+                alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
             }
         } catch (error) {
-            alert('❌ Erreur: ' + error.message);
+            alert('❌ ' + t('Erreur:') + ' ' + error.message);
         }
     }
 }
@@ -326,21 +326,21 @@ async function scanSeries(seriesId) {
         const data = await response.json();
         
         if (data.success) {
-            alert(`✅ Scan de la série terminé !\n${data.volumes_count} volume(s) détecté(s).`);
-            // Recharger les détails de la série
+            alert('✅ ' + t('Scan de la série terminé !\n{volumes_count} volume(s) détecté(s).', {volumes_count: data.volumes_count}));
+            // Reload the series details
             const seriesData = await fetch(`/api/series/${seriesId}`);
             if (seriesData.ok) {
                 closeModal();
-                // Recharger la page pour voir les changements (si on est dans library.html)
+                // Reload the page to see the changes (if on library.html)
                 if (typeof loadLibraryData === 'function') {
                     await loadLibraryData();
                 }
             }
         } else {
-            alert('❌ Erreur: ' + (data.error || 'Erreur inconnue'));
+            alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
         }
     } catch (error) {
-        alert('❌ Erreur de connexion: ' + error.message);
+        alert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
     }
 }
 
@@ -354,25 +354,25 @@ async function toggleOneshot(seriesId) {
         const data = await response.json();
         
         if (data.success) {
-            // Recharger le modal pour afficher le nouvel état
+            // Reload the modal to show the new state
             viewSeries(seriesId);
             
-            // Recharger aussi la liste pour mettre à jour les badges (si on est dans library.html)
+            // Also reload the list to update the badges (if on library.html)
             setTimeout(() => {
                 if (typeof loadLibraryData === 'function') {
                     loadLibraryData();
                 }
             }, 500);
         } else {
-            alert('❌ Erreur: ' + (data.error || 'Erreur inconnue'));
+            alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
         }
     } catch (error) {
-        alert('❌ Erreur de connexion: ' + error.message);
+        alert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
     }
 }
 
 async function enrichAllSeries() {
-    if (!confirm('Enrichir toutes les séries sans infos MangaBaka?\n\nCette opération peut prendre du temps...')) {
+    if (!confirm(t('Enrichir toutes les séries sans infos MangaBaka?\n\nCette opération peut prendre du temps...'))) {
         return;
     }
 
@@ -389,65 +389,64 @@ async function enrichAllSeries() {
         let data = await startEnrich(false);
 
         if (!data.success) {
-            alert('❌ Erreur: ' + (data.error || 'Erreur inconnue'));
+            alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
             return;
         }
-        // Les séries introuvables lors d'un passage récent sont ignorées :
-        // ne les retenter que sur demande
+        // Series not found during a recent pass are skipped:
+        // only retry them on request
         if (!data.started && data.skipped_not_found) {
-            if (!confirm(`Toutes les séries restantes (${data.skipped_not_found}) ont déjà été cherchées sans succès `
-                + `ces 30 derniers jours.\n\nLes rechercher à nouveau quand même ?\n\n`
-                + `💡 Pour une série précise, collez son lien MangaBaka dans sa fiche.`)) {
+            if (!confirm(t('Toutes les séries restantes ({count}) ont déjà été cherchées sans succès ces 30 derniers jours.', {count: data.skipped_not_found})
+                + '\n\n' + t('Les rechercher à nouveau quand même ?') + '\n\n💡 '
+                + t('Pour une série précise, collez son lien MangaBaka dans sa fiche.'))) {
                 return;
             }
             data = await startEnrich(true);
             if (!data.success) {
-                alert('❌ Erreur: ' + (data.error || 'Erreur inconnue'));
+                alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
                 return;
             }
         }
         if (!data.started) {
-            alert('ℹ️ ' + (data.message || 'Aucune série à enrichir'));
+            alert('ℹ️ ' + (data.message || t('Aucune série à enrichir')));
             return;
         }
         if (data.skipped_not_found) {
-            showMessage(`${data.skipped_not_found} série(s) introuvable(s) récemment ignorée(s) `
-                + `(nouvel essai automatique après 30 jours)`, 'info', 6000);
+            showMessage(t('{count} série(s) introuvable(s) récemment ignorée(s) (nouvel essai automatique après 30 jours)', {count: data.skipped_not_found}), 'info', 6000);
         }
     } catch (error) {
-        alert('❌ Erreur de connexion: ' + error.message);
+        alert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
         return;
     }
 
-    // Tâche de fond : suivre la progression (environ 2 s par série)
+    // Background task: follow the progress (about 2 s per series)
     await followLibraryTask('enrich');
 }
 
-// ===== Suivi des tâches de fond (scan / enrichissement) =====
-// La tâche tourne sur le serveur : quitter la page ne l'interrompt pas.
-// Au retour sur la page, resumeLibraryTask() reprend l'affichage de la progression.
+// ===== Following background tasks (scan / enrichment) =====
+// The task runs on the server: leaving the page does not stop it.
+// Back on the page, resumeLibraryTask() resumes showing the progress.
 
 const LIBRARY_TASKS = {
     scan: {
         buttonId: 'scan-btn',
-        idleText: 'Scanner',
-        progressText: () => 'Scan en cours…',
-        resultMessage: r => `✅ Scan terminé !\n${r.series_count} séries trouvées.\n\n💡 Utilisez le bouton "Enrichir" pour récupérer les infos MangaBaka`,
+        idleText: t('Scanner'),
+        progressText: () => t('Scan en cours…'),
+        resultMessage: r => '✅ ' + t('Scan terminé !\n{series_count} séries trouvées.\n\n💡 Utilisez le bouton "Enrichir" pour récupérer les infos MangaBaka', {series_count: r.series_count}),
     },
     enrich: {
         buttonId: 'enrich-btn',
-        idleText: 'Enrichir',
-        progressText: st => st.total ? `Enrichissement ${st.done}/${st.total}…` : 'Enrichissement en cours…',
+        idleText: t('Enrichir'),
+        progressText: st => st.total ? t('Enrichissement {done}/{total}…', {done: st.done, total: st.total}) : t('Enrichissement en cours…'),
         resultMessage: r => {
-            let msg = `✅ Enrichissement terminé!\n${r.enriched_count} séries enrichies\n${r.failed_count} non trouvées`;
+            let msg = '✅ ' + t('Enrichissement terminé!\n{enriched_count} séries enrichies\n{failed_count} non trouvées', {enriched_count: r.enriched_count, failed_count: r.failed_count});
             const notFound = r.not_found || [];
             if (notFound.length) {
-                msg += `\n\nNon trouvées (collez leur lien MangaBaka dans leur fiche) :\n- ${notFound.slice(0, 20).join('\n- ')}`;
-                if (notFound.length > 20) msg += `\n… et ${notFound.length - 20} autres (filtre « Séries non enrichies »)`;
+                msg += '\n\n' + t('Non trouvées (collez leur lien MangaBaka dans leur fiche) :\n- {notFound}', {notFound: notFound.slice(0, 20).join('\n- ')});
+                if (notFound.length > 20) msg += '\n… ' + t('et {p} autres (filtre « Séries non enrichies »)', {p: notFound.length - 20});
             }
             const errors = r.errors || [];
             if (errors.length) {
-                msg += `\n\n⚠️ ${errors.length} erreur(s), ex. : ${errors[0].title} — ${errors[0].error}`;
+                msg += '\n\n⚠️ ' + t('{count} erreur(s), ex. : {title} — {error}', {count: errors.length, title: errors[0].title, error: errors[0].error});
             }
             return msg;
         },
@@ -460,14 +459,14 @@ function isTaskForThisLibrary(state) {
 }
 
 function markTaskSeen(state) {
-    // Évite de réafficher le résultat d'une tâche déjà vue
+    // Avoid showing again the result of a task already seen
     if (state && state.finished_at) localStorage.setItem('lastSeenTaskFinishedAt', String(state.finished_at));
 }
 
 function showTaskResult(name, state) {
     markTaskSeen(state);
     if (state.error) {
-        alert('❌ Erreur: ' + state.error);
+        alert('❌ ' + t('Erreur:') + ' ' + state.error);
     } else {
         alert(LIBRARY_TASKS[name].resultMessage(state.result || {}));
     }
@@ -476,7 +475,7 @@ function showTaskResult(name, state) {
 async function followLibraryTask(name, initialState = null) {
     const task = LIBRARY_TASKS[name];
     const button = document.getElementById(task.buttonId);
-    // Le libellé est dans un <span> à côté de l'icône
+    // The label is in a <span> next to the icon
     const label = button && (button.querySelector('span') || button);
     if (button) {
         button.disabled = true;
@@ -511,7 +510,7 @@ async function resumeLibraryTask() {
         await followLibraryTask(state.name, state);
         return;
     }
-    // Tâche terminée pendant l'absence (dans la dernière heure) : montrer son résultat une fois
+    // Task finished while away (within the last hour): show its result once
     const seen = Number(localStorage.getItem('lastSeenTaskFinishedAt') || 0);
     const recent = state.finished_at && (Date.now() / 1000 - state.finished_at) < 3600;
     if (recent && state.finished_at > seen) {
@@ -541,13 +540,13 @@ async function viewSeries(seriesId) {
     const modalBody = document.getElementById('modal-body');
 
     modal.classList.add('active');
-    modalBody.innerHTML = '<div class="loading"><div class="spinner"></div><p>Chargement des détails…</p></div>';
+    modalBody.innerHTML = '<div class="loading"><div class="spinner"></div><p>' + t('Chargement des détails…') + '</p></div>';
 
     try {
         const response = await fetch(`/api/series/${seriesId}`);
         if (!response.ok) {
             const text = await response.text();
-            throw new Error(`Erreur serveur ${response.status}: ${text.substring(0, 200)}`);
+            throw new Error(t('Erreur serveur {status}: {text}', {status: response.status, text: text.substring(0, 200)}));
         }
         const data = await response.json();
         currentSeriesTitle = data.title;
@@ -557,34 +556,35 @@ async function viewSeries(seriesId) {
         const cover = /^covers\/[^/]+$/.test(mb.cover_path || '') ? `/${escapeHtml(mb.cover_path)}` : '';
         const missing = data.is_oneshot ? [] : (data.missing_volumes || []);
 
-        // ----- En-tête : couverture et informations -----
+        // ----- Header: cover and info -----
         const metaItems = [
-            ['Volumes', data.is_oneshot ? 'One-shot'
-                : `${data.total_volumes} dans la collection${mb.total_volumes ? ` sur ${mb.total_volumes}` : ''}`],
-            ['Statut', mb.status],
-            ['Années', mb.year_start ? `${mb.year_start}${mb.year_end ? ` – ${mb.year_end}` : ''}` : ''],
-            ['Mangaka', mb.mangaka, true],
-            ['Éditeur', mb.editor, true],
+            [t('Volumes'), data.is_oneshot ? t('One-shot')
+                : (mb.total_volumes ? t('{count} dans la collection sur {total}', {count: data.total_volumes, total: mb.total_volumes})
+                    : t('{count} dans la collection', {count: data.total_volumes}))],
+            [t('Statut'), mb.status ? t(mb.status) : ''],
+            [t('Années'), mb.year_start ? `${mb.year_start}${mb.year_end ? ` – ${mb.year_end}` : ''}` : ''],
+            [t('Mangaka'), mb.mangaka, true],
+            [t('Éditeur'), mb.editor, true],
         ].filter(([, value]) => value);
 
         const tags = [
             calculateSeriesBadge({ ...data, mangabaka_total_volumes: mb.total_volumes, mangabaka_status: mb.status }),
-            data.is_oneshot ? '<span class="badge badge-accent">One-shot</span>' : '',
-            data.has_parts ? '<span class="badge">Arcs / parties</span>' : '',
-            enriched ? '' : '<span class="badge badge-warning">Non enrichie</span>',
+            data.is_oneshot ? '<span class="badge badge-accent">' + t('One-shot') + '</span>' : '',
+            data.has_parts ? '<span class="badge">' + t('Arcs / parties') + '</span>' : '',
+            enriched ? '' : '<span class="badge badge-warning">' + t('Non enrichie') + '</span>',
         ].join('');
 
         const actions = `
             ${enriched
-                ? `<a href="${safeUrl(mb.url)}" target="_blank" rel="noopener" class="btn btn-sm">Voir sur MangaBaka ↗</a>`
-                : `<button class="btn btn-sm" onclick="enrichSeriesFromModal(${seriesId}, currentSeriesTitle, event)">Enrichir</button>`}
+                ? `<a href="${safeUrl(mb.url)}" target="_blank" rel="noopener" class="btn btn-sm">${t('Voir sur MangaBaka ↗')}</a>`
+                : `<button class="btn btn-sm" onclick="enrichSeriesFromModal(${seriesId}, currentSeriesTitle, event)">${t('Enrichir')}</button>`}
             <button class="btn btn-secondary btn-sm" onclick="searchMangaBakaManually(${seriesId}, ${data.library.id})">
-                ${enriched ? 'Chercher un autre titre' : 'Chercher manuellement'}
+                ${enriched ? t('Chercher un autre titre') : t('Chercher manuellement')}
             </button>
-            <button class="btn btn-secondary btn-sm" onclick="scanSeries(${seriesId})">Scanner la série</button>
-            <button class="btn btn-secondary btn-sm" onclick="openRenameModal(${seriesId}, currentSeriesTitle)">Renommer les fichiers</button>
+            <button class="btn btn-secondary btn-sm" onclick="scanSeries(${seriesId})">${t('Scanner la série')}</button>
+            <button class="btn btn-secondary btn-sm" onclick="openRenameModal(${seriesId}, currentSeriesTitle)">${t('Renommer les fichiers')}</button>
             <button class="btn btn-secondary btn-sm" id="oneshot-btn-${seriesId}" onclick="toggleOneshot(${seriesId})">
-                ${data.is_oneshot ? 'Ce n\'est pas un one-shot' : 'Marquer comme one-shot'}
+                ${data.is_oneshot ? t('Ce n\'est pas un one-shot') : t('Marquer comme one-shot')}
             </button>`;
 
         const hero = `
@@ -597,7 +597,7 @@ async function viewSeries(seriesId) {
                 <div class="series-detail-info">
                     <div class="text-faint" style="font-size: 0.8rem">${escapeHtml(data.library.name || '')}</div>
                     <h2 class="series-detail-title">${escapeHtml(data.title)}</h2>
-                    ${data.path ? `<div class="series-detail-path" title="Chemin du dossier de la série">${escapeHtml(data.path)}</div>` : ''}
+                    ${data.path ? `<div class="series-detail-path" title="${t('Chemin du dossier de la série')}">${escapeHtml(data.path)}</div>` : ''}
                     ${tags.trim() ? `<div class="series-detail-tags">${tags}</div>` : ''}
                     <dl class="meta-grid">
                         ${metaItems.map(([label, value, wide]) => `
@@ -606,8 +606,8 @@ async function viewSeries(seriesId) {
                     </dl>
                     <div class="series-detail-actions">${actions}</div>
                     ${mangabakaLinkFormHtml(seriesId, enriched
-                        ? 'Mauvaise série ? Collez le bon lien MangaBaka'
-                        : 'Ou collez le lien de la série sur MangaBaka')}
+                        ? t('Mauvaise série ? Collez le bon lien MangaBaka')
+                        : t('Ou collez le lien de la série sur MangaBaka'))}
                 </div>
             </div>`;
 
@@ -621,7 +621,7 @@ async function viewSeries(seriesId) {
                     <div class="part-section">
                         <div class="part-header">
                             <h4>${escapeHtml(part.name)}</h4>
-                            <span class="part-count">${part.volumes.length} volume${part.volumes.length > 1 ? 's' : ''}</span>
+                            <span class="part-count">${t('{count} volume', {count: part.volumes.length})}${part.volumes.length > 1 ? 's' : ''}</span>
                         </div>
                         <div class="volume-list">${part.volumes.map(v => volumeRowHtml(v, data.is_oneshot)).join('')}</div>
                     </div>`;
@@ -631,7 +631,7 @@ async function viewSeries(seriesId) {
             const volumes = data.volumes || [];
             volumesHtml = volumes.length
                 ? `<div class="volume-list">${volumes.map(v => volumeRowHtml(v, data.is_oneshot)).join('')}</div>`
-                : '<p class="text-faint">Aucun fichier détecté.</p>';
+                : '<p class="text-faint">' + t('Aucun fichier détecté.') + '</p>';
         }
 
         const missingHtml = missing.length
@@ -640,26 +640,26 @@ async function viewSeries(seriesId) {
                        <button type="button" class="missing-volume-card" data-volume-number="${volNum}"
                                title="Rechercher le volume ${volNum}">${volNum}</button>`).join('')}
                </div>
-               <p class="missing-hint">Cliquez sur un numéro pour le rechercher sur Prowlarr.</p>`
-            : `<span class="collection-state">${data.is_oneshot ? 'One-shot' : 'Collection complète'}</span>`;
+               <p class="missing-hint">${t('Cliquez sur un numéro pour le rechercher sur Prowlarr.')}</p>`
+            : `<span class="collection-state">${data.is_oneshot ? t('One-shot') : t('Collection complète')}</span>`;
 
         modalBody.innerHTML = `
             ${hero}
             <div class="series-detail-body">
                 <section class="detail-section">
-                    <h3>Volumes manquants${missing.length ? ` <span class="count">${missing.length}</span>` : ''}</h3>
+                    <h3>${t('Volumes manquants')}${missing.length ? ` <span class="count">${missing.length}</span>` : ''}</h3>
                     ${missingHtml}
                 </section>
                 <section class="detail-section">
-                    <h3>Tags</h3>
+                    <h3>${t('Tags')}</h3>
                     <div class="tags-editor" id="tags-list-${seriesId}"></div>
                     <form class="tag-add" onsubmit="event.preventDefault(); addTagToSeries(${seriesId})">
-                        <input type="text" id="new-tag-input-${seriesId}" placeholder="Ajouter un tag…">
-                        <button type="submit" class="btn btn-secondary btn-sm">Ajouter</button>
+                        <input type="text" id="new-tag-input-${seriesId}" placeholder="${t('Ajouter un tag…')}">
+                        <button type="submit" class="btn btn-secondary btn-sm">${t('Ajouter')}</button>
                     </form>
                 </section>
                 <section class="detail-section">
-                    <h3>Fichiers <span class="count">${data.total_volumes}</span></h3>
+                    <h3>${t('Fichiers')} <span class="count">${data.total_volumes}</span></h3>
                     ${volumesHtml}
                 </section>
             </div>
@@ -674,55 +674,55 @@ async function viewSeries(seriesId) {
             });
         });
     } catch (error) {
-        modalBody.innerHTML = `<div class="no-data"><h3>Erreur</h3><p>${escapeHtml(error.message)}</p></div>`;
+        modalBody.innerHTML = `<div class="no-data"><h3>${t('Erreur')}</h3><p>${escapeHtml(error.message)}</p></div>`;
     }
 }
 
-// Fonction pour enrichir une série depuis le modal
+// Enriches a series from the modal
 async function enrichSeriesFromModal(seriesId, seriesTitle, evt) {
     const btn = evt.target;
     btn.disabled = true;
-    btn.textContent = 'Enrichissement…';
+    btn.textContent = t('Enrichissement…');
 
     try {
-        // Importe l'API MangaBaka si disponible
+        // Imports the MangaBaka API if available
         if (typeof MangaBakaAPI !== 'undefined') {
             const result = await MangaBakaAPI.enrichSeries(seriesId, seriesTitle, 'title');
             
             if (result.success) {
-                btn.textContent = 'Enrichie';
-                // Mettre à jour la liste : la série peut ne plus correspondre au filtre actif
+                btn.textContent = t('Enrichie');
+                // Update the list: the series may no longer match the active filter
                 loadLibraryData({ quiet: true });
-                // Recharger le modal
+                // Reload the modal
                 setTimeout(() => {
                     viewSeries(seriesId);
                     btn.disabled = false;
                 }, 1000);
             } else {
-                btn.textContent = '❌ Erreur';
+                btn.textContent = '❌ ' + t('Erreur');
                 btn.disabled = false;
             }
         } else {
-            btn.textContent = '❌ API non disponible';
+            btn.textContent = '❌ ' + t('API non disponible');
             btn.disabled = false;
             console.error('MangaBakaAPI n\'est pas défini');
         }
     } catch (error) {
-        btn.textContent = '❌ Erreur';
+        btn.textContent = '❌ ' + t('Erreur');
         btn.disabled = false;
         console.error('Erreur enrichissement:', error);
     }
 }
 
-// Champ « lien MangaBaka » de la fiche : associe la série à une fiche précise,
-// pour les titres que la recherche ne trouve pas ou pour corriger une erreur
+// "MangaBaka link" field of the sheet: links the series to a precise entry,
+// for titles the search does not find or to fix a mistake
 function mangabakaLinkFormHtml(seriesId, label) {
     return `
         <form class="mb-link-form" onsubmit="linkSeriesToMangaBaka(event, ${seriesId})">
             <label for="mb-link-${seriesId}">${escapeHtml(label)}</label>
             <input type="text" id="mb-link-${seriesId}" required
-                   placeholder="https://mangabaka.org/manga/12345 ou 12345">
-            <button type="submit" class="btn btn-secondary btn-sm">Associer</button>
+                   placeholder="${t('https://mangabaka.org/manga/12345 ou 12345')}">
+            <button type="submit" class="btn btn-secondary btn-sm">${t('Associer')}</button>
         </form>
     `;
 }
@@ -735,7 +735,7 @@ async function linkSeriesToMangaBaka(evt, seriesId) {
     if (!value) return;
 
     btn.disabled = true;
-    btn.textContent = 'Association…';
+    btn.textContent = t('Association…');
     try {
         const response = await fetch(`/api/mangabaka/enrich/${seriesId}`, {
             method: 'POST',
@@ -744,7 +744,7 @@ async function linkSeriesToMangaBaka(evt, seriesId) {
         });
         const result = await response.json();
         if (!result.success) {
-            throw new Error(result.error || `Erreur ${response.status}`);
+            throw new Error(result.error || t('Erreur {status}', {status: response.status}));
         }
         showMessage(`✅ ${result.message}`, 'success');
         loadLibraryData({ quiet: true });
@@ -752,13 +752,13 @@ async function linkSeriesToMangaBaka(evt, seriesId) {
     } catch (error) {
         showMessage(`❌ ${error.message}`, 'error', 6000);
         btn.disabled = false;
-        btn.textContent = 'Associer';
+        btn.textContent = t('Associer');
     }
 }
 
-// Fonction pour rechercher manuellement une série sur MangaBaka
+// Searches a series manually on MangaBaka
 async function searchMangaBakaManually(seriesId, libraryId) {
-    // Naviguer vers la page MangaBaka avec la bibliothèque et la série pré-sélectionnées
+    // Go to the MangaBaka page with the library and the series preselected
     window.location.href = `/mangabaka?libraryId=${libraryId}&seriesId=${seriesId}`;
 }
 
@@ -767,12 +767,12 @@ async function searchMissingVolume(seriesTitle, volumeNumber) {
     const searchModalBody = document.getElementById('search-modal-body');
     
     searchModal.classList.add('active');
-    searchModalBody.innerHTML = '<div class="loading"><div class="spinner"></div><p>Recherche en cours...</p></div>';
+    searchModalBody.innerHTML = '<div class="loading"><div class="spinner"></div><p>' + t('Recherche en cours...') + '</p></div>';
 
     try {
         const params = new URLSearchParams();
         params.append('query', seriesTitle);
-        params.append('volume', volumeNumber);
+        params.append(t('volume'), volumeNumber);
 
         const response = await fetch(`/api/search?${params}`);
         const data = await response.json();
@@ -782,18 +782,18 @@ async function searchMissingVolume(seriesTitle, volumeNumber) {
         } else {
             searchModalBody.innerHTML = `
                 <div class="search-header">
-                    <h2>${escapeHtml(seriesTitle)} — volume ${volumeNumber}</h2>
+                    <h2>${t('{seriesTitle} — volume {volumeNumber}', {seriesTitle: escapeHtml(seriesTitle), volumeNumber})}</h2>
                 </div>
                 <div class="no-data">
-                    <h3>Aucun résultat</h3>
-                    <p>Prowlarr n'a rien trouvé pour ce volume.</p>
+                    <h3>${t('Aucun résultat')}</h3>
+                    <p>${t('Prowlarr n\'a rien trouvé pour ce volume.')}</p>
                 </div>
             `;
         }
     } catch (error) {
         searchModalBody.innerHTML = `
             <div class="no-data">
-                <h3>Erreur</h3>
+                <h3>${t('Erreur')}</h3>
                 <p>${escapeHtml(error.message)}</p>
             </div>
         `;
@@ -804,7 +804,7 @@ function displayVolumeSearchResults(seriesTitle, volumeNumber, results) {
     const searchModalBody = document.getElementById('search-modal-body');
 
     const cards = results.map(result => {
-        const publishDate = result.publish_date ? new Date(result.publish_date).toLocaleDateString('fr-FR') : null;
+        const publishDate = result.publish_date ? new Date(result.publish_date).toLocaleDateString(uiLocale()) : null;
         const meta = [
             formatBytes(result.size),
             publishDate,
@@ -820,7 +820,7 @@ function displayVolumeSearchResults(seriesTitle, volumeNumber, results) {
                 </div>
                 <div class="result-actions">
                     <button class="copy-button" data-link="${escapeHtml(result.link || result.download_url || '')}"
-                            onclick="copyLink(this.dataset.link, this)">Copier le lien</button>
+                            onclick="copyLink(this.dataset.link, this)">${t('Copier le lien')}</button>
                     ${result.download_url ? `
                         <button class="add-button" data-link="${escapeHtml(result.download_url)}"
                                 onclick="addTorrentToQbittorrent(this.dataset.link, this)">qBittorrent</button>
@@ -831,18 +831,18 @@ function displayVolumeSearchResults(seriesTitle, volumeNumber, results) {
 
     searchModalBody.innerHTML = `
         <div class="search-header">
-            <h2>${escapeHtml(seriesTitle)} — volume ${volumeNumber}</h2>
-            <p>${results.length} résultat${results.length > 1 ? 's' : ''} sur Prowlarr</p>
+            <h2>${t('{seriesTitle} — volume {volumeNumber}', {seriesTitle: escapeHtml(seriesTitle), volumeNumber})}</h2>
+            <p>${results.length > 1 ? t('{count} résultats sur Prowlarr', {count: results.length}) : t('{count} résultat sur Prowlarr', {count: results.length})}</p>
         </div>
         ${results.length ? `<div class="result-list">${cards}</div>`
-            : '<div class="no-data"><h3>Aucun résultat</h3><p>Aucun lien trouvé pour ce volume.</p></div>'}
+            : '<div class="no-data"><h3>' + t('Aucun résultat') + '</h3><p>' + t('Aucun lien trouvé pour ce volume.') + '</p></div>'}
     `;
 
-    // Vérifier si aMule est activé pour afficher/cacher les boutons
+    // Check whether aMule is enabled to show/hide the buttons
     checkEmuleStatus();
 }
 
-// Retour visuel temporaire sur un bouton (succès / erreur)
+// Temporary visual feedback on a button (success / error)
 function flashButton(button, text, ok, originalText) {
     button.textContent = text;
     button.classList.add(ok ? 'btn-feedback-ok' : 'btn-feedback-error');
@@ -865,20 +865,20 @@ async function copyLink(link, button) {
     try {
         await navigator.clipboard.writeText(link);
         const original = button.textContent;
-        button.textContent = 'Copié';
+        button.textContent = t('Copié');
         button.classList.add('copied');
         setTimeout(() => {
             button.textContent = original;
             button.classList.remove('copied');
         }, 2000);
     } catch (error) {
-        alert('Erreur lors de la copie: ' + error);
+        alert(t('Erreur lors de la copie:') + ' ' + error);
     }
 }
 
 async function addToEmule(link, button) {
     const originalText = button.textContent;
-    button.textContent = 'Envoi…';
+    button.textContent = t('Envoi…');
     button.disabled = true;
 
     try {
@@ -888,11 +888,11 @@ async function addToEmule(link, button) {
             body: JSON.stringify({link: link})
         });
         const data = await response.json();
-        if (!data.success) throw new Error(data.error || 'Erreur inconnue');
-        flashButton(button, 'Ajouté', true, originalText);
+        if (!data.success) throw new Error(data.error || t('Erreur inconnue'));
+        flashButton(button, t('Ajouté'), true, originalText);
     } catch (error) {
-        flashButton(button, 'Erreur', false, originalText);
-        showMessage('Erreur : ' + error.message, 'error', 6000);
+        flashButton(button, t('Erreur'), false, originalText);
+        showMessage(t('Erreur :') + ' ' + error.message, 'error', 6000);
     }
 }
 
@@ -940,7 +940,7 @@ function escapeHtml(text) {
 }
 
 /**
- * Charge et affiche les tags d'une série
+ * Loads and shows the tags of a series
  */
 async function loadAndDisplayTags(seriesId) {
     try {
@@ -962,18 +962,18 @@ async function loadAndDisplayTags(seriesId) {
             data.tags.forEach(tag => {
                 const tagElement = document.createElement('span');
                 tagElement.className = 'tag-badge';
-                // Construction DOM : le tag n'est jamais interprété comme du HTML/JS
+                // DOM building: the tag is never interpreted as HTML/JS
                 tagElement.appendChild(document.createTextNode(tag));
                 const removeBtn = document.createElement('button');
                 removeBtn.type = 'button';
                 removeBtn.textContent = '×';
-                removeBtn.title = 'Retirer ce tag';
+                removeBtn.title = t('Retirer ce tag');
                 removeBtn.addEventListener('click', (e) => removeTagFromSeries(seriesId, tag, e));
                 tagElement.appendChild(removeBtn);
                 tagsList.appendChild(tagElement);
             });
         } else {
-            tagsList.innerHTML = '<span class="tags-empty">Aucun tag</span>';
+            tagsList.innerHTML = '<span class="tags-empty">' + t('Aucun tag') + '</span>';
         }
     } catch (error) {
         console.error('Erreur lors du chargement des tags:', error);
@@ -981,32 +981,32 @@ async function loadAndDisplayTags(seriesId) {
 }
 
 /**
- * Ajoute un tag à une série
+ * Adds a tag to a series
  */
 async function addTagToSeries(seriesId) {
     const input = document.getElementById(`new-tag-input-${seriesId}`);
     const tagText = input.value.trim();
     
     if (!tagText) {
-        alert('Veuillez entrer un tag');
+        alert(t('Veuillez entrer un tag'));
         return;
     }
     
     try {
-        // Charger les tags actuels
+        // Load the current tags
         const response = await fetch(`/api/series/${seriesId}/tags`);
         const data = await response.json();
         
         let tags = data.tags || [];
         
-        // Vérifier que le tag n'existe pas déjà
+        // Check that the tag does not exist yet
         if (tags.includes(tagText)) {
-            alert('Ce tag existe déjà');
+            alert(t('Ce tag existe déjà'));
             input.value = '';
             return;
         }
         
-        // Ajouter le nouveau tag
+        // Add the new tag
         tags.push(tagText);
         
         // Sauvegarder
@@ -1021,32 +1021,32 @@ async function addTagToSeries(seriesId) {
         if (updateResponse.ok) {
             input.value = '';
             await loadAndDisplayTags(seriesId);
-            // Recharger les données de la bibliothèque pour mettre à jour les filtres
+            // Reload the library data to update the filters
             loadLibraryData();
         } else {
-            alert('Erreur lors de l\'ajout du tag');
+            alert(t('Erreur lors de l\'ajout du tag'));
         }
     } catch (error) {
         console.error('Erreur:', error);
-        alert('Erreur lors de l\'ajout du tag');
+        alert(t('Erreur lors de l\'ajout du tag'));
     }
 }
 
 /**
- * Supprime un tag d'une série
+ * Removes a tag from a series
  */
 async function removeTagFromSeries(seriesId, tag, event) {
     event.preventDefault();
     event.stopPropagation();
     
     try {
-        // Charger les tags actuels
+        // Load the current tags
         const response = await fetch(`/api/series/${seriesId}/tags`);
         const data = await response.json();
         
         let tags = data.tags || [];
         
-        // Supprimer le tag
+        // Remove the tag
         tags = tags.filter(t => t !== tag);
         
         // Sauvegarder
@@ -1060,26 +1060,26 @@ async function removeTagFromSeries(seriesId, tag, event) {
         
         if (updateResponse.ok) {
             await loadAndDisplayTags(seriesId);
-            // Recharger les données de la bibliothèque pour mettre à jour les filtres
+            // Reload the library data to update the filters
             loadLibraryData();
         } else {
-            alert('Erreur lors de la suppression du tag');
+            alert(t('Erreur lors de la suppression du tag'));
         }
     } catch (error) {
         console.error('Erreur:', error);
-        alert('Erreur lors de la suppression du tag');
+        alert(t('Erreur lors de la suppression du tag'));
     }
 }
 
 // ===== qBITTORRENT =====
-// Ajouter un torrent à qBittorrent avec la catégorie par défaut
+// Add a torrent to qBittorrent with the default category
 async function addTorrentToQbittorrent(torrentUrl, button) {
     const originalText = button.textContent;
-    button.textContent = 'Envoi…';
+    button.textContent = t('Envoi…');
     button.disabled = true;
 
     try {
-        // La catégorie par défaut est appliquée par le serveur
+        // The default category is applied by the server
         const payload = { torrent_url: torrentUrl };
 
         const response = await fetch('/api/qbittorrent/add', {
@@ -1088,11 +1088,11 @@ async function addTorrentToQbittorrent(torrentUrl, button) {
             body: JSON.stringify(payload)
         });
         const data = await response.json();
-        if (!data.success) throw new Error(data.error || 'Erreur inconnue');
-        flashButton(button, 'Ajouté', true, originalText);
+        if (!data.success) throw new Error(data.error || t('Erreur inconnue'));
+        flashButton(button, t('Ajouté'), true, originalText);
     } catch (error) {
-        flashButton(button, 'Erreur', false, originalText);
-        showMessage('Erreur : ' + error.message, 'error', 6000);
+        flashButton(button, t('Erreur'), false, originalText);
+        showMessage(t('Erreur :') + ' ' + error.message, 'error', 6000);
     }
 }
 
@@ -1119,7 +1119,7 @@ async function openRenameModal(seriesId, seriesTitle) {
         title: seriesTitle
     };
     
-    // Créer le modal de renommage s'il n'existe pas
+    // Create the rename modal if it does not exist
     let renameModal = document.getElementById('rename-modal');
     if (!renameModal) {
         renameModal = document.createElement('div');
@@ -1130,66 +1130,66 @@ async function openRenameModal(seriesId, seriesTitle) {
     
     renameModal.innerHTML = `
         <div class="modal-content rename-modal-content">
-            <button type="button" class="close-modal" onclick="closeRenameModal()" aria-label="Fermer">×</button>
+            <button type="button" class="close-modal" onclick="closeRenameModal()" aria-label="${t('Fermer')}">×</button>
             <div class="rename-modal-header">
-                <h2>Renommer les fichiers</h2>
-                <p class="rename-modal-subtitle">Série: <strong>${escapeHtml(seriesTitle)}</strong></p>
+                <h2>${t('Renommer les fichiers')}</h2>
+                <p class="rename-modal-subtitle">${t('Série:')} <strong>${escapeHtml(seriesTitle)}</strong></p>
             </div>
             
             <div class="rename-modal-body">
                 <div class="rename-section">
-                    <h3>Pattern de renommage</h3>
-                    <p class="rename-help-text">Utilisez des tags pour personnaliser les noms de fichiers:</p>
+                    <h3>${t('Pattern de renommage')}</h3>
+                    <p class="rename-help-text">${t('Utilisez des tags pour personnaliser les noms de fichiers:')}</p>
                     
                     <div class="tags-reference">
                         <div class="tag-info">
-                            <code>[T]</code> - Titre de la série
+                            <code>[T]</code> - ${t('Titre de la série')}
                         </div>
                         <div class="tag-info">
-                            <code>[V]</code> - Numéro de volume
+                            <code>[V]</code> - ${t('Numéro de volume')}
                         </div>
                         <div class="tag-info">
-                            <code>[C:départ:longueur]</code> - Compteur (Ex: [C:01:3] = 001, 002, ...)
+                            <code>[${t('C:départ:longueur')}]</code> - ${t('Compteur (Ex: [C:01:3] = 001, 002, ...)')}
                         </div>
                         <div class="tag-info">
-                            <code>[E]</code> - Extension du fichier (Ex: pdf, cbz)
+                            <code>[E]</code> - ${t('Extension du fichier (Ex: pdf, cbz)')}
                         </div>
                         <div class="tag-info">
-                            <code>[N]</code> - Nom du fichier original
+                            <code>[N]</code> - ${t('Nom du fichier original')}
                         </div>
                         <div class="tag-info">
-                            <code>[P]</code> - Numéro de partie (si applicable)
+                            <code>[P]</code> - ${t('Numéro de partie (si applicable)')}
                         </div>
                     </div>
                     
-                    <label>Exemple de patterns:</label>
+                    <label>${t('Exemple de patterns:')}</label>
                     <ul class="rename-examples">
-                        <li><code>[T] - Vol [V].[E]</code> → "Mon Manga - Vol 1.pdf"</li>
-                        <li><code>[T] [C:01:3].[E]</code> → "Mon Manga 001.pdf"</li>
-                        <li><code>[C:01:2] - [N].[E]</code> → "01 - Original Name.pdf"</li>
+                        <li><code>[T] - Vol [V].[E]</code> → "${t('Mon Manga')} - Vol 1.pdf"</li>
+                        <li><code>[T] [C:01:3].[E]</code> → "${t('Mon Manga')} 001.pdf"</li>
+                        <li><code>[C:01:2] - [N].[E]</code> → "01 - ${t('Nom original')}.pdf"</li>
                     </ul>
                     
                     <div class="form-group" style="margin: 0">
-                        <label for="rename-pattern-input">Votre pattern</label>
+                        <label for="rename-pattern-input">${t('Votre pattern')}</label>
                         <input 
                             type="text" 
                             id="rename-pattern-input" 
                             class="rename-pattern-input"
-                            placeholder="Ex: [T] - Vol [V].[E]"
+                            placeholder="${t('Ex: [T] - Vol [V].[E]')}"
                             onkeyup="updateRenamePreview()">
                     </div>
                 </div>
                 
                 <div class="rename-section">
-                    <h3>Aperçu du renommage</h3>
+                    <h3>${t('Aperçu du renommage')}</h3>
                     <div id="rename-preview-container" class="rename-preview-container">
-                        <p class="rename-preview-empty">Entrez un pattern pour voir l'aperçu du renommage</p>
+                        <p class="rename-preview-empty">${t('Entrez un pattern pour voir l\'aperçu du renommage')}</p>
                     </div>
                 </div>
                 
                 <div class="modal-actions">
-                    <button onclick="closeRenameModal()" class="btn btn-secondary">Annuler</button>
-                    <button onclick="executeRename(event)" class="btn">Appliquer le renommage</button>
+                    <button onclick="closeRenameModal()" class="btn btn-secondary">${t('Annuler')}</button>
+                    <button onclick="executeRename(event)" class="btn">${t('Appliquer le renommage')}</button>
                 </div>
             </div>
         </div>
@@ -1213,7 +1213,7 @@ async function updateRenamePreview() {
     
     if (!pattern.trim()) {
         previewContainer.innerHTML = `
-            <p class="rename-preview-empty">Entrez un pattern pour voir l'aperçu du renommage</p>
+            <p class="rename-preview-empty">${t('Entrez un pattern pour voir l\'aperçu du renommage')}</p>
         `;
         return;
     }
@@ -1221,7 +1221,7 @@ async function updateRenamePreview() {
     previewContainer.innerHTML = `
         <div class="loading" style="padding: 24px">
             <div class="spinner"></div>
-            <p>Calcul de l'aperçu...</p>
+            <p>${t('Calcul de l\'aperçu...')}</p>
         </div>
     `;
     
@@ -1238,7 +1238,7 @@ async function updateRenamePreview() {
         
         if (!response.ok) {
             const text = await response.text();
-            throw new Error(`Erreur serveur ${response.status}: ${text.substring(0, 100)}`);
+            throw new Error(t('Erreur serveur {status}: {text}', {status: response.status, text: text.substring(0, 100)}));
         }
         
         const data = await response.json();
@@ -1258,14 +1258,14 @@ async function updateRenamePreview() {
                     ${data.preview.map((item, idx) => `
                         <div class="rename-preview-item">
                             <div class="rename-preview-old">
-                                <span class="rename-preview-label">Avant:</span>
+                                <span class="rename-preview-label">${t('Avant:')}</span>
                                 <code>${escapeHtml(item.old_name)}</code>
                             </div>
                             <div class="rename-preview-arrow">→</div>
                             <div class="rename-preview-new">
-                                <span class="rename-preview-label">Après:</span>
+                                <span class="rename-preview-label">${t('Après:')}</span>
                                 <code>${escapeHtml(item.new_name)}</code>
-                                ${item.error ? `<div class="rename-preview-error">${escapeHtml(item.error)} — non renommé</div>` : ''}
+                                ${item.error ? `<div class="rename-preview-error">${t('{error} — non renommé', {error: escapeHtml(item.error)})}</div>` : ''}
                             </div>
                         </div>
                     `).join('')}
@@ -1273,13 +1273,13 @@ async function updateRenamePreview() {
             `;
         } else {
             previewContainer.innerHTML = `
-                <p class="rename-preview-empty">Aucun fichier à renommer</p>
+                <p class="rename-preview-empty">${t('Aucun fichier à renommer')}</p>
             `;
         }
     } catch (error) {
         previewContainer.innerHTML = `
             <div class="error-message">
-                Erreur : ${escapeHtml(error.message)}
+                ${t('Erreur : {message}', {message: escapeHtml(error.message)})}
             </div>
         `;
     }
@@ -1289,20 +1289,20 @@ async function executeRename(event) {
     const pattern = document.getElementById('rename-pattern-input').value;
     
     if (!pattern.trim()) {
-        alert('Veuillez entrer un pattern de renommage');
+        alert(t('Veuillez entrer un pattern de renommage'));
         return;
     }
     
-    if (!confirm('Êtes-vous sûr de vouloir renommer tous les fichiers de cette série?\n\nCette action ne peut pas être annulée.')) {
+    if (!confirm(t('Êtes-vous sûr de vouloir renommer tous les fichiers de cette série?\n\nCette action ne peut pas être annulée.'))) {
         return;
     }
     
     const btn = event.target;
     btn.disabled = true;
-    btn.textContent = 'Renommage en cours…';
+    btn.textContent = t('Renommage en cours…');
     
     try {
-        // D'abord récupérer les fichiers via l'aperçu
+        // First get the files through the preview
         const previewResponse = await fetch(`/api/series/${currentRenameSeriesId}/rename/preview`, {
             method: 'POST',
             headers: {
@@ -1315,22 +1315,22 @@ async function executeRename(event) {
         
         if (!previewResponse.ok) {
             const text = await previewResponse.text();
-            throw new Error(`Erreur serveur ${previewResponse.status}: ${text.substring(0, 200)}`);
+            throw new Error(t('Erreur serveur {status}: {text}', {status: previewResponse.status, text: text.substring(0, 200)}));
         }
         
         const previewData = await previewResponse.json();
         
         if (previewData.error) {
-            alert(`Erreur: ${previewData.error}`);
+            alert(t('Erreur: {error}', {error: previewData.error}));
             btn.disabled = false;
-            btn.textContent = 'Appliquer le renommage';
+            btn.textContent = t('Appliquer le renommage');
             return;
         }
         
-        // Extraire les noms de fichiers
+        // Extract the file names
         const filesToRename = previewData.preview.map(item => item.old_name);
         
-        // Exécuter le renommage
+        // Run the renaming
         const executeResponse = await fetch(`/api/series/${currentRenameSeriesId}/rename/execute`, {
             method: 'POST',
             headers: {
@@ -1344,42 +1344,42 @@ async function executeRename(event) {
         
         if (!executeResponse.ok) {
             const text = await executeResponse.text();
-            throw new Error(`Erreur serveur ${executeResponse.status}: ${text.substring(0, 200)}`);
+            throw new Error(t('Erreur serveur {status}: {text}', {status: executeResponse.status, text: text.substring(0, 200)}));
         }
         
         const executeData = await executeResponse.json();
         
         if (executeData.error) {
-            alert(`Erreur: ${executeData.error}`);
+            alert(t('Erreur: {error}', {error: executeData.error}));
             btn.disabled = false;
-            btn.textContent = 'Appliquer le renommage';
+            btn.textContent = t('Appliquer le renommage');
             return;
         }
         
-        // Afficher le résultat
+        // Show the result
         const successful = executeData.results.filter(r => r.success).length;
         const failed = executeData.results.filter(r => !r.success).length;
         
-        let resultMessage = `✅ Renommage terminé!\n\n${successful} fichier(s) renommé(s)`;
+        let resultMessage = '✅ ' + t('Renommage terminé!\n\n{successful} fichier(s) renommé(s)', {successful});
         if (failed > 0) {
-            resultMessage += `\n⚠️ ${failed} erreur(s)`;
+            resultMessage += '\n⚠️ ' + t('{failed} erreur(s)', {failed});
         }
         
         alert(resultMessage);
         
-        // Fermer les modals et recharger la liste des séries
+        // Close the modals and reload the series list
         closeRenameModal();
         closeModal();
         loadLibraryData();
         
     } catch (error) {
-        alert(`Erreur: ${escapeHtml(error.message)}`);
+        alert(t('Erreur: {message}', {message: escapeHtml(error.message)}));
         btn.disabled = false;
-        btn.textContent = 'Appliquer le renommage';
+        btn.textContent = t('Appliquer le renommage');
     }
 }
 
-// Fermer le modal de renommage quand on clique en dehors
+// Close the rename modal when clicking outside
 document.addEventListener('click', function(event) {
     const renameModal = document.getElementById('rename-modal');
     if (renameModal && event.target == renameModal) {
@@ -1387,7 +1387,7 @@ document.addEventListener('click', function(event) {
     }
 });
 
-// Ne charger les données que si on est sur la page de détails d'une bibliothèque
+// Only load the data when on a library's detail page
 console.log('Library ID:', libraryId);
 if (libraryId) {
     window.addEventListener('load', function() {
@@ -1395,12 +1395,12 @@ if (libraryId) {
         loadLibraryInfo();
         loadLibraryData();
         resumeLibraryTask();
-        // Lien direct vers une série (?series=ID), ex. depuis la Surveillance
+        // Direct link to a series (?series=ID), e.g. from Monitoring
         const seriesParam = parseInt(new URLSearchParams(window.location.search).get('series'));
         if (seriesParam) viewSeries(seriesParam);
     });
 }
 function safeUrl(url) {
-    // N'autorise que les liens http(s)/magnet (jamais javascript:)
+    // Only allows http(s)/magnet links (never javascript:)
     return /^(https?:\/\/|magnet:)/i.test(url || '') ? escapeHtml(url) : '#';
 }

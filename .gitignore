@@ -30,7 +30,7 @@ data/
 instance/
 .webassets-cache
 
-# Base de données et données
+# Database and data
 data/*.db
 data/*.db-shm
 data/*.db-wal
@@ -38,7 +38,7 @@ data/*.json
 data/covers/*
 !data/covers/.gitkeep
 
-# 🔐 SÉCURITÉ: Clés de chiffrement et secrets (NE PAS COMMITER!)
+# 🔐 SECURITY: encryption keys and secrets (DO NOT COMMIT!)
 data/.encryption_key
 data/.*
 data/.env

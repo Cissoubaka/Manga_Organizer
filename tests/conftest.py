@@ -1,8 +1,8 @@
 """
-Configuration commune des tests.
+Shared test configuration.
 
-Les tests tournent sur un dossier de données temporaire (DATA_DIR), jamais sur
-data/. MangaBaka est simulé (fixture fake_mangabaka) : aucun appel réseau.
+The tests run on a temporary data folder (DATA_DIR), never on
+data/. MangaBaka is simulated (fake_mangabaka fixture): no network call.
 """
 import json
 import os
@@ -14,10 +14,10 @@ import zipfile
 
 import pytest
 
-# DATA_DIR est lu à l'import de paths.py : à définir avant d'importer l'application
+# DATA_DIR is read when paths.py is imported: set it before importing the application
 DATA_DIR = tempfile.mkdtemp(prefix='manga-organizer-tests-')
 os.environ['DATA_DIR'] = DATA_DIR
-# Les tests se connectent souvent : pas de limite de requêtes
+# The tests log in often: no rate limit
 os.environ['LOGIN_RATE_LIMIT'] = '10000 per minute'
 os.environ['RATE_LIMIT_DEFAULT'] = '100000 per hour'
 
@@ -56,7 +56,7 @@ def app():
 
 
 class Client:
-    """Client de test connecté, qui envoie le jeton CSRF à chaque écriture"""
+    """Logged-in test client that sends the CSRF token on every write"""
 
     def __init__(self, flask_client):
         self.raw = flask_client
@@ -78,7 +78,7 @@ class Client:
         return self.raw.delete(url, headers=self._headers())
 
     def wait_task(self, timeout=60):
-        """Attend la fin de la tâche de fond en cours et retourne son état"""
+        """Waits for the running background task to end and returns its state"""
         deadline = time.time() + timeout
         while time.time() < deadline:
             state = self.get('/api/tasks/status').get_json()
@@ -89,9 +89,9 @@ class Client:
 
 
 def login(app, username, password):
-    """Retourne (Client, réponse de connexion)"""
+    """Returns (Client, login response)"""
     client = Client(app.test_client())
-    client.get('/auth/login')  # dépose le cookie CSRF
+    client.get('/auth/login')  # sets the CSRF cookie
     return client, client.post('/auth/login', {'username': username, 'password': password})
 
 
@@ -123,7 +123,7 @@ def db(app):
 
 
 def make_cbz(path, pages, junk=0):
-    """Archive CBZ de test : pages images + métadonnées macOS (non comptées)"""
+    """Test CBZ archive: image pages + macOS metadata (not counted)"""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with zipfile.ZipFile(path, 'w') as archive:
         for i in range(pages):
@@ -134,7 +134,7 @@ def make_cbz(path, pages, junk=0):
 
 
 def mb_series(id, title, *other_titles, type='manga', status='En cours', total_volumes=None):
-    """Série MangaBaka au format normalisé (normalize_series)"""
+    """MangaBaka series in the normalised format (normalize_series)"""
     return {
         'id': id, 'title': title, 'all_titles': [title, *other_titles],
         'url': f'https://mangabaka.org/manga/{id}', 'type': type,
@@ -146,9 +146,9 @@ def mb_series(id, title, *other_titles, type='manga', status='En cours', total_v
 
 
 class FakeMangaBaka:
-    """Remplace les appels réseau de MangaBakaClient.
+    """Replaces the network calls of MangaBakaClient.
 
-    search_results : {requête: [séries]} ; series_by_id : {id: série}
+    search_results: {query: [series]}; series_by_id: {id: series}
     """
 
     def __init__(self):
@@ -176,7 +176,7 @@ def fake_mangabaka(monkeypatch):
 
 @pytest.fixture
 def library(admin, tmp_path):
-    """Bibliothèque vide dans un dossier temporaire : (id, chemin)"""
+    """Empty library in a temporary folder: (id, path)"""
     path = tmp_path / 'library'
     path.mkdir()
     response = admin.post('/api/libraries', {'name': f'Test {tmp_path.name}', 'path': str(path)})

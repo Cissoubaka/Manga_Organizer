@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 
-{% block title %}Journal d'audit{% endblock %}
-{% block page_title %}Journal d'audit{% endblock %}
-{% block subtitle %}Connexions, gestion des comptes et actions sensibles{% endblock %}
+{% block title %}{{ _("Journal d'audit") }}{% endblock %}
+{% block page_title %}{{ _("Journal d'audit") }}{% endblock %}
+{% block subtitle %}{{ _('Connexions, gestion des comptes et actions sensibles') }}{% endblock %}
 
 {% block styles %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/audit.css') }}">
@@ -10,13 +10,13 @@
 {% endblock %}
 
 {% block header_actions %}
-<select id="days-selector" onchange="updateDashboard()" aria-label="Période">
-    <option value="1">Dernières 24 h</option>
-    <option value="7" selected>7 derniers jours</option>
-    <option value="30">30 derniers jours</option>
-    <option value="90">90 derniers jours</option>
+<select id="days-selector" onchange="updateDashboard()" aria-label="{{ _('Période') }}">
+    <option value="1">{{ _('Dernières 24 h') }}</option>
+    <option value="7" selected>{{ _('7 derniers jours') }}</option>
+    <option value="30">{{ _('30 derniers jours') }}</option>
+    <option value="90">{{ _('90 derniers jours') }}</option>
 </select>
-<button onclick="refreshDashboard()" class="btn btn-secondary">{{ icon('refresh') }}<span>Actualiser</span></button>
+<button onclick="refreshDashboard()" class="btn btn-secondary">{{ icon('refresh') }}<span>{{ _('Actualiser') }}</span></button>
 {% endblock %}
 
 {% block content %}
@@ -26,72 +26,72 @@
 <div class="stats audit-stats">
     <div class="stat-card">
         <div class="stat-value" id="stat-total-events">–</div>
-        <div class="stat-label">Événements</div>
+        <div class="stat-label">{{ _('Événements') }}</div>
     </div>
     <div class="stat-card stat-danger">
         <div class="stat-value" id="stat-failed-logins">–</div>
-        <div class="stat-label">Connexions échouées</div>
+        <div class="stat-label">{{ _('Connexions échouées') }}</div>
     </div>
     <div class="stat-card">
         <div class="stat-value" id="stat-users">–</div>
-        <div class="stat-label">Utilisateurs</div>
+        <div class="stat-label">{{ _('Utilisateurs') }}</div>
     </div>
     <div class="stat-card">
         <div class="stat-value" id="stat-ips">–</div>
-        <div class="stat-label">Adresses IP</div>
+        <div class="stat-label">{{ _('Adresses IP') }}</div>
     </div>
     <div class="stat-card">
         <div class="stat-value" id="stat-user-creates">–</div>
-        <div class="stat-label">Comptes créés</div>
+        <div class="stat-label">{{ _('Comptes créés') }}</div>
     </div>
     <div class="stat-card">
         <div class="stat-value" id="stat-user-deletes">–</div>
-        <div class="stat-label">Comptes supprimés</div>
+        <div class="stat-label">{{ _('Comptes supprimés') }}</div>
     </div>
 </div>
 
 <div class="charts-grid">
     <div class="card chart-card">
-        <h3>Activité</h3>
+        <h3>{{ _('Activité') }}</h3>
         <div class="chart-box"><canvas id="activity-trend-chart"></canvas></div>
     </div>
     <div class="card chart-card">
-        <h3>Connexions échouées</h3>
+        <h3>{{ _('Connexions échouées') }}</h3>
         <div class="chart-box"><canvas id="failed-login-chart"></canvas></div>
     </div>
     <div class="card chart-card">
-        <h3>Répartition des actions</h3>
+        <h3>{{ _('Répartition des actions') }}</h3>
         <div class="chart-box"><canvas id="action-distribution-chart"></canvas></div>
     </div>
     <div class="card chart-card">
-        <h3>Utilisateurs les plus actifs</h3>
+        <h3>{{ _('Utilisateurs les plus actifs') }}</h3>
         <div class="chart-box"><canvas id="user-activity-chart"></canvas></div>
     </div>
 </div>
 
 <div class="audit-columns">
     <section>
-        <div class="section-heading"><h2>Activité récente</h2></div>
+        <div class="section-heading"><h2>{{ _('Activité récente') }}</h2></div>
         <div class="card card-flush">
             <table id="activity-table" class="table">
                 <thead>
-                    <tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>IP</th><th>Niveau</th></tr>
+                    <tr><th>{{ _('Date') }}</th><th>{{ _('Utilisateur') }}</th><th>{{ _('Action') }}</th><th>IP</th><th>{{ _('Niveau') }}</th></tr>
                 </thead>
                 <tbody id="activity-body">
-                    <tr><td colspan="5" class="no-data">Chargement…</td></tr>
+                    <tr><td colspan="5" class="no-data">{{ _('Chargement…') }}</td></tr>
                 </tbody>
             </table>
         </div>
     </section>
     <section>
-        <div class="section-heading"><h2>Par adresse IP</h2></div>
+        <div class="section-heading"><h2>{{ _('Par adresse IP') }}</h2></div>
         <div class="card card-flush">
             <table id="ip-stats-table" class="table">
                 <thead>
-                    <tr><th>Adresse IP</th><th class="num">Événements</th><th>Part</th></tr>
+                    <tr><th>{{ _('Adresse IP') }}</th><th class="num">{{ _('Événements') }}</th><th>{{ _('Part') }}</th></tr>
                 </thead>
                 <tbody id="ip-stats-body">
-                    <tr><td colspan="3" class="no-data">Chargement…</td></tr>
+                    <tr><td colspan="3" class="no-data">{{ _('Chargement…') }}</td></tr>
                 </tbody>
             </table>
         </div>

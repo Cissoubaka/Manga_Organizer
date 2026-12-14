@@ -1,5 +1,5 @@
-"""MangaBaka : correspondance des titres, enrichissement, association par lien
-et mise à jour des séries en cours (API simulée, aucun appel réseau)"""
+"""MangaBaka: title matching, enrichment, linking by URL
+and update of the ongoing series (simulated API, no network call)"""
 import pytest
 
 from conftest import mb_series
@@ -12,9 +12,9 @@ from conftest import mb_series
     ('Shaman King - Star Edition', ['Shaman King - Star Edition', 'Shaman King']),
     ('Whistle! VO', ['Whistle! VO', 'Whistle!']),
     ('Sky-High Survival (Miura-Oba)', ['Sky-High Survival (Miura-Oba)', 'Sky-High Survival']),
-    # « Final Edition » est une suite, pas une mention d'édition
+    # "Final Edition" is a sequel, not an edition mention
     ('Saint Seiya Final Edition', ['Saint Seiya Final Edition', 'Saint Seiya Final']),
-    # Variante trop courte une fois simplifiée : ignorée
+    # Variant too short once simplified: ignored
     ('And (&)', ['And (&)']),
 ])
 def test_variantes_de_titre(title, expected):
@@ -43,7 +43,7 @@ def test_titres_equivalents(a, b):
     ("Le Cauchemar d'Innsmouth", "Les Chefs-d'œuvre de Lovecraft - Le Cauchemar d'Innsmouth", True),
     ('Shine - Smile Down the Runway', 'Shine', False),            # trop court
     ('Secret Desire Stories', 'Secret Desire Stories 2', False),  # suite
-    ('Dragon Ball', 'Dragon Ball Z', False),                      # autre œuvre
+    ('Dragon Ball', 'Dragon Ball Z', False),                      # another work
     ('Fairy Tail - La Grande Aventure de Happy', 'Fairy Tail', False),  # spin-off
     ('Naruto - Sasuke Retsuden', 'Naruto', False),
 ])
@@ -74,8 +74,8 @@ def test_manga_prefere_au_roman(fake_mangabaka):
 @pytest.mark.parametrize('title, result', [
     ('Code Breaker', 'CØDE:BREAKER'),
     ('Kasane - La voleuse de visage', 'Kasane - La Voleuse de visages'),  # quasi identique
-    ('Complement Affectif', 'Complément affectif (French)'),              # parenthèse côté MangaBaka
-    ('Crows Zero II', 'Crows Zero II: Suzuran × Housen'),                 # titre prolongé
+    ('Complement Affectif', 'Complément affectif (French)'),              # parenthesis on the MangaBaka side
+    ('Crows Zero II', 'Crows Zero II: Suzuran × Housen'),                 # extended title
 ])
 def test_correspondances_trouvees(fake_mangabaka, title, result):
     assert best(fake_mangabaka, title, [mb_series(1, result)]) == result
@@ -89,7 +89,7 @@ def test_correspondances_trouvees(fake_mangabaka, title, result):
 ])
 def test_mauvaises_correspondances_refusees(fake_mangabaka, title, result):
     assert best(fake_mangabaka, title, [mb_series(1, result)]) is None
-    # Recherche manuelle (exact=False) : premier résultat, l'utilisateur vérifie
+    # Manual search (exact=False): first result, the user checks
     assert best(fake_mangabaka, title, [mb_series(1, result)], exact=False) == result
 
 
@@ -132,15 +132,15 @@ def test_series_introuvables_memorisees(admin, library, add_series, db, fake_man
     listed = {s['title']: s for s in admin.get(f'/api/library/{lib_id}/series').get_json()}
     assert listed['Introuvable']['mangabaka_not_found'] is True
 
-    # Passage suivant : la série introuvable n'est pas recherchée à nouveau
+    # Next pass: the series not found is not searched again
     data = admin.post(f'/api/library/{lib_id}/enrich').get_json()
     assert not data.get('started') and data['skipped_not_found'] == 1
 
-    # ... sauf sur demande
+    # ... unless requested
     assert admin.post(f'/api/library/{lib_id}/enrich', {'retry_not_found': True}).status_code == 202
     admin.wait_task()
 
-    # ... ou après 30 jours
+    # ... or after 30 days
     db.execute("UPDATE series SET mangabaka_not_found_at = datetime('now', '-31 days') WHERE id = ?", (missing,))
     db.commit()
     assert admin.post(f'/api/library/{lib_id}/enrich').status_code == 202
@@ -158,7 +158,7 @@ def test_association_par_lien(admin, add_series, db, fake_mangabaka):
     assert column(db, series_id, 'mangabaka_not_found_at') is None
 
     invalid = admin.post(f'/api/mangabaka/enrich/{series_id}', {'search_by': 'url', 'value': "n'importe quoi"})
-    assert invalid.status_code == 400 and 'invalide' in invalid.get_json()['error']
+    assert invalid.status_code == 400 and 'Invalid' in invalid.get_json()['error']
     unknown = admin.post(f'/api/mangabaka/enrich/{series_id}', {'search_by': 'url', 'value': '999999'})
     assert unknown.status_code == 404
 
@@ -172,7 +172,7 @@ def test_mise_a_jour_des_series_en_cours(admin, add_series, db, fake_mangabaka):
     add_series('Récente', mangabaka_id=377, mangabaka_status='En cours',
                mangabaka_updated_at=db.execute("SELECT datetime('now', '-1 days')").fetchone()[0])
 
-    # Seule la série en cours aux infos anciennes est concernée
+    # Only the ongoing series with old info is concerned
     assert admin.get('/api/mangabaka/refresh').get_json()['pending'] == 1
     assert admin.post('/api/mangabaka/refresh').status_code == 202
     result = admin.wait_task()['result']

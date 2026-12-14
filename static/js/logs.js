@@ -1,4 +1,4 @@
-// Page Logs : lecture du journal technique, filtres et suivi en direct
+// Logs page: reading the technical log, filters and live follow
 
 const LOGS_LIMIT = 500;
 const LOGS_MAX_DISPLAYED = 2000;
@@ -9,7 +9,7 @@ const logsState = {
     logger: '',
     query: '',
     live: true,
-    entries: [],        // du plus récent au plus ancien
+    entries: [],        // from newest to oldest
     lastTime: null,
     requestId: 0,
     timer: null,
@@ -30,7 +30,7 @@ function logLevelBadge(level) {
         CRITICAL: 'badge-danger', ERROR: 'badge-danger', WARNING: 'badge-warning',
         INFO: 'badge-info', DEBUG: 'badge-debug'
     }[level] || 'badge-info';
-    const label = { CRITICAL: 'CRITIQUE', ERROR: 'ERREUR', WARNING: 'ALERTE', INFO: 'INFO', DEBUG: 'DÉTAIL' }[level] || level;
+    const label = { CRITICAL: t('CRITIQUE'), ERROR: t('ERREUR'), WARNING: t('ALERTE'), INFO: 'INFO', DEBUG: t('DÉTAIL') }[level] || level;
     return `<span class="badge ${cls}">${escapeHtml(label)}</span>`;
 }
 
@@ -43,7 +43,7 @@ function logEntryHtml(entry, isNew = false) {
         <span class="log-time" title="${escapeHtml(entry.time)}">${escapeHtml(formatLogTime(entry.time))}</span>
         <span class="log-level">${logLevelBadge(entry.level)}</span>
         <span class="log-logger" title="${escapeHtml(entry.logger)}">${escapeHtml(shortLogger(entry.logger))}</span>
-        <span class="log-message">${escapeHtml(entry.message)}${hasDetails ? '<span class="log-more">▸ détails</span>' : ''}</span>
+        <span class="log-message">${escapeHtml(entry.message)}${hasDetails ? '<span class="log-more">▸ ' + t('détails') + '</span>' : ''}</span>
         ${hasDetails ? `<pre class="log-details" hidden>${escapeHtml(entry.details)}</pre>` : ''}
     </div>`;
 }
@@ -62,7 +62,7 @@ function updateLevelPill(level) {
     const pill = document.getElementById('level-pill');
     if (!pill || !level) return;
     const detailed = level === 'DEBUG';
-    pill.textContent = 'Niveau : ' + (detailed ? 'détaillé' : 'normal');
+    pill.textContent = detailed ? t('Niveau : détaillé') : t('Niveau : normal');
     pill.classList.toggle('debug', detailed);
 }
 
@@ -75,10 +75,10 @@ function formatSize(bytes) {
 function updateLogsStatus(extra) {
     const status = document.getElementById('logs-status');
     const count = logsState.entries.length;
-    const parts = [`${count} entrée${count > 1 ? 's' : ''} affichée${count > 1 ? 's' : ''}`];
-    if (count >= LOGS_LIMIT && !logsState.live) parts.push(`les ${LOGS_LIMIT} plus récentes`);
+    const parts = [count > 1 ? t('{count} entrées affichées', {count}) : t('{count} entrée affichée', {count})];
+    if (count >= LOGS_LIMIT && !logsState.live) parts.push(t('les {LOGS_LIMIT} plus récentes', {LOGS_LIMIT}));
     if (extra) parts.push(extra);
-    parts.push('mis à jour à ' + new Date().toLocaleTimeString('fr-FR'));
+    parts.push(t('mis à jour à {time}', {time: new Date().toLocaleTimeString(uiLocale())}));
     status.textContent = parts.join(' · ');
 }
 
@@ -86,7 +86,7 @@ function renderAllLogs() {
     const list = document.getElementById('log-list');
     if (!logsState.entries.length) {
         const filtered = logsState.levels || logsState.logger || logsState.query;
-        list.innerHTML = `<div class="no-data">${filtered ? 'Aucune entrée ne correspond aux filtres' : 'Le journal est vide'}</div>`;
+        list.innerHTML = `<div class="no-data">${filtered ? t('Aucune entrée ne correspond aux filtres') : t('Le journal est vide')}</div>`;
         return;
     }
     list.innerHTML = logsState.entries.map(entry => logEntryHtml(entry)).join('');
@@ -96,12 +96,12 @@ function populateLoggerFilter(loggers) {
     const select = document.getElementById('logger-filter');
     const current = select.value;
     const options = new Set(loggers);
-    // Regroupements utiles (ex. « library » pour tous les modules de la bibliothèque)
+    // Useful groupings (e.g. "library" for every module of the library)
     loggers.forEach(name => {
         const m = /^blueprints\.([^.]+)\./.exec(name);
         if (m) options.add(`blueprints.${m[1]}`);
     });
-    select.innerHTML = '<option value="">Tous les modules</option>' + [...options].sort().map(name =>
+    select.innerHTML = '<option value="">' + t('Tous les modules') + '</option>' + [...options].sort().map(name =>
         `<option value="${escapeHtml(name)}">${escapeHtml(shortLogger(name))}</option>`).join('');
     select.value = options.has(current) ? current : '';
 }
@@ -111,17 +111,17 @@ async function loadLogs(withMeta = false) {
     try {
         const response = await fetch('/api/logs?' + logsQueryString(withMeta ? { meta: 1 } : {}));
         const data = await response.json();
-        if (requestId !== logsState.requestId) return;   // réponse dépassée
-        if (!data.success) throw new Error(data.error || 'Erreur');
+        if (requestId !== logsState.requestId) return;   // outdated response
+        if (!data.success) throw new Error(data.error || t('Erreur'));
         logsState.entries = data.entries.reverse();
         logsState.lastTime = logsState.entries.length ? logsState.entries[0].time : logsState.lastTime;
         updateLevelPill(data.level);
         if (data.loggers) populateLoggerFilter(data.loggers);
         renderAllLogs();
-        updateLogsStatus(data.size !== undefined ? 'journal : ' + formatSize(data.size) : '');
+        updateLogsStatus(data.size !== undefined ? t('journal : {size}', {size: formatSize(data.size)}) : '');
     } catch (error) {
         document.getElementById('log-list').innerHTML =
-            `<div class="no-data">Impossible de lire le journal : ${escapeHtml(error.message)}</div>`;
+            `<div class="no-data">${t('Impossible de lire le journal : {message}', {message: escapeHtml(error.message)})}</div>`;
     }
 }
 
@@ -140,7 +140,7 @@ async function pollLogs() {
         const list = document.getElementById('log-list');
         if (!logsState.entries.length) list.innerHTML = '';
 
-        // Garder la lecture en place si l'utilisateur a fait défiler la page
+        // Keep the reading position if the user scrolled the page
         const scrolledBefore = window.scrollY;
         const heightBefore = document.documentElement.scrollHeight;
         list.insertAdjacentHTML('afterbegin', fresh.map(entry => logEntryHtml(entry, true)).join(''));
@@ -156,7 +156,7 @@ async function pollLogs() {
         }
         updateLogsStatus();
     } catch (error) {
-        // Serveur momentanément injoignable : nouvel essai au prochain tour
+        // Server briefly unreachable: retry on the next round
     }
 }
 
@@ -197,13 +197,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (logsState.live) pollLogs();
     });
 
-    // Afficher / masquer la trace d'une entrée
+    // Show / hide the traceback of an entry
     document.getElementById('log-list').addEventListener('click', event => {
         const entry = event.target.closest('.log-entry.has-details');
         if (!entry || window.getSelection().toString()) return;
         const details = entry.querySelector('.log-details');
         details.hidden = !details.hidden;
-        entry.querySelector('.log-more').textContent = details.hidden ? '▸ détails' : '▾ détails';
+        entry.querySelector('.log-more').textContent = details.hidden ? '▸ ' + t('détails') : '▾ ' + t('détails');
     });
 
     loadLogs(true);

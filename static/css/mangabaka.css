@@ -26,7 +26,7 @@
 }
 .or-divider::before, .or-divider::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
 
-/* ----- Résultats de recherche ----- */
+/* ----- Search results ----- */
 .mb-results { min-height: 320px; }
 .mb-results-empty { padding: 60px 20px; text-align: center; font-size: 0.9rem; }
 .mb-results:has(#enrich-result:not(:empty)) .mb-results-empty,
@@ -63,7 +63,7 @@
 .result-url { font-size: 0.84rem; color: var(--text-muted); }
 .result-meta { font-size: 0.8rem; color: var(--text-faint); }
 
-/* ----- Série associée ----- */
+/* ----- Linked series ----- */
 .enriched-card { display: flex; gap: 22px; align-items: flex-start; }
 .enriched-card img {
     width: 150px;
@@ -76,7 +76,7 @@
 .enriched-body { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .enriched-body h3 { font-size: 1.3rem; }
 
-/* ----- Par lot ----- */
+/* ----- Batch ----- */
 .series-select-list {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));

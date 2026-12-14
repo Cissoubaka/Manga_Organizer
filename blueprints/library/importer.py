@@ -1,10 +1,10 @@
 """
-Import de fichiers vers les bibliothèques (manuel et automatique).
+Import of files into the libraries (manual and automatic).
 
-Une seule implémentation partagée par /api/import/execute et par le
-scheduler d'import automatique. Tout ce qui touche au disque est validé
-côté serveur : le client ne fournit que le fichier source et la série
-visée, les chemins de destination sont reconstruits depuis la base.
+A single implementation shared by /api/import/execute and by the
+automatic import scheduler. Everything touching the disk is validated
+on the server side: the client only provides the source file and the
+target series, destination paths are rebuilt from the database.
 """
 import os
 import shutil
@@ -18,6 +18,7 @@ import database
 from security_utils import is_within, is_safe_component
 from .scanner import LibraryScanner, SUPPORTED_EXTENSIONS
 import logging
+from i18n import _
 
 logger = logging.getLogger(__name__)
 
@@ -28,15 +29,15 @@ UNDO_DIR_PREFIX = '_undo_'
 
 
 def is_special_dir(name):
-    """Dossiers de service du répertoire d'import (jamais scannés ni nettoyés)"""
+    """Service folders of the import folder (never scanned or cleaned)"""
     return name in (OLD_FILES_DIR, DOUBLONS_DIR) or name.startswith(UNDO_DIR_PREFIX)
 
 
 def list_import_files(import_path, min_age_seconds=0):
-    """Liste les fichiers importables d'un répertoire d'import.
+    """Lists the importable files of an import folder.
 
-    min_age_seconds : ignore les fichiers modifiés trop récemment
-    (téléchargement probablement encore en cours).
+    min_age_seconds: skips files modified too recently
+    (download probably still in progress).
     """
     now = time.time()
     files_found = []
@@ -63,9 +64,9 @@ def list_import_files(import_path, min_age_seconds=0):
 
 
 def cleanup_empty_directories(base_path):
-    """Supprime les répertoires vides sous base_path (hors dossiers de service).
+    """Deletes the empty folders under base_path (except service folders).
 
-    Retourne le nombre de répertoires supprimés.
+    Returns the number of deleted folders.
     """
     if not os.path.isdir(base_path):
         return 0
@@ -88,7 +89,7 @@ def cleanup_empty_directories(base_path):
 
 
 def unique_path(directory, filename):
-    """Chemin libre dans directory pour filename (suffixe horodaté/numéroté si besoin)"""
+    """Free path in directory for filename (timestamp/number suffix if needed)"""
     target = os.path.join(directory, filename)
     if not os.path.exists(target):
         return target
@@ -103,7 +104,7 @@ def unique_path(directory, filename):
 
 
 class ImportFailure(Exception):
-    """Erreur de validation d'un fichier à importer (message affiché à l'utilisateur)"""
+    """Validation error of a file to import (message shown to the user)"""
 
 
 def _as_int(value):
@@ -114,19 +115,19 @@ def _as_int(value):
 
 
 def _resolve_destination(cursor, destination):
-    """Valide la destination envoyée et la reconstruit depuis la base.
+    """Validates the destination sent and rebuilds it from the database.
 
-    Retourne (series_id ou None, series_title, library_id, target_dir).
-    series_id est None si la série doit être créée.
+    Returns (series_id or None, series_title, library_id, target_dir).
+    series_id is None if the series must be created.
     """
     if not isinstance(destination, dict):
-        raise ImportFailure('Pas de destination définie')
+        raise ImportFailure(_('Pas de destination définie'))
 
     library_id = _as_int(destination.get('library_id'))
     cursor.execute('SELECT path FROM libraries WHERE id = ?', (library_id,))
     row = cursor.fetchone()
     if not row or not row[0]:
-        raise ImportFailure('Bibliothèque introuvable')
+        raise ImportFailure(_('Bibliothèque introuvable'))
     library_path = row[0]
 
     series_id = _as_int(destination.get('series_id'))
@@ -134,31 +135,31 @@ def _resolve_destination(cursor, destination):
         cursor.execute('SELECT library_id, title FROM series WHERE id = ?', (series_id,))
         row = cursor.fetchone()
         if not row:
-            raise ImportFailure('Série introuvable')
+            raise ImportFailure(_('Série introuvable'))
         if row[0] != library_id:
-            raise ImportFailure("La série n'appartient pas à cette bibliothèque")
+            raise ImportFailure(_("La série n'appartient pas à cette bibliothèque"))
         series_title = row[1]
     else:
         series_title = (destination.get('series_title') or '').strip()
         if not is_safe_component(series_title):
-            raise ImportFailure('Nom de série invalide')
-        # Plusieurs fichiers d'une même nouvelle série : ne créer qu'une seule ligne
+            raise ImportFailure(_('Nom de série invalide'))
+        # Several files of the same new series: create a single row only
         cursor.execute('SELECT id, title FROM series WHERE library_id = ? AND title = ?',
                        (library_id, series_title))
         row = cursor.fetchone()
         series_id = row[0] if row else None
 
     if not is_safe_component(series_title):
-        raise ImportFailure('Nom de série invalide')
+        raise ImportFailure(_('Nom de série invalide'))
     target_dir = os.path.join(library_path, series_title)
     if not is_within(target_dir, library_path):
-        raise ImportFailure('Destination hors de la bibliothèque')
+        raise ImportFailure(_('Destination hors de la bibliothèque'))
 
     return series_id, series_title, library_id, target_dir
 
 
 def _find_existing_volume(cursor, series_id, parsed):
-    """Volume déjà présent pour le même numéro (et la même partie)"""
+    """Volume already present for the same number (and the same part)"""
     if series_id is None or parsed.get('volume') is None:
         return None
     cursor.execute('''
@@ -192,26 +193,26 @@ def _insert_volume(cursor, series_id, parsed, target_path, file_size, page_count
 
 
 def _import_one(db_path, scanner, file_data, import_base, old_files_dir, doublons_dir):
-    """Importe un fichier. Retourne l'enregistrement d'historique.
+    """Imports a file. Returns the history record.
 
-    Les déplacements effectués sont annulés si une étape suivante échoue,
-    pour ne jamais laisser un fichier déplacé sans ligne en base.
+    Moves already done are rolled back if a later step fails,
+    so that a moved file never ends up without a database row.
     """
     if not isinstance(file_data, dict):
-        raise ImportFailure('Entrée invalide')
+        raise ImportFailure(_('Entrée invalide'))
 
     source_path = file_data.get('filepath') or ''
     if not is_within(source_path, import_base) or not os.path.isfile(source_path):
-        raise ImportFailure("Fichier source introuvable dans le répertoire d'import")
+        raise ImportFailure(_("Fichier source introuvable dans le répertoire d'import"))
     filename = os.path.basename(source_path)
     if os.path.splitext(filename)[1].lower() not in SUPPORTED_EXTENSIONS:
-        raise ImportFailure('Extension non supportée')
+        raise ImportFailure(_('Extension non supportée'))
 
-    # Métadonnées recalculées côté serveur (on ne fait pas confiance au client)
+    # Metadata recomputed on the server side (the client is not trusted)
     parsed = LibraryScanner.parse_filename(filename)
     source_size = os.path.getsize(source_path)
 
-    moves = []  # (from, to) déjà effectués, pour revenir en arrière en cas d'échec
+    moves = []  # (from, to) already done, to roll back on failure
 
     def move(src, dst):
         shutil.move(src, dst)
@@ -236,11 +237,11 @@ def _import_one(db_path, scanner, file_data, import_base, old_files_dir, doublon
         existing = _find_existing_volume(cursor, series_id, parsed)
 
         if existing and source_size <= existing['file_size']:
-            # Doublon pas plus gros que l'existant : mis de côté
+            # Duplicate not bigger than the existing file: set aside
             doublon_path = unique_path(doublons_dir, filename)
             move(source_path, doublon_path)
             record.update(action='skipped', destination_path=doublon_path, series_id=series_id,
-                          message=f"Volume déjà présent ({existing['file_size']} octets)")
+                          message=_('Volume déjà présent ({file_size} octets)', file_size=existing['file_size']))
             return record
 
         os.makedirs(target_dir, exist_ok=True)
@@ -283,15 +284,15 @@ def _import_one(db_path, scanner, file_data, import_base, old_files_dir, doublon
 
 
 def run_import(files_to_import, import_base_path, operation_type='manual_import'):
-    """Importe une liste de fichiers et journalise l'opération.
+    """Imports a list of files and logs the operation.
 
-    files_to_import : [{'filepath': ..., 'destination': {library_id, series_id?,
+    files_to_import: [{'filepath': ..., 'destination': {library_id, series_id?,
     series_title, is_new_series}}, ...]
     """
     from .import_history import log_import_operation, log_import_file, update_import_operation
 
     if not import_base_path or not os.path.isdir(import_base_path):
-        raise ImportFailure("Répertoire d'import invalide ou inexistant")
+        raise ImportFailure(_("Répertoire d'import invalide ou inexistant"))
 
     db_path = current_app.config['DATABASE']
     scanner = LibraryScanner(db_path)

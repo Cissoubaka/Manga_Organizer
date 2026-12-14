@@ -1,15 +1,15 @@
 """
-Connexions SQLite de l'application.
+SQLite connections of the application.
 
-Toujours passer par connect() : SQLite n'applique les clés étrangères (et donc
-les ON DELETE CASCADE) que si PRAGMA foreign_keys est activé sur CHAQUE
-connexion. Sans cela, supprimer une bibliothèque laisse ses séries orphelines.
+Always go through connect(): SQLite only enforces foreign keys (and therefore
+ON DELETE CASCADE) if PRAGMA foreign_keys is enabled on EACH
+connection. Without it, deleting a library leaves its series orphaned.
 """
 import sqlite3
 
 
 def connect(db_path, timeout=30.0, row_factory=False, **kwargs):
-    """Ouvre une connexion avec les clés étrangères activées"""
+    """Opens a connection with foreign keys enabled"""
     kwargs.setdefault('check_same_thread', False)
     conn = sqlite3.connect(db_path, timeout=timeout, **kwargs)
     conn.execute('PRAGMA foreign_keys = ON')
@@ -19,9 +19,9 @@ def connect(db_path, timeout=30.0, row_factory=False, **kwargs):
 
 
 def purge_orphans(conn):
-    """Supprime les lignes orphelines laissées quand les cascades ne marchaient pas.
+    """Deletes the orphan rows left when the cascades did not work.
 
-    Retourne {table: nombre de lignes supprimées}.
+    Returns {table: number of deleted rows}.
     """
     statements = {
         'series': 'DELETE FROM series WHERE library_id IS NULL '

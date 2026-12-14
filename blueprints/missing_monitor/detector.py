@@ -1,5 +1,5 @@
 """
-Détecteur de volumes manquants
+Missing volume detector
 """
 import sqlite3
 import database
@@ -12,12 +12,12 @@ logger = logging.getLogger(__name__)
 
 
 def volumes_to_search(missing_volumes, max_owned, mangabaka_total, is_oneshot=False):
-    """Volumes à rechercher pour une série surveillée.
+    """Volumes to search for a monitored series.
 
-    Les trous entre les volumes possédés (missing_volumes, calculés au scan)
-    plus les volumes au-delà du dernier possédé jusqu'au total MangaBaka :
-    sans cela une série vide, ou dont il manque les derniers tomes, n'aurait
-    rien à rechercher.
+    The gaps between owned volumes (missing_volumes, computed by the scan)
+    plus the volumes beyond the last owned one up to the MangaBaka total:
+    without this an empty series, or one missing its last volumes, would
+    have nothing to search.
     """
     if isinstance(missing_volumes, str):
         try:
@@ -36,16 +36,16 @@ def volumes_to_search(missing_volumes, max_owned, mangabaka_total, is_oneshot=Fa
 
 
 class MissingVolumeDetector:
-    """Détecte les volumes manquants dans les séries suivies"""
+    """Detects the missing volumes in the monitored series"""
     
     def __init__(self, db_path=None):
         self.db_path = db_path or current_app.config['DATABASE']
     
     def get_monitored_series(self) -> List[Dict]:
-        """Récupère toutes les séries en surveillance avec volumes manquants
-        
+        """Gets every monitored series with missing volumes
+
         Returns:
-            Liste des séries avec volumes manquants
+            List of the series with missing volumes
         """
         conn = database.connect(self.db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
@@ -100,16 +100,16 @@ class MissingVolumeDetector:
         return series_list
     
     def get_series_for_new_volume_check(self) -> List[Dict]:
-        """Récupère les séries en surveillance pour vérifier les nouveaux volumes
-        
+        """Gets the monitored series to check for new volumes
+
         Returns:
-            Liste des séries avec leurs infos actuelles (pas seulement les volumes manquants)
+            List of the series with their current info (not only the missing volumes)
         """
         conn = database.connect(self.db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
         
-        # Récupérer TOUTES les séries en surveillance (pas seulement celles avec volumes manquants)
+        # Get ALL the monitored series (not only those with missing volumes)
         cursor.execute('''
             SELECT 
                 s.id,
@@ -150,42 +150,42 @@ class MissingVolumeDetector:
         return series_list
     
     def get_series_by_status(self, status: str) -> List[Dict]:
-        """Récupère les séries filtrées par statut
-        
+        """Gets the series filtered by status
+
         Args:
-            status: 'incomplete', 'missing', 'incomplete_missing' ou 'all'
-            
+            status: 'incomplete', 'missing', 'incomplete_missing' or 'all'
+
         Returns:
-            Liste des séries correspondantes
+            List of the matching series
         """
         series = self.get_monitored_series()
         
         if status == 'incomplete':
-            # Série incomplète: volumes manquants + pas terminée sur MangaBaka
+            # Incomplete series: missing volumes + not finished on MangaBaka
             return [s for s in series 
                    if s['mangabaka_status'] and 
                    not s['mangabaka_status'].lower().startswith('termin')]
         
         elif status == 'missing':
-            # Série avec "volumes manquants": terminée sur MangaBaka + volumes manquants
+            # Series with "missing volumes": finished on MangaBaka + missing volumes
             return [s for s in series 
                    if s['mangabaka_status'] and 
                    s['mangabaka_status'].lower().startswith('termin')]
         
         elif status == 'incomplete_missing':
-            # Les deux
+            # Both
             return series
         
         return series
     
     def get_search_queries(self, series: Dict) -> List[str]:
-        """Génère les requêtes de recherche pour une série
-        
+        """Generates the search queries for a series
+
         Args:
-            series: Données de la série
-            
+            series: Series data
+
         Returns:
-            Liste de requêtes de recherche (ex: "Manga Title vol 1 scan")
+            List of search queries (e.g. "Manga Title vol 1 scan")
         """
         queries = []
         title = series['title'].strip()
@@ -201,14 +201,14 @@ class MissingVolumeDetector:
         return queries
     
     def create_monitor_entry(self, series_id: int, config_data: Dict = None) -> bool:
-        """Crée une entrée de surveillance pour une série
-        
+        """Creates a monitoring entry for a series
+
         Args:
-            series_id: ID de la série
-            config_data: Configuration optionnelle (sources, auto_download, etc.)
-            
+            series_id: ID of the series
+            config_data: Optional settings (sources, auto_download, etc.)
+
         Returns:
-            True si succès
+            True on success
         """
         if config_data is None:
             config_data = {}
@@ -217,11 +217,11 @@ class MissingVolumeDetector:
         cursor = conn.cursor()
         
         try:
-            # Vérifier si une entrée existe déjà
+            # Check whether an entry already exists
             cursor.execute('SELECT id FROM missing_volume_monitor WHERE series_id = ?', (series_id,))
             if cursor.fetchone():
                 conn.close()
-                return True  # Déjà existante
+                return True  # Already exists
             
             enabled = config_data.get('enabled', True)
             search_sources = json.dumps(config_data.get('search_sources', 
@@ -243,13 +243,13 @@ class MissingVolumeDetector:
             return False
     
     def update_last_checked(self, monitor_id: int) -> bool:
-        """Met à jour le timestamp de dernière vérification
-        
+        """Updates the last check timestamp
+
         Args:
-            monitor_id: ID du monitor
-            
+            monitor_id: ID of the monitor
+
         Returns:
-            True si succès
+            True on success
         """
         if not monitor_id:
             return False
@@ -273,11 +273,11 @@ class MissingVolumeDetector:
             return False
     
     def get_monitored_series_count(self) -> int:
-        """Compte le nombre de séries en surveillance"""
+        """Counts the monitored series"""
         series = self.get_monitored_series()
         return len(series)
     
     def get_total_missing_volumes(self) -> int:
-        """Compte le nombre total de volumes manquants"""
+        """Counts the total number of missing volumes"""
         series = self.get_monitored_series()
         return sum(len(s['missing_volumes']) for s in series)

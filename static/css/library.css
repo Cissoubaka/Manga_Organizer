@@ -1,8 +1,8 @@
 /* ==========================================================================
-   Bibliothèques (accueil) et contenu d'une bibliothèque
+   Libraries (home) and content of a library
    ========================================================================== */
 
-/* ----- Accueil : cartes de bibliothèques ----- */
+/* ----- Home: library cards ----- */
 .libraries-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -97,7 +97,7 @@
 .search-hit-title { font-weight: 600; font-size: 0.9rem; }
 .search-hit-meta { font-size: 0.8rem; color: var(--text-muted); }
 
-/* ----- Bibliothèque : barre de filtres ----- */
+/* ----- Library: filter bar ----- */
 .library-toolbar {
     display: flex;
     align-items: center;
@@ -109,7 +109,7 @@
 .library-toolbar .search-box { margin: 0; }
 .library-toolbar .result-count { margin-left: auto; color: var(--text-faint); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 
-/* ----- Bibliothèque : grille de couvertures ----- */
+/* ----- Library: cover grid ----- */
 .series-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
@@ -177,7 +177,7 @@
     color: var(--border-strong);
 }
 
-/* Pastilles posées sur la couverture */
+/* Pills placed on the cover */
 .cover-badges {
     position: absolute;
     top: 8px;
@@ -216,7 +216,7 @@
 .series-card-meta .warn { color: var(--warning); }
 
 /* ==========================================================================
-   Fiche d'une série (fenêtre modale)
+   Series sheet (modal window)
    ========================================================================== */
 
 #series-modal .modal-content { max-width: 1040px; padding: 0; }
@@ -269,7 +269,7 @@
     font-size: 0.78rem;
     color: var(--text-faint);
     word-break: break-all;
-    user-select: all; /* un clic sélectionne tout le chemin */
+    user-select: all; /* one click selects the whole path */
 }
 .series-detail-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 
@@ -360,7 +360,7 @@
     font-size: 0.88rem;
 }
 
-/* Liste des volumes */
+/* Volume list */
 .part-section + .part-section { margin-top: 18px; }
 .part-header {
     display: flex;

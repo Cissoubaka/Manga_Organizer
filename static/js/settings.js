@@ -16,7 +16,7 @@ async function loadSettings() {
             document.getElementById('emulePassword').value = config.password;
         }
     } catch (error) {
-        showSettingsMessage('settingsMessage', 'Erreur lors du chargement de la configuration', 'error');
+        showSettingsMessage('settingsMessage', t('Erreur lors du chargement de la configuration'), 'error');
     }
 }
 
@@ -30,7 +30,7 @@ async function saveSettings() {
     };
 
     if (config.enabled && !config.password) {
-        showSettingsMessage('settingsMessage', 'Veuillez entrer un mot de passe EC', 'warning');
+        showSettingsMessage('settingsMessage', t('Veuillez entrer un mot de passe EC'), 'warning');
         return;
     }
 
@@ -43,38 +43,38 @@ async function saveSettings() {
         const data = await response.json();
         
         if (data.success) {
-            showSettingsMessage('settingsMessage', 'Configuration enregistrée avec succès !', 'success');
+            showSettingsMessage('settingsMessage', t('Configuration enregistrée avec succès !'), 'success');
         } else {
-            showSettingsMessage('settingsMessage', 'Erreur: ' + data.error, 'error');
+            showSettingsMessage('settingsMessage', t('Erreur:') + ' ' + data.error, 'error');
         }
     } catch (error) {
-        showSettingsMessage('settingsMessage', 'Erreur de connexion: ' + error.message, 'error');
+        showSettingsMessage('settingsMessage', t('Erreur de connexion:') + ' ' + error.message, 'error');
     }
 }
 
 async function testConnection() {
-    showSettingsMessage('settingsMessage', 'Test de connexion en cours...', 'info');
+    showSettingsMessage('settingsMessage', t('Test de connexion en cours...'), 'info');
     try {
         const response = await fetch('/api/emule/test');
         const data = await response.json();
         if (data.success) {
-            showSettingsMessage('settingsMessage', 'Connexion réussie à aMule/eMule !', 'success');
+            showSettingsMessage('settingsMessage', t('Connexion réussie à aMule/eMule !'), 'success');
         } else {
-            showSettingsMessage('settingsMessage', 'Échec de la connexion: ' + data.error, 'error');
+            showSettingsMessage('settingsMessage', t('Échec de la connexion:') + ' ' + data.error, 'error');
         }
     } catch (error) {
-        showSettingsMessage('settingsMessage', 'Erreur: ' + error.message, 'error');
+        showSettingsMessage('settingsMessage', t('Erreur:') + ' ' + error.message, 'error');
     }
 }
 
 function resetSettings() {
-    if (!confirm('Voulez-vous réinitialiser la configuration aMule/eMule ?')) return;
+    if (!confirm(t('Voulez-vous réinitialiser la configuration aMule/eMule ?'))) return;
     document.getElementById('emuleEnabled').checked = false;
     document.getElementById('emuleType').value = 'amule';
     document.getElementById('emuleHost').value = '127.0.0.1';
     document.getElementById('emuleEcPort').value = '4712';
     document.getElementById('emulePassword').value = '';
-    showSettingsMessage('settingsMessage', 'Configuration réinitialisée', 'info');
+    showSettingsMessage('settingsMessage', t('Configuration réinitialisée'), 'info');
 }
 
 function togglePassword() {
@@ -82,7 +82,7 @@ function togglePassword() {
     const toggleButton = passwordInput.closest('.password-input-group').querySelector('.btn-toggle-password');
     passwordVisible = !passwordVisible;
     passwordInput.type = passwordVisible ? 'text' : 'password';
-    toggleButton.textContent = passwordVisible ? 'Masquer' : 'Afficher';
+    toggleButton.textContent = passwordVisible ? t('Masquer') : t('Afficher');
 }
 
 // ===== PROWLARR =====
@@ -101,7 +101,7 @@ async function loadProwlarrSettings() {
             document.getElementById('prowlarrApiKey').value = config.api_key;
         }
     } catch (error) {
-        showSettingsMessage('prowlarrMessage', 'Erreur lors du chargement de la configuration Prowlarr', 'error');
+        showSettingsMessage('prowlarrMessage', t('Erreur lors du chargement de la configuration Prowlarr'), 'error');
     }
 }
 
@@ -114,12 +114,12 @@ async function saveProwlarrSettings() {
     };
 
     if (config.enabled && !config.url) {
-        showSettingsMessage('prowlarrMessage', 'Veuillez entrer l\'URL du serveur Prowlarr', 'warning');
+        showSettingsMessage('prowlarrMessage', t('Veuillez entrer l\'URL du serveur Prowlarr'), 'warning');
         return;
     }
 
     if (config.enabled && !config.api_key) {
-        showSettingsMessage('prowlarrMessage', 'Veuillez entrer la clé API Prowlarr', 'warning');
+        showSettingsMessage('prowlarrMessage', t('Veuillez entrer la clé API Prowlarr'), 'warning');
         return;
     }
 
@@ -132,37 +132,37 @@ async function saveProwlarrSettings() {
         const data = await response.json();
         
         if (data.success) {
-            showSettingsMessage('prowlarrMessage', 'Configuration Prowlarr enregistrée avec succès !', 'success');
+            showSettingsMessage('prowlarrMessage', t('Configuration Prowlarr enregistrée avec succès !'), 'success');
         } else {
-            showSettingsMessage('prowlarrMessage', 'Erreur: ' + data.error, 'error');
+            showSettingsMessage('prowlarrMessage', t('Erreur:') + ' ' + data.error, 'error');
         }
     } catch (error) {
-        showSettingsMessage('prowlarrMessage', 'Erreur de connexion: ' + error.message, 'error');
+        showSettingsMessage('prowlarrMessage', t('Erreur de connexion:') + ' ' + error.message, 'error');
     }
 }
 
 async function testProwlarrConnection() {
-    showSettingsMessage('prowlarrMessage', 'Test de connexion en cours...', 'info');
+    showSettingsMessage('prowlarrMessage', t('Test de connexion en cours...'), 'info');
     try {
         const response = await fetch('/api/prowlarr/test');
         const data = await response.json();
         if (data.success) {
-            showSettingsMessage('prowlarrMessage', 'Connexion réussie à Prowlarr !', 'success');
+            showSettingsMessage('prowlarrMessage', t('Connexion réussie à Prowlarr !'), 'success');
         } else {
-            showSettingsMessage('prowlarrMessage', 'Échec de la connexion: ' + data.error, 'error');
+            showSettingsMessage('prowlarrMessage', t('Échec de la connexion:') + ' ' + data.error, 'error');
         }
     } catch (error) {
-        showSettingsMessage('prowlarrMessage', 'Erreur: ' + error.message, 'error');
+        showSettingsMessage('prowlarrMessage', t('Erreur:') + ' ' + error.message, 'error');
     }
 }
 
 function resetProwlarrSettings() {
-    if (!confirm('Voulez-vous réinitialiser la configuration Prowlarr ?')) return;
+    if (!confirm(t('Voulez-vous réinitialiser la configuration Prowlarr ?'))) return;
     document.getElementById('prowlarrEnabled').checked = false;
     document.getElementById('prowlarrUrl').value = '';
     document.getElementById('prowlarrPort').value = '9696';
     document.getElementById('prowlarrApiKey').value = '';
-    showSettingsMessage('prowlarrMessage', 'Configuration réinitialisée', 'info');
+    showSettingsMessage('prowlarrMessage', t('Configuration réinitialisée'), 'info');
 }
 
 function toggleProwlarrPassword() {
@@ -170,36 +170,36 @@ function toggleProwlarrPassword() {
     const btn = input.closest('.password-input-group').querySelector('.btn-toggle-password');
     prowlarrPasswordVisible = !prowlarrPasswordVisible;
     input.type = prowlarrPasswordVisible ? 'text' : 'password';
-    btn.textContent = prowlarrPasswordVisible ? 'Masquer' : 'Afficher';
+    btn.textContent = prowlarrPasswordVisible ? t('Masquer') : t('Afficher');
 }
 
 // ===== PROWLARR INDEXERS =====
 async function loadProwlarrIndexers() {
-    showSettingsMessage('indexersMessage', 'Récupération des indexeurs en cours...', 'info');
+    showSettingsMessage('indexersMessage', t('Récupération des indexeurs en cours...'), 'info');
     try {
         const response = await fetch('/api/prowlarr/indexers');
         const data = await response.json();
         
         if (!data.success) {
-            // Afficher le message d'erreur de manière lisible
-            let errorMsg = data.error || 'Erreur inconnue';
+            // Show the error message in a readable way
+            let errorMsg = data.error || t('Erreur inconnue');
             if (errorMsg.includes('URLs essayées')) {
-                // Le message contient des infos de debug, l'afficher complètement
+                // The message contains debug info, show it in full
                 showSettingsMessage('indexersMessage', '' + errorMsg, 'error');
             } else {
-                showSettingsMessage('indexersMessage', 'Erreur: ' + errorMsg, 'error');
+                showSettingsMessage('indexersMessage', t('Erreur:') + ' ' + errorMsg, 'error');
             }
             return;
         }
         
         if (!data.indexers || data.indexers.length === 0) {
-            showSettingsMessage('indexersMessage', 'Aucun indexeur trouvé dans Prowlarr', 'warning');
+            showSettingsMessage('indexersMessage', t('Aucun indexeur trouvé dans Prowlarr'), 'warning');
         }
         
         displayIndexers(data.indexers || []);
-        showSettingsMessage('indexersMessage', 'Indexeurs chargés avec succès !', 'success');
+        showSettingsMessage('indexersMessage', t('Indexeurs chargés avec succès !'), 'success');
     } catch (error) {
-        showSettingsMessage('indexersMessage', 'Erreur de connexion: ' + error.message, 'error');
+        showSettingsMessage('indexersMessage', t('Erreur de connexion:') + ' ' + error.message, 'error');
     }
 }
 
@@ -207,7 +207,7 @@ function displayIndexers(indexers) {
     const list = document.getElementById('indexersList');
 
     if (indexers.length === 0) {
-        list.innerHTML = '<p class="hint">Aucun indexeur trouvé</p>';
+        list.innerHTML = '<p class="hint">' + t('Aucun indexeur trouvé') + '</p>';
         return;
     }
 
@@ -232,7 +232,7 @@ function displayIndexers(indexers) {
                 </label>
                 ${categories
                     ? `<div class="indexer-categories">${categories}</div>`
-                    : '<p class="hint">Aucune catégorie trouvée pour cet indexeur</p>'}
+                    : '<p class="hint">' + t('Aucune catégorie trouvée pour cet indexeur') + '</p>'}
             </div>`;
     }).join('');
 }
@@ -241,13 +241,13 @@ async function saveProwlarrIndexers() {
     const selected = [];
     const selectedCategories = {};
     
-    // Récupérer les indexeurs sélectionnés
+    // Get the selected indexers
     document.querySelectorAll('.indexer-checkbox:checked').forEach(checkbox => {
         selected.push(parseInt(checkbox.value));
         selectedCategories[checkbox.value.toString()] = [];
     });
     
-    // Récupérer les catégories sélectionnées pour chaque indexeur
+    // Get the selected categories of each indexer
     document.querySelectorAll('.category-checkbox:checked').forEach(checkbox => {
         const indexerId = checkbox.getAttribute('data-indexer-id');
         const categoryId = parseInt(checkbox.getAttribute('data-category-id'));
@@ -272,37 +272,37 @@ async function saveProwlarrIndexers() {
         const data = await response.json();
         
         if (data.success) {
-            showSettingsMessage('indexersMessage', 'Indexeurs et catégories enregistrés !', 'success');
+            showSettingsMessage('indexersMessage', t('Indexeurs et catégories enregistrés !'), 'success');
         } else {
-            showSettingsMessage('indexersMessage', 'Erreur: ' + data.error, 'error');
+            showSettingsMessage('indexersMessage', t('Erreur:') + ' ' + data.error, 'error');
         }
     } catch (error) {
-        showSettingsMessage('indexersMessage', 'Erreur de connexion: ' + error.message, 'error');
+        showSettingsMessage('indexersMessage', t('Erreur de connexion:') + ' ' + error.message, 'error');
     }
 }
 
 
 // ===== TABS =====
 function switchTab(tabName) {
-    // Supprimer les classes active de tous les boutons et contenus
+    // Remove the active classes from every button and content
     document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
     document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
     
-    // Ajouter la classe active au bouton cliqué en utilisant data-tab
+    // Add the active class to the clicked button using data-tab
     const activeBtn = document.querySelector(`.tab-button[data-tab="${tabName}"]`);
     if (activeBtn) {
         activeBtn.classList.add('active');
     }
     
-    // Afficher le contenu de l'onglet
+    // Show the tab content
     const tabElement = document.getElementById('tab-' + tabName);
     if (tabElement) {
         tabElement.classList.add('active');
-        // Mettre à jour l'URL avec le hash
+        // Update the URL with the hash
         window.history.replaceState(null, null, '#' + tabName);
     }
     
-    // Charger les données spécifiques à chaque onglet
+    // Load the data specific to each tab
     if (tabName === 'amule') {
         loadSettings();
     } else if (tabName === 'prowlarr') {
@@ -323,12 +323,12 @@ async function loadLogLevel() {
     try {
         const response = await fetch('/api/logs/level');
         const data = await response.json();
-        if (!data.success) throw new Error(data.error || 'Erreur');
+        if (!data.success) throw new Error(data.error || t('Erreur'));
         document.querySelectorAll('input[name="logLevel"]').forEach(radio => {
             radio.checked = radio.value === data.level;
         });
     } catch (error) {
-        showSettingsMessage('loggingMessage', 'Impossible de lire le niveau : ' + error.message, 'error');
+        showSettingsMessage('loggingMessage', t('Impossible de lire le niveau :') + ' ' + error.message, 'error');
     }
 }
 
@@ -342,17 +342,17 @@ async function saveLogLevel() {
             body: JSON.stringify({ level: selected.value })
         });
         const data = await response.json();
-        if (!data.success) throw new Error(data.error || 'Erreur');
+        if (!data.success) throw new Error(data.error || t('Erreur'));
         showSettingsMessage('loggingMessage',
-            data.level === 'DEBUG' ? 'Journal détaillé activé' : 'Journal normal activé', 'success');
+            data.level === 'DEBUG' ? t('Journal détaillé activé') : t('Journal normal activé'), 'success');
     } catch (error) {
-        showSettingsMessage('loggingMessage', 'Erreur : ' + error.message, 'error');
+        showSettingsMessage('loggingMessage', t('Erreur :') + ' ' + error.message, 'error');
     }
 }
 
 // ===== BADGES =====
 function initBadgeColorPickers() {
-    // Charger les couleurs sauvegardées ou utiliser les défauts
+    // Load the saved colours or use the defaults
     const savedColors = JSON.parse(localStorage.getItem('badgeColors')) || {
         complete: '#10b981',
         ongoing: '#ef4444',
@@ -360,13 +360,13 @@ function initBadgeColorPickers() {
         missing: '#3b82f6'
     };
     
-    // Appliquer les couleurs aux pickers
+    // Apply the colours to the pickers
     document.getElementById('badgeColorComplete').value = savedColors.complete;
     document.getElementById('badgeColorOngoing').value = savedColors.ongoing;
     document.getElementById('badgeColorIncomplete').value = savedColors.incomplete;
     document.getElementById('badgeColorMissing').value = savedColors.missing;
     
-    // Initialiser les textes
+    // Initialise the texts
     const badges = ['Complete', 'Ongoing', 'Incomplete', 'Missing'];
     
     badges.forEach(badge => {
@@ -374,10 +374,10 @@ function initBadgeColorPickers() {
         const textInput = document.getElementById(`badgeColor${badge}Text`);
         
         if (colorInput && textInput) {
-            // Initialiser le texte avec la couleur
+            // Initialise the text with the colour
             textInput.value = colorInput.value;
             
-            // Mettre à jour le texte quand la couleur change
+            // Update the text when the colour changes
             colorInput.addEventListener('input', () => {
                 textInput.value = colorInput.value;
             });
@@ -393,28 +393,28 @@ function saveBadgeColors() {
         missing: document.getElementById('badgeColorMissing')?.value || '#3b82f6'
     };
     
-    // Sauvegarder dans le localStorage
+    // Save in localStorage
     localStorage.setItem('badgeColors', JSON.stringify(colors));
     
-    // Afficher un message de confirmation
+    // Show a confirmation message
     try {
         if (document.getElementById('settingsMessage')) {
-            showSettingsMessage('settingsMessage', 'Couleurs des badges sauvegardées !', 'success');
+            showSettingsMessage('settingsMessage', t('Couleurs des badges sauvegardées !'), 'success');
         } else {
-            alert('Couleurs des badges sauvegardées !');
+            alert(t('Couleurs des badges sauvegardées !'));
         }
     } catch (e) {
-        alert('Couleurs des badges sauvegardées !');
+        alert(t('Couleurs des badges sauvegardées !'));
     }
     
-    // Rafraîchir la page pour appliquer les changements
+    // Refresh the page to apply the changes
     setTimeout(() => {
         window.location.reload();
     }, 1000);
 }
 
 function resetBadgeColors() {
-    if (!confirm('Êtes-vous sûr de vouloir réinitialiser les couleurs aux valeurs par défaut ?')) {
+    if (!confirm(t('Êtes-vous sûr de vouloir réinitialiser les couleurs aux valeurs par défaut ?'))) {
         return;
     }
     
@@ -430,7 +430,7 @@ function resetBadgeColors() {
     document.getElementById('badgeColorIncomplete').value = defaultColors.incomplete;
     document.getElementById('badgeColorMissing').value = defaultColors.missing;
     
-    // Mettre à jour les textes
+    // Update the texts
     document.getElementById('badgeColorCompleteText').value = defaultColors.complete;
     document.getElementById('badgeColorOngoingText').value = defaultColors.ongoing;
     document.getElementById('badgeColorIncompleteText').value = defaultColors.incomplete;
@@ -453,20 +453,20 @@ async function loadQbittorrentSettings() {
         document.getElementById('qbittorrentPort').value = config.port || 8080;
         document.getElementById('qbittorrentUsername').value = config.username || '';
         
-        // Charger le mot de passe déchiffré
+        // Load the decrypted password
         if (config.password) {
             document.getElementById('qbittorrentPassword').value = config.password;
         }
         
-        // Charger les catégories disponibles D'ABORD
+        // Load the available categories FIRST
         await loadQbittorrentCategories();
         
-        // PUIS mettre la catégorie sauvegardée après que les options soient chargées
+        // THEN set the saved category once the options are loaded
         if (config.default_category) {
             document.getElementById('qbittorrentDefaultCategory').value = config.default_category;
         }
     } catch (error) {
-        showSettingsMessage('qbittorrentMessage', 'Erreur lors du chargement de la configuration', 'error');
+        showSettingsMessage('qbittorrentMessage', t('Erreur lors du chargement de la configuration'), 'error');
     }
 }
 
@@ -479,7 +479,7 @@ async function loadQbittorrentCategories() {
             const select = document.getElementById('qbittorrentDefaultCategory');
             const currentValue = select.value;
             
-            // Ajouter les catégories
+            // Add the categories
             const optionsHtml = data.categories
                 .map(cat => {
                     const safe = String(cat).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -487,7 +487,7 @@ async function loadQbittorrentCategories() {
                 })
                 .join('');
             
-            select.innerHTML = `<option value="">-- Aucune catégorie --</option>` + optionsHtml;
+            select.innerHTML = `<option value="">-- ${t('Aucune catégorie --')}</option>` + optionsHtml;
             select.value = currentValue;
         }
     } catch (error) {
@@ -514,30 +514,30 @@ async function saveQbittorrentSettings() {
         const data = await response.json();
         
         if (data.success) {
-            showSettingsMessage('qbittorrentMessage', 'Configuration qBittorrent enregistrée !', 'success');
+            showSettingsMessage('qbittorrentMessage', t('Configuration qBittorrent enregistrée !'), 'success');
         } else {
-            showSettingsMessage('qbittorrentMessage', 'Erreur: ' + data.error, 'error');
+            showSettingsMessage('qbittorrentMessage', t('Erreur:') + ' ' + data.error, 'error');
         }
     } catch (error) {
-        showSettingsMessage('qbittorrentMessage', 'Erreur de connexion: ' + error.message, 'error');
+        showSettingsMessage('qbittorrentMessage', t('Erreur de connexion:') + ' ' + error.message, 'error');
     }
 }
 
 async function testQbittorrentConnection() {
-    showSettingsMessage('qbittorrentMessage', 'Test de connexion en cours...', 'info');
+    showSettingsMessage('qbittorrentMessage', t('Test de connexion en cours...'), 'info');
     
-    // Préparer la configuration du formulaire
+    // Prepare the form settings
     const config = {
-        enabled: true,  // Forcer enabled à true pour le test
+        enabled: true,  // Force enabled to true for the test
         url: document.getElementById('qbittorrentUrl').value.trim(),
         port: parseInt(document.getElementById('qbittorrentPort').value),
         username: document.getElementById('qbittorrentUsername').value.trim(),
-        password_decrypted: document.getElementById('qbittorrentPassword').value  // Texte clair du formulaire
+        password_decrypted: document.getElementById('qbittorrentPassword').value  // Plain text from the form
     };
     
-    // Vérifier que l'URL est remplie
+    // Check that the URL is filled in
     if (!config.url) {
-        showSettingsMessage('qbittorrentMessage', 'Veuillez entrer une URL', 'error');
+        showSettingsMessage('qbittorrentMessage', t('Veuillez entrer une URL'), 'error');
         return;
     }
     
@@ -550,24 +550,24 @@ async function testQbittorrentConnection() {
         const data = await response.json();
         if (data.success) {
             showSettingsMessage('qbittorrentMessage', '' + data.message, 'success');
-            // Charger les catégories disponibles après un test réussi
+            // Load the available categories after a successful test
             setTimeout(() => loadQbittorrentCategories(), 500);
         } else {
-            showSettingsMessage('qbittorrentMessage', 'Échec: ' + data.error, 'error');
+            showSettingsMessage('qbittorrentMessage', t('Échec:') + ' ' + data.error, 'error');
         }
     } catch (error) {
-        showSettingsMessage('qbittorrentMessage', 'Erreur: ' + error.message, 'error');
+        showSettingsMessage('qbittorrentMessage', t('Erreur:') + ' ' + error.message, 'error');
     }
 }
 
 function resetQbittorrentSettings() {
-    if (!confirm('Voulez-vous réinitialiser la configuration qBittorrent ?')) return;
+    if (!confirm(t('Voulez-vous réinitialiser la configuration qBittorrent ?'))) return;
     document.getElementById('qbittorrentEnabled').checked = false;
     document.getElementById('qbittorrentUrl').value = 'http://localhost';
     document.getElementById('qbittorrentPort').value = '8080';
     document.getElementById('qbittorrentUsername').value = '';
     document.getElementById('qbittorrentPassword').value = '';
-    showSettingsMessage('qbittorrentMessage', 'Configuration réinitialisée', 'info');
+    showSettingsMessage('qbittorrentMessage', t('Configuration réinitialisée'), 'info');
 }
 
 function toggleQbittorrentPassword() {
@@ -575,14 +575,14 @@ function toggleQbittorrentPassword() {
     const toggleButton = passwordInput.closest('.password-input-group').querySelector('.btn-toggle-password');
     qbittorrentPasswordVisible = !qbittorrentPasswordVisible;
     passwordInput.type = qbittorrentPasswordVisible ? 'text' : 'password';
-    toggleButton.textContent = qbittorrentPasswordVisible ? 'Masquer' : 'Afficher';
+    toggleButton.textContent = qbittorrentPasswordVisible ? t('Masquer') : t('Afficher');
 }
 
 // ===== INIT =====
 window.addEventListener('load', () => {
-    // Vérifier si une tab est spécifiée dans l'URL (ex: #monitoring)
+    // Check whether a tab is given in the URL (e.g. #monitoring)
     if (window.location.hash) {
-        const tabName = window.location.hash.substring(1); // Enlever le '#'
+        const tabName = window.location.hash.substring(1); // Remove the '#'
         switchTab(tabName);
     } else {
     }
@@ -594,7 +594,7 @@ window.addEventListener('load', () => {
     }
 });
 
-// Gérer les changements de hash (navigation sans rechargement)
+// Handle hash changes (navigation without reload)
 window.addEventListener('hashchange', () => {
     if (window.location.hash) {
         const tabName = window.location.hash.substring(1);
@@ -609,7 +609,7 @@ async function loadMonitoringConfig() {
         const response = await fetch('/api/missing-monitor/config');
         const config = await response.json();
         
-        // Configuration des volumes manquants
+        // Missing volume settings
         const missingConfig = config.monitor_missing_volumes || {};
         
         const settingsMonitorMissing = document.getElementById('settingsMonitorMissing');
@@ -623,15 +623,15 @@ async function loadMonitoringConfig() {
         if (settingsMissingSearch) settingsMissingSearch.checked = missingConfig.search_enabled !== false;
         if (settingsMissingAutoDownload) settingsMissingAutoDownload.checked = missingConfig.auto_download_enabled || false;
         
-        // Charger les fréquences pour les volumes manquants
+        // Load the frequencies for the missing volumes
         if (missingCheckInterval) missingCheckInterval.value = missingConfig.check_interval || 12;
         if (missingCheckUnit) missingCheckUnit.value = missingConfig.check_interval_unit || 'hours';
         
-        // Charger les sources de recherche
+        // Load the search sources
         const missingSources = missingConfig.search_sources || ['prowlarr'];
         if (settingsMissingProwlarr) settingsMissingProwlarr.checked = missingSources.includes('prowlarr');
         
-        // Configuration des nouveaux volumes
+        // New volume settings
         const newConfig = config.monitor_new_volumes || {};
         
         const settingsMonitorNew = document.getElementById('settingsMonitorNew');
@@ -648,15 +648,15 @@ async function loadMonitoringConfig() {
         if (settingsNewAutoDownload) settingsNewAutoDownload.checked = newConfig.auto_download_enabled || false;
         if (settingsMangaBakaCheck) settingsMangaBakaCheck.checked = newConfig.check_mangabaka_updates !== false;
         
-        // Charger les fréquences pour les nouveaux volumes
+        // Load the frequencies for the new volumes
         if (newCheckInterval) newCheckInterval.value = newConfig.check_interval || 6;
         if (newCheckUnit) newCheckUnit.value = newConfig.check_interval_unit || 'hours';
         
-        // Charger les sources de recherche
+        // Load the search sources
         const newSources = newConfig.search_sources || ['prowlarr'];
         if (settingsNewProwlarr) settingsNewProwlarr.checked = newSources.includes('prowlarr');
         
-        // Ajouter les événements pour afficher/masquer les sections
+        // Add the events to show/hide the sections
         if (settingsMonitorNew) {
             settingsMonitorNew.addEventListener('change', function() {
                 if (newVolumesSettings) {
@@ -670,7 +670,7 @@ async function loadMonitoringConfig() {
             newVolumesSettings.style.display = settingsMonitorNew.checked ? 'block' : 'none';
         }
         
-        // Calculer et afficher la prochaine vérification
+        // Compute and show the next check
         updateNextMissingCheck();
         updateNextNewCheck();
     } catch (error) {
@@ -680,7 +680,7 @@ async function loadMonitoringConfig() {
 
 async function saveMonitoringConfig() {
     try {
-        // Vérifier que tous les éléments existent avant d'accéder à leurs valeurs
+        // Check that every element exists before reading its value
         const settingsMonitorMissing = document.getElementById('settingsMonitorMissing');
         const settingsMissingSearch = document.getElementById('settingsMissingSearch');
         const settingsMissingAutoDownload = document.getElementById('settingsMissingAutoDownload');
@@ -706,11 +706,11 @@ async function saveMonitoringConfig() {
             return;
         }
         
-        // Sources de recherche (seul Prowlarr est disponible)
+        // Search sources (only Prowlarr is available)
         const missingSources = settingsMissingProwlarr && settingsMissingProwlarr.checked ? ['prowlarr'] : [];
         const newSources = settingsNewProwlarr && settingsNewProwlarr.checked ? ['prowlarr'] : [];
         
-        // Récupérer les fréquences
+        // Get the frequencies
         const missingInterval = parseInt(missingCheckInterval?.value || 12) || 12;
         const missingUnit = missingCheckUnit?.value || 'hours';
         const newInterval = parseInt(newCheckInterval?.value || 6) || 6;
@@ -745,13 +745,13 @@ async function saveMonitoringConfig() {
         const data = await response.json();
 
         if (data.success) {
-            showSettingsMessage('monitoringMessage', 'Configuration de surveillance sauvegardée avec succès !', 'success');
+            showSettingsMessage('monitoringMessage', t('Configuration de surveillance sauvegardée avec succès !'), 'success');
         } else {
-            showSettingsMessage('monitoringMessage', 'Erreur: ' + data.error, 'error');
+            showSettingsMessage('monitoringMessage', t('Erreur:') + ' ' + data.error, 'error');
         }
     } catch (error) {
         console.error('Erreur sauvegarde config surveillance:', error);
-        showSettingsMessage('monitoringMessage', 'Erreur de connexion', 'error');
+        showSettingsMessage('monitoringMessage', t('Erreur de connexion'), 'error');
     }
 }
 
@@ -817,19 +817,19 @@ function formatNextCheck(date) {
     const dayOptions = { weekday: 'long', month: 'long', day: 'numeric' };
     const timeOptions = { hour: '2-digit', minute: '2-digit' };
     
-    const dayName = date.toLocaleDateString('fr-FR', dayOptions);
-    const timeName = date.toLocaleTimeString('fr-FR', timeOptions);
+    const dayName = date.toLocaleDateString(uiLocale(), dayOptions);
+    const timeName = date.toLocaleTimeString(uiLocale(), timeOptions);
     
     let prefix = '';
     if (diffDays === 0) {
-        prefix = 'Aujourd\'hui';
+        prefix = t('Aujourd\'hui');
     } else if (diffDays === 1) {
-        prefix = 'Demain';
+        prefix = t('Demain');
     } else if (diffDays > 1 && diffDays <= 7) {
-        prefix = `Dans ${diffDays} jours`;
+        prefix = t('Dans {diffDays} jours', {diffDays});
     } else {
-        return `Prochaine vérification: ${dayName} à ${timeName}`;
+        return t('Prochaine vérification: {dayName} à {timeName}', {dayName, timeName});
     }
     
-    return `Prochaine vérification: ${prefix} à ${timeName}`;
+    return t('Prochaine vérification: {prefix} à {timeName}', {prefix, timeName});
 }

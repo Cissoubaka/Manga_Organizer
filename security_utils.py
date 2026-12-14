@@ -1,7 +1,7 @@
 """
-Petits utilitaires de sécurité partagés : chemins et URL sortantes.
+Small shared security utilities: paths and outgoing URLs.
 
-Module sans dépendance Flask, importable partout.
+Module without Flask dependency, importable anywhere.
 """
 import ipaddress
 import os
@@ -12,12 +12,12 @@ from urllib.parse import urlparse
 # ----------------------------------------------------------------- Chemins
 
 def real(path):
-    """Chemin absolu canonique (liens symboliques résolus)"""
+    """Canonical absolute path (symbolic links resolved)"""
     return os.path.realpath(os.path.abspath(path))
 
 
 def is_within(path, root):
-    """True si path est root ou se trouve sous root (après résolution)"""
+    """True if path is root or lies under root (after resolution)"""
     if not path or not root:
         return False
     path, root = real(path), real(root)
@@ -25,7 +25,7 @@ def is_within(path, root):
 
 
 def is_safe_component(name):
-    """True si name est un nom de fichier/dossier simple (pas de séparateur, pas de ..)"""
+    """True if name is a plain file/folder name (no separator, no ..)"""
     if not name or not isinstance(name, str):
         return False
     if name in ('.', '..') or '/' in name or '\\' in name or '\x00' in name:
@@ -43,7 +43,7 @@ def _host_ips(host):
 
 
 def is_public_host(host):
-    """True si toutes les adresses de host sont publiques (pas de réseau local)"""
+    """True if every address of host is public (no local network)"""
     ips = _host_ips(host)
     if not ips:
         return False
@@ -56,9 +56,9 @@ def is_public_host(host):
 
 
 def is_allowed_download_url(url, trusted_hosts=()):
-    """Une URL de .torrent peut être téléchargée côté serveur si elle est en
-    http(s) et vise soit un hôte de confiance (ex. Prowlarr), soit un hôte
-    public. Empêche d'utiliser le serveur pour sonder le réseau local (SSRF).
+    """A .torrent URL may be downloaded on the server side if it uses
+    http(s) and targets either a trusted host (e.g. Prowlarr) or a
+    public host. Prevents using the server to probe the local network (SSRF).
     """
     try:
         parsed = urlparse(url)

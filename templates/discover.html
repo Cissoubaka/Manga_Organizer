@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 
-{% block title %}Découvrir{% endblock %}
-{% block page_title %}Découvrir{% endblock %}
-{% block subtitle %}Trouver une nouvelle série, l'ajouter à une bibliothèque et chercher ses volumes · Données <a href="https://mangabaka.org" target="_blank" rel="noopener">MangaBaka</a> (<a href="https://mangabaka.org/about/data-license" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>){% endblock %}
+{% block title %}{{ _('Découvrir') }}{% endblock %}
+{% block page_title %}{{ _('Découvrir') }}{% endblock %}
+{% block subtitle %}{{ _("Trouver une nouvelle série, l'ajouter à une bibliothèque et chercher ses volumes") }} · {{ _('Données') }} <a href="https://mangabaka.org" target="_blank" rel="noopener">MangaBaka</a> (<a href="https://mangabaka.org/about/data-license" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>){% endblock %}
 
 {% block styles %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/discover.css') }}">
@@ -10,79 +10,79 @@
 
 {% block content %}
 <ol class="stepper" id="stepper">
-    <li data-step="1" class="active"><span class="step-num">1</span>Série</li>
-    <li data-step="2"><span class="step-num">2</span>Bibliothèque</li>
-    <li data-step="3"><span class="step-num">3</span>Sources</li>
+    <li data-step="1" class="active"><span class="step-num">1</span>{{ _('Série') }}</li>
+    <li data-step="2"><span class="step-num">2</span>{{ _('Bibliothèque') }}</li>
+    <li data-step="3"><span class="step-num">3</span>{{ _('Sources') }}</li>
 </ol>
 
-<!-- Étape 1 : recherche sur MangaBaka -->
+<!-- Step 1: search on MangaBaka -->
 <section class="step" id="step-1">
     <div class="card">
         <form class="discover-search" onsubmit="event.preventDefault(); searchMangaBaka();">
             <div class="search-field">
                 {{ icon('search') }}
-                <input type="text" id="seriesNameInput" placeholder="Nom d'une série…" autocomplete="off" autofocus>
+                <input type="text" id="seriesNameInput" placeholder="{{ _("Nom d'une série…") }}" autocomplete="off" autofocus>
             </div>
-            <button type="submit" class="btn btn-primary">Chercher sur MangaBaka</button>
+            <button type="submit" class="btn btn-primary">{{ _('Chercher sur MangaBaka') }}</button>
         </form>
     </div>
 
-    <div id="mangabaka-loading" class="loading" hidden><div class="spinner"></div>Recherche sur MangaBaka…</div>
+    <div id="mangabaka-loading" class="loading" hidden><div class="spinner"></div>{{ _('Recherche sur MangaBaka…') }}</div>
     <div id="mangabaka-error" class="alert alert-error" hidden></div>
 
     <div id="mangabaka-results" hidden>
         <div class="section-heading">
-            <h2>Résultats</h2>
+            <h2>{{ _('Résultats') }}</h2>
             <span class="badge" id="results-count"></span>
         </div>
         <div id="results-list" class="discover-grid"></div>
     </div>
 </section>
 
-<!-- Étape 2 : choix de la bibliothèque -->
+<!-- Step 2: choice of the library -->
 <section class="step" id="step-2" hidden>
     <div class="discover-columns">
         <div class="card selected-series">
             <div class="section-heading">
-                <h2>Série choisie</h2>
-                <button class="btn btn-ghost btn-sm" onclick="resetToStep1()">{{ icon('arrow-left') }}<span>Changer</span></button>
+                <h2>{{ _('Série choisie') }}</h2>
+                <button class="btn btn-ghost btn-sm" onclick="resetToStep1()">{{ icon('arrow-left') }}<span>{{ _('Changer') }}</span></button>
             </div>
             <div id="selected-series-display"></div>
         </div>
 
         <div class="card">
             <div class="section-heading">
-                <h2>Ajouter à la bibliothèque</h2>
+                <h2>{{ _('Ajouter à la bibliothèque') }}</h2>
             </div>
-            <p class="hint">Le dossier de la série est créé dans la bibliothèque choisie.</p>
-            <div id="library-loading" class="loading" hidden><div class="spinner"></div>Chargement des bibliothèques…</div>
+            <p class="hint">{{ _('Le dossier de la série est créé dans la bibliothèque choisie.') }}</p>
+            <div id="library-loading" class="loading" hidden><div class="spinner"></div>{{ _('Chargement des bibliothèques…') }}</div>
             <div id="libraries-list" class="libraries-list"></div>
-            <div id="series-verification-loading" class="loading" hidden><div class="spinner"></div>Création du dossier…</div>
+            <div id="series-verification-loading" class="loading" hidden><div class="spinner"></div>{{ _('Création du dossier…') }}</div>
             <div id="library-error" class="alert alert-error" hidden></div>
         </div>
     </div>
 </section>
 
-<!-- Étape 3 : recherche des volumes (Prowlarr) -->
+<!-- Step 3: volume search (Prowlarr) -->
 <section class="step" id="step-3" hidden>
     <div class="card sources-card">
         <div id="selection-summary" class="selection-summary"></div>
         <form class="sources-form" onsubmit="event.preventDefault(); searchSources();">
             <div class="form-group">
-                <label for="volume-override">Volume (facultatif)</label>
-                <input type="number" id="volume-override" min="1" placeholder="Tous">
+                <label for="volume-override">{{ _('Volume (facultatif)') }}</label>
+                <input type="number" id="volume-override" min="1" placeholder="{{ _('Tous') }}">
             </div>
-            <button type="submit" class="btn btn-primary">{{ icon('search') }}<span>Chercher sur Prowlarr</span></button>
-            <button type="button" class="btn btn-ghost" onclick="resetToStep2()">{{ icon('arrow-left') }}<span>Changer de bibliothèque</span></button>
+            <button type="submit" class="btn btn-primary">{{ icon('search') }}<span>{{ _('Chercher sur Prowlarr') }}</span></button>
+            <button type="button" class="btn btn-ghost" onclick="resetToStep2()">{{ icon('arrow-left') }}<span>{{ _('Changer de bibliothèque') }}</span></button>
         </form>
     </div>
 
-    <div id="sources-loading" class="loading" hidden><div class="spinner"></div>Recherche sur Prowlarr…</div>
+    <div id="sources-loading" class="loading" hidden><div class="spinner"></div>{{ _('Recherche sur Prowlarr…') }}</div>
     <div id="sources-error" class="alert alert-error" hidden></div>
 
     <div id="sources-results" hidden>
         <div class="section-heading">
-            <h2>Résultats Prowlarr</h2>
+            <h2>{{ _('Résultats Prowlarr') }}</h2>
             <span class="badge" id="sources-count"></span>
         </div>
         <div id="prowlarr-list" class="result-list"></div>

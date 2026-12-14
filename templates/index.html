@@ -1,16 +1,16 @@
 {% extends 'base.html' %}
-{% block title %}Bibliothèques{% endblock %}
+{% block title %}{{ _('Bibliothèques') }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/library.css') }}">{% endblock %}
-{% block page_title %}Bibliothèques{% endblock %}
-{% block subtitle %}Vos collections de mangas{% endblock %}
+{% block page_title %}{{ _('Bibliothèques') }}{% endblock %}
+{% block subtitle %}{{ _('Vos collections de mangas') }}{% endblock %}
 {% block header_actions %}
-<button class="btn" onclick="openCreateModal()">{{ icon('plus') }}Nouvelle bibliothèque</button>
+<button class="btn" onclick="openCreateModal()">{{ icon('plus') }}{{ _('Nouvelle bibliothèque') }}</button>
 {% endblock %}
 
 {% block content %}
 <div class="global-search search-field">
     {{ icon('search') }}
-    <input type="search" id="global-search" placeholder="Rechercher une série dans toutes les bibliothèques…"
+    <input type="search" id="global-search" placeholder="{{ _('Rechercher une série dans toutes les bibliothèques…') }}"
            oninput="searchSeriesGlobal()" autocomplete="off">
 </div>
 <div id="search-results-container" class="global-search-results"></div>
@@ -18,7 +18,7 @@
 <div id="libraries-container">
     <div class="loading">
         <div class="spinner"></div>
-        <p>Chargement des bibliothèques…</p>
+        <p>{{ _('Chargement des bibliothèques…') }}</p>
     </div>
 </div>
 {% endblock %}
@@ -26,28 +26,28 @@
 {% block modals %}
 <div class="modal" id="create-modal">
     <div class="modal-content" style="max-width: 560px">
-        <button class="close-modal" type="button" onclick="closeCreateModal()" aria-label="Fermer">×</button>
+        <button class="close-modal" type="button" onclick="closeCreateModal()" aria-label="{{ _('Fermer') }}">×</button>
         <div class="modal-header">
-            <h2>Nouvelle bibliothèque</h2>
-            <p class="modal-subtitle">Un dossier contenant un sous-dossier par série.</p>
+            <h2>{{ _('Nouvelle bibliothèque') }}</h2>
+            <p class="modal-subtitle">{{ _('Un dossier contenant un sous-dossier par série.') }}</p>
         </div>
         <form id="create-form" onsubmit="createLibrary(event)">
             <div class="form-group">
-                <label for="library-name">Nom</label>
-                <input type="text" id="library-name" required placeholder="Ma collection manga">
+                <label for="library-name">{{ _('Nom') }}</label>
+                <input type="text" id="library-name" required placeholder="{{ _('Ma collection manga') }}">
             </div>
             <div class="form-group">
-                <label for="library-path">Chemin du dossier</label>
-                <input type="text" id="library-path" required placeholder="/chemin/vers/mes/mangas" class="mono">
-                <small>Chemin complet sur le serveur. Avec Docker, utilisez le chemin monté dans le conteneur (ex. /library/Ma Bibliothèque).</small>
+                <label for="library-path">{{ _('Chemin du dossier') }}</label>
+                <input type="text" id="library-path" required placeholder="{{ _('/chemin/vers/mes/mangas') }}" class="mono">
+                <small>{{ _('Chemin complet sur le serveur. Avec Docker, utilisez le chemin monté dans le conteneur (ex. /library/Ma Bibliothèque).') }}</small>
             </div>
             <div class="form-group">
-                <label for="library-description">Description <span class="text-faint">(facultatif)</span></label>
-                <textarea id="library-description" placeholder="Collection principale"></textarea>
+                <label for="library-description">{{ _('Description') }} <span class="text-faint">{{ _('(facultatif)') }}</span></label>
+                <textarea id="library-description" placeholder="{{ _('Collection principale') }}"></textarea>
             </div>
             <div class="form-actions">
-                <button type="button" class="btn btn-secondary" onclick="closeCreateModal()">Annuler</button>
-                <button type="submit" class="btn">Créer</button>
+                <button type="button" class="btn btn-secondary" onclick="closeCreateModal()">{{ _('Annuler') }}</button>
+                <button type="submit" class="btn">{{ _('Créer') }}</button>
             </div>
         </form>
     </div>

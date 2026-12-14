@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 
-{% block title %}Configuration{% endblock %}
-{% block page_title %}Configuration{% endblock %}
-{% block subtitle %}Clients de téléchargement, indexeurs, surveillance et apparence{% endblock %}
+{% block title %}{{ _('Configuration') }}{% endblock %}
+{% block page_title %}{{ _('Configuration') }}{% endblock %}
+{% block subtitle %}{{ _('Clients de téléchargement, indexeurs, surveillance et apparence') }}{% endblock %}
 
 {% block styles %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}">
@@ -11,16 +11,16 @@
 {% block content %}
 <div class="settings-layout">
 <nav class="settings-tabs" aria-label="Sections">
-    <button class="tab-button active" data-tab="amule" onclick="switchTab('amule')">aMule / eMule</button>
+    <button class="tab-button active" data-tab="amule" onclick="switchTab('amule')">{{ _('aMule / eMule') }}</button>
     <button class="tab-button" data-tab="prowlarr" onclick="switchTab('prowlarr')">Prowlarr</button>
     <button class="tab-button" data-tab="qbittorrent" onclick="switchTab('qbittorrent')">qBittorrent</button>
-    <button class="tab-button" data-tab="monitoring" onclick="switchTab('monitoring')">Surveillance</button>
-    <button class="tab-button" data-tab="badges" onclick="switchTab('badges')">Badges</button>
-    <button class="tab-button" data-tab="logging" onclick="switchTab('logging')">Journalisation</button>
+    <button class="tab-button" data-tab="monitoring" onclick="switchTab('monitoring')">{{ _('Surveillance') }}</button>
+    <button class="tab-button" data-tab="badges" onclick="switchTab('badges')">{{ _('Badges') }}</button>
+    <button class="tab-button" data-tab="logging" onclick="switchTab('logging')">{{ _('Journalisation') }}</button>
     <div class="app-version">
         <span>Manga Organizer</span>
         <span class="mono" id="app-version">{{ app_version }}</span>
-        <a href="https://github.com/Cissoubaka/Manga_Organizer/releases" target="_blank" rel="noopener">Nouveautés</a>
+        <a href="https://github.com/Cissoubaka/Manga_Organizer/releases" target="_blank" rel="noopener">{{ _('Nouveautés') }}</a>
     </div>
 </nav>
 
@@ -29,10 +29,9 @@
     <div class="tab-content active" id="tab-amule">
         <div class="settings-section">
             <div class="section-header">
-                <h2>aMule / eMule</h2>
+                <h2>{{ _('aMule / eMule') }}</h2>
                 <p class="section-description">
-                    Configurez la connexion à votre client aMule ou eMule pour ajouter automatiquement 
-                    les téléchargements depuis l'interface.
+                    {{ _("Configurez la connexion à votre client aMule ou eMule pour ajouter automatiquement les téléchargements depuis l'interface.") }}
                 </p>
             </div>
 
@@ -40,54 +39,54 @@
                 <div class="form-group checkbox-group">
                     <input type="checkbox" id="emuleEnabled">
                     <label for="emuleEnabled">
-                        <strong>Activer l'intégration aMule/eMule</strong>
-                        <span class="help-text">Permet d'ajouter des liens ED2K directement depuis l'application</span>
+                        <strong>{{ _("Activer l'intégration aMule/eMule") }}</strong>
+                        <span class="help-text">{{ _("Permet d'ajouter des liens ED2K directement depuis l'application") }}</span>
                     </label>
                 </div>
 
                 <div class="form-group">
-                    <label for="emuleType">Type de client</label>
+                    <label for="emuleType">{{ _('Type de client') }}</label>
                     <select id="emuleType" class="form-select">
-                        <option value="amule">aMule (Linux/Mac)</option>
-                        <option value="emule">eMule (Windows)</option>
+                        <option value="amule">{{ _('aMule (Linux/Mac)') }}</option>
+                        <option value="emule">{{ _('eMule (Windows)') }}</option>
                     </select>
-                    <small class="help-text">Sélectionnez le client que vous utilisez</small>
+                    <small class="help-text">{{ _('Sélectionnez le client que vous utilisez') }}</small>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label for="emuleHost">Hôte</label>
+                        <label for="emuleHost">{{ _('Hôte') }}</label>
                         <input type="text" id="emuleHost" value="127.0.0.1" placeholder="127.0.0.1">
-                        <small class="help-text">Adresse IP du serveur aMule/eMule</small>
+                        <small class="help-text">{{ _('Adresse IP du serveur aMule/eMule') }}</small>
                     </div>
 
                     <div class="form-group">
-                        <label for="emuleEcPort">Port External Connections (EC)</label>
+                        <label for="emuleEcPort">{{ _('Port External Connections (EC)') }}</label>
                         <input type="number" id="emuleEcPort" value="4712" placeholder="4712">
-                        <small class="help-text">Port EC configuré dans aMule (défaut: 4712)</small>
+                        <small class="help-text">{{ _('Port EC configuré dans aMule (défaut: 4712)') }}</small>
                     </div>
                 </div>
 
                 <div class="form-group">
-                    <label for="emulePassword">Mot de passe EC</label>
+                    <label for="emulePassword">{{ _('Mot de passe EC') }}</label>
                     <div class="password-input-group">
-                        <input type="password" id="emulePassword" placeholder="Mot de passe External Connections">
+                        <input type="password" id="emulePassword" placeholder="{{ _('Mot de passe External Connections') }}">
                         <button type="button" class="btn-toggle-password" onclick="togglePassword()">
-                            Afficher
+                            {{ _('Afficher') }}
                         </button>
                     </div>
-                    <small class="help-text">Mot de passe configuré dans les préférences EC d'aMule</small>
+                    <small class="help-text">{{ _("Mot de passe configuré dans les préférences EC d'aMule") }}</small>
                 </div>
 
                 <div class="form-actions">
                     <button class="btn btn-primary" onclick="saveSettings()">
-                        Enregistrer
+                        {{ _('Enregistrer') }}
                     </button>
                     <button class="btn btn-secondary" onclick="testConnection()">
-                        Tester la connexion
+                        {{ _('Tester la connexion') }}
                     </button>
                     <button class="btn btn-ghost" onclick="resetSettings()">
-                        Réinitialiser
+                        {{ _('Réinitialiser') }}
                     </button>
                 </div>
 
@@ -96,47 +95,47 @@
 
             <!-- Aide configuration -->
             <div class="help-section">
-                <h3>Aide à la configuration</h3>
+                <h3>{{ _('Aide à la configuration') }}</h3>
                 
                 <details class="help-details">
-                    <summary>Comment configurer aMule sur Linux ?</summary>
+                    <summary>{{ _('Comment configurer aMule sur Linux ?') }}</summary>
                     <div class="help-content">
                         <ol>
-                            <li>Ouvrez aMule</li>
-                            <li>Allez dans <strong>Préférences > Connexions à distance</strong></li>
-                            <li>Cochez <strong>"Activer les External Connections"</strong></li>
-                            <li>Définissez un mot de passe EC</li>
-                            <li>Notez le port (défaut: 4712)</li>
-                            <li>Installez amule-utils : <code>sudo apt install amule-utils</code></li>
-                            <li>Redémarrez aMule</li>
+                            <li>{{ _('Ouvrez aMule') }}</li>
+                            <li>{{ _('Allez dans') }} <strong>{{ _('Préférences > Connexions à distance') }}</strong></li>
+                            <li>{{ _('Cochez') }} <strong>\"{{ _('Activer les External Connections') }}\"</strong></li>
+                            <li>{{ _('Définissez un mot de passe EC') }}</li>
+                            <li>{{ _('Notez le port (défaut: 4712)') }}</li>
+                            <li>{{ _('Installez amule-utils :') }} <code>sudo apt install amule-utils</code></li>
+                            <li>{{ _('Redémarrez aMule') }}</li>
                         </ol>
                     </div>
                 </details>
 
                 <details class="help-details">
-                    <summary>Comment configurer eMule sur Windows ?</summary>
+                    <summary>{{ _('Comment configurer eMule sur Windows ?') }}</summary>
                     <div class="help-content">
                         <ol>
-                            <li>Ouvrez eMule</li>
-                            <li>Allez dans <strong>Options > Interface Web</strong></li>
-                            <li>Cochez <strong>"Activer le serveur web"</strong></li>
-                            <li>Définissez un mot de passe</li>
-                            <li>Notez le port (défaut: 4711)</li>
-                            <li>Redémarrez eMule</li>
+                            <li>{{ _('Ouvrez eMule') }}</li>
+                            <li>{{ _('Allez dans') }} <strong>{{ _('Options > Interface Web') }}</strong></li>
+                            <li>{{ _('Cochez') }} <strong>\"{{ _('Activer le serveur web') }}\"</strong></li>
+                            <li>{{ _('Définissez un mot de passe') }}</li>
+                            <li>{{ _('Notez le port (défaut: 4711)') }}</li>
+                            <li>{{ _('Redémarrez eMule') }}</li>
                         </ol>
                     </div>
                 </details>
 
                 <details class="help-details">
-                    <summary>La connexion échoue, que faire ?</summary>
+                    <summary>{{ _('La connexion échoue, que faire ?') }}</summary>
                     <div class="help-content">
                         <ul>
-                            <li>Vérifiez que aMule/eMule est bien démarré</li>
-                            <li>Vérifiez le mot de passe EC</li>
-                            <li>Vérifiez que le port EC est correct</li>
-                            <li>Vérifiez que le pare-feu n'est pas bloquant</li>
-                            <li>Pour aMule : vérifiez que amule-utils est installé</li>
-                            <li>Testez avec <code>amulecmd -h 127.0.0.1 -P votreMotDePasse -c status</code></li>
+                            <li>{{ _('Vérifiez que aMule/eMule est bien démarré') }}</li>
+                            <li>{{ _('Vérifiez le mot de passe EC') }}</li>
+                            <li>{{ _('Vérifiez que le port EC est correct') }}</li>
+                            <li>{{ _("Vérifiez que le pare-feu n'est pas bloquant") }}</li>
+                            <li>{{ _('Pour aMule : vérifiez que amule-utils est installé') }}</li>
+                            <li>{{ _('Testez avec') }} <code>amulecmd -h 127.0.0.1 -P votreMotDePasse -c status</code></li>
                         </ul>
                     </div>
                 </details>
@@ -150,8 +149,7 @@
             <div class="section-header">
                 <h2>Prowlarr</h2>
                 <p class="section-description">
-                    Configurez la connexion à votre serveur Prowlarr pour intégrer les indexeurs 
-                    et améliorer vos recherches de contenu.
+                    {{ _('Configurez la connexion à votre serveur Prowlarr pour intégrer les indexeurs et améliorer vos recherches de contenu.') }}
                 </p>
             </div>
 
@@ -159,67 +157,67 @@
                 <div class="form-group checkbox-group">
                     <input type="checkbox" id="prowlarrEnabled">
                     <label for="prowlarrEnabled">
-                        <strong>Activer l'intégration Prowlarr</strong>
-                        <span class="help-text">Permet d'utiliser les indexeurs Prowlarr dans l'application</span>
+                        <strong>{{ _("Activer l'intégration Prowlarr") }}</strong>
+                        <span class="help-text">{{ _("Permet d'utiliser les indexeurs Prowlarr dans l'application") }}</span>
                     </label>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label for="prowlarrUrl">URL du serveur</label>
+                        <label for="prowlarrUrl">{{ _('URL du serveur') }}</label>
                         <input type="text" id="prowlarrUrl" placeholder="http://localhost:9696 ou http://192.168.1.100:9696">
-                        <small class="help-text">Adresse complète du serveur Prowlarr (avec http:// ou https://)</small>
+                        <small class="help-text">{{ _('Adresse complète du serveur Prowlarr (avec http:// ou https://)') }}</small>
                     </div>
 
                     <div class="form-group">
-                        <label for="prowlarrPort">Port</label>
+                        <label for="prowlarrPort">{{ _('Port') }}</label>
                         <input type="number" id="prowlarrPort" value="9696" placeholder="9696">
-                        <small class="help-text">Port d'accès à Prowlarr (défaut: 9696)</small>
+                        <small class="help-text">{{ _("Port d'accès à Prowlarr (défaut: 9696)") }}</small>
                     </div>
                 </div>
 
                 <div class="form-group">
-                    <label for="prowlarrApiKey">Clé API</label>
+                    <label for="prowlarrApiKey">{{ _('Clé API') }}</label>
                     <div class="password-input-group">
-                        <input type="password" id="prowlarrApiKey" placeholder="Votre clé API Prowlarr">
+                        <input type="password" id="prowlarrApiKey" placeholder="{{ _('Votre clé API Prowlarr') }}">
                         <button type="button" class="btn-toggle-password" onclick="toggleProwlarrPassword()">
-                            Afficher
+                            {{ _('Afficher') }}
                         </button>
                     </div>
-                    <small class="help-text">Clé API disponible dans les paramètres Prowlarr > Paramètres > Général > Sécurité</small>
+                    <small class="help-text">{{ _('Clé API disponible dans les paramètres Prowlarr > Paramètres > Général > Sécurité') }}</small>
                 </div>
 
                 <div class="form-actions">
                     <button class="btn btn-primary" onclick="saveProwlarrSettings()">
-                        Enregistrer
+                        {{ _('Enregistrer') }}
                     </button>
                     <button class="btn btn-secondary" onclick="testProwlarrConnection()">
-                        Tester la connexion
+                        {{ _('Tester la connexion') }}
                     </button>
                     <button class="btn btn-ghost" onclick="resetProwlarrSettings()">
-                        Réinitialiser
+                        {{ _('Réinitialiser') }}
                     </button>
                 </div>
 
                 <div id="prowlarrMessage" class="message"></div>
             </div>
 
-            <!-- Sélection des indexeurs -->
+            <!-- Indexer selection -->
             <div class="settings-card">
                 <div class="card-title">
-                    <h3>Indexeurs à utiliser</h3>
+                    <h3>{{ _('Indexeurs à utiliser') }}</h3>
                     <button class="btn btn-secondary btn-sm" onclick="loadProwlarrIndexers()">
-                        Récupérer les indexeurs
+                        {{ _('Récupérer les indexeurs') }}
                     </button>
                 </div>
 
                 <div id="indexersList" class="indexers-list">
-                    <p class="hint">Cliquez sur "Récupérer les indexeurs" pour charger la liste depuis Prowlarr</p>
+                    <p class="hint">{{ _('Cliquez sur "Récupérer les indexeurs" pour charger la liste depuis Prowlarr') }}</p>
                 </div>
 
                 <div class="form-actions">
                     <button class="btn btn-primary" onclick="saveProwlarrIndexers()">
-                        Enregistrer la sélection
+                        {{ _('Enregistrer la sélection') }}
                     </button>
                 </div>
                 <div id="indexersMessage" class="message"></div>
@@ -227,42 +225,42 @@
 
             <!-- Aide configuration -->
             <div class="help-section">
-                <h3>Aide à la configuration</h3>
+                <h3>{{ _('Aide à la configuration') }}</h3>
                 
                 <details class="help-details">
-                    <summary>Où trouver ma clé API Prowlarr ?</summary>
+                    <summary>{{ _('Où trouver ma clé API Prowlarr ?') }}</summary>
                     <div class="help-content">
                         <ol>
-                            <li>Ouvrez Prowlarr dans votre navigateur</li>
-                            <li>Allez dans <strong>Paramètres () > Général</strong></li>
-                            <li>Faites défiler jusqu'à <strong>Sécurité</strong></li>
-                            <li>Vous trouvez le champ <strong>Clé API</strong></li>
-                            <li>Copiez la clé et collez-la dans le formulaire ci-dessus</li>
+                            <li>{{ _('Ouvrez Prowlarr dans votre navigateur') }}</li>
+                            <li>{{ _('Allez dans') }} <strong>{{ _('Paramètres > Général') }}</strong></li>
+                            <li>{{ _("Faites défiler jusqu'à") }} <strong>{{ _('Sécurité') }}</strong></li>
+                            <li>{{ _('Vous trouvez le champ') }} <strong>{{ _('Clé API') }}</strong></li>
+                            <li>{{ _('Copiez la clé et collez-la dans le formulaire ci-dessus') }}</li>
                         </ol>
                     </div>
                 </details>
 
                 <details class="help-details">
-                    <summary>Comment accéder à Prowlarr depuis une autre machine ?</summary>
+                    <summary>{{ _('Comment accéder à Prowlarr depuis une autre machine ?') }}</summary>
                     <div class="help-content">
                         <ul>
-                            <li>Si Prowlarr est sur la même machine : <code>http://127.0.0.1:9696</code></li>
-                            <li>Si Prowlarr est sur une autre machine du réseau : <code>http://192.168.1.100:9696</code> (remplacez par l'IP)</li>
-                            <li>Assurez-vous que le port 9696 (ou celui configuré) est accessible</li>
-                            <li>En HTTPS, utilisez <code>https://</code> au lieu de <code>http://</code></li>
+                            <li>{{ _('Si Prowlarr est sur la même machine :') }} <code>http://127.0.0.1:9696</code></li>
+                            <li>{{ _('Si Prowlarr est sur une autre machine du réseau :') }} <code>http://192.168.1.100:9696</code> {{ _("(remplacez par l'IP)") }}</li>
+                            <li>{{ _('Assurez-vous que le port 9696 (ou celui configuré) est accessible') }}</li>
+                            <li>{{ _('En HTTPS, utilisez') }} <code>https://</code> {{ _('au lieu de') }} <code>http://</code></li>
                         </ul>
                     </div>
                 </details>
 
                 <details class="help-details">
-                    <summary>La connexion échoue, que faire ?</summary>
+                    <summary>{{ _('La connexion échoue, que faire ?') }}</summary>
                     <div class="help-content">
                         <ul>
-                            <li>Vérifiez que Prowlarr est bien démarré</li>
-                            <li>Vérifiez que l'URL est correcte (avec http:// ou https://)</li>
-                            <li>Vérifiez que la clé API est correcte</li>
-                            <li>Vérifiez que le port est accessible (pare-feu)</li>
-                            <li>Essayez d'accéder à Prowlarr dans votre navigateur pour vérifier que ça fonctionne</li>
+                            <li>{{ _('Vérifiez que Prowlarr est bien démarré') }}</li>
+                            <li>{{ _("Vérifiez que l'URL est correcte (avec http:// ou https://)") }}</li>
+                            <li>{{ _('Vérifiez que la clé API est correcte') }}</li>
+                            <li>{{ _('Vérifiez que le port est accessible (pare-feu)') }}</li>
+                            <li>{{ _("Essayez d'accéder à Prowlarr dans votre navigateur pour vérifier que ça fonctionne") }}</li>
                         </ul>
                     </div>
                 </details>
@@ -276,8 +274,7 @@
             <div class="section-header">
                 <h2>qBittorrent</h2>
                 <p class="section-description">
-                    Configurez la connexion à votre serveur qBittorrent pour ajouter automatiquement 
-                    les torrents depuis l'interface.
+                    {{ _("Configurez la connexion à votre serveur qBittorrent pour ajouter automatiquement les torrents depuis l'interface.") }}
                 </p>
             </div>
 
@@ -285,63 +282,63 @@
                 <div class="form-group checkbox-group">
                     <input type="checkbox" id="qbittorrentEnabled">
                     <label for="qbittorrentEnabled">
-                        <strong>Activer l'intégration qBittorrent</strong>
-                        <span class="help-text">Permet d'ajouter des torrents directement depuis l'application</span>
+                        <strong>{{ _("Activer l'intégration qBittorrent") }}</strong>
+                        <span class="help-text">{{ _("Permet d'ajouter des torrents directement depuis l'application") }}</span>
                     </label>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label for="qbittorrentUrl">URL du serveur</label>
+                        <label for="qbittorrentUrl">{{ _('URL du serveur') }}</label>
                         <input type="text" id="qbittorrentUrl" placeholder="http://localhost">
-                        <small class="help-text">Adresse du serveur qBittorrent (sans :port ni http://stream)</small>
+                        <small class="help-text">{{ _('Adresse du serveur qBittorrent (sans :port ni http://stream)') }}</small>
                     </div>
 
                     <div class="form-group">
-                        <label for="qbittorrentPort">Port</label>
+                        <label for="qbittorrentPort">{{ _('Port') }}</label>
                         <input type="number" id="qbittorrentPort" value="8080" placeholder="8080">
-                        <small class="help-text">Port du Web UI de qBittorrent (défaut: 8080)</small>
+                        <small class="help-text">{{ _('Port du Web UI de qBittorrent (défaut: 8080)') }}</small>
                     </div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label for="qbittorrentUsername">Nom d'utilisateur</label>
+                        <label for="qbittorrentUsername">{{ _("Nom d'utilisateur") }}</label>
                         <input type="text" id="qbittorrentUsername" placeholder="Optionnel">
-                        <small class="help-text">Nom d'utilisateur du Web UI (optionnel)</small>
+                        <small class="help-text">{{ _("Nom d'utilisateur du Web UI (optionnel)") }}</small>
                     </div>
 
                     <div class="form-group">
-                        <label for="qbittorrentPassword">Mot de passe</label>
+                        <label for="qbittorrentPassword">{{ _('Mot de passe') }}</label>
                         <div class="password-input-group">
                             <input type="password" id="qbittorrentPassword" placeholder="Optionnel">
                             <button type="button" class="btn-toggle-password" onclick="toggleQbittorrentPassword()">
-                                Afficher
+                                {{ _('Afficher') }}
                             </button>
                         </div>
-                        <small class="help-text">Mot de passe du Web UI (optionnel)</small>
+                        <small class="help-text">{{ _('Mot de passe du Web UI (optionnel)') }}</small>
                     </div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label for="qbittorrentDefaultCategory">Catégorie par défaut (optionnel)</label>
+                        <label for="qbittorrentDefaultCategory">{{ _('Catégorie par défaut (optionnel)') }}</label>
                         <select id="qbittorrentDefaultCategory">
-                            <option value="">-- Aucune catégorie --</option>
+                            <option value="">-- {{ _('Aucune catégorie --') }}</option>
                         </select>
-                        <small class="help-text">La catégorie utilisée par défaut pour les torrents ajoutés (chargée depuis qBittorrent)</small>
+                        <small class="help-text">{{ _('La catégorie utilisée par défaut pour les torrents ajoutés (chargée depuis qBittorrent)') }}</small>
                     </div>
                 </div>
 
                 <div class="form-actions">
                     <button class="btn btn-primary" onclick="saveQbittorrentSettings()">
-                        Enregistrer
+                        {{ _('Enregistrer') }}
                     </button>
                     <button class="btn btn-secondary" onclick="testQbittorrentConnection()">
-                        Tester la connexion
+                        {{ _('Tester la connexion') }}
                     </button>
                     <button class="btn btn-ghost" onclick="resetQbittorrentSettings()">
-                        Réinitialiser
+                        {{ _('Réinitialiser') }}
                     </button>
                 </div>
 
@@ -350,45 +347,45 @@
 
             <!-- Aide configuration -->
             <div class="help-section">
-                <h3>Aide à la configuration</h3>
+                <h3>{{ _('Aide à la configuration') }}</h3>
                 
                 <details class="help-details">
-                    <summary>Comment accéder au Web UI de qBittorrent ?</summary>
+                    <summary>{{ _('Comment accéder au Web UI de qBittorrent ?') }}</summary>
                     <div class="help-content">
                         <ol>
-                            <li>Ouvrez qBittorrent sur votre ordinateur ou serveur</li>
-                            <li>Allez dans <strong>Outils > Options</strong></li>
-                            <li>Sélectionnez <strong>Web UI</strong> dans le menu de gauche</li>
-                            <li>Cochez <strong>"Activer le serveur Web"</strong></li>
-                            <li>Notez le <strong>Port</strong> (défaut: 8080)</li>
-                            <li>Définissez un nom d'utilisateur et un mot de passe si souhaité</li>
-                            <li>Cliquez OK et redémarrez qBittorrent</li>
+                            <li>{{ _('Ouvrez qBittorrent sur votre ordinateur ou serveur') }}</li>
+                            <li>{{ _('Allez dans') }} <strong>{{ _('Outils > Options') }}</strong></li>
+                            <li>{{ _('Sélectionnez') }} <strong>{{ _('Web UI') }}</strong> {{ _('dans le menu de gauche') }}</li>
+                            <li>{{ _('Cochez') }} <strong>\"{{ _('Activer le serveur Web') }}\"</strong></li>
+                            <li>{{ _('Notez le') }} <strong>{{ _('Port') }}</strong> {{ _('(défaut: 8080)') }}</li>
+                            <li>{{ _("Définissez un nom d'utilisateur et un mot de passe si souhaité") }}</li>
+                            <li>{{ _('Cliquez OK et redémarrez qBittorrent') }}</li>
                         </ol>
                     </div>
                 </details>
 
                 <details class="help-details">
-                    <summary>Comment accéder à qBittorrent depuis une autre machine ?</summary>
+                    <summary>{{ _('Comment accéder à qBittorrent depuis une autre machine ?') }}</summary>
                     <div class="help-content">
                         <ul>
-                            <li>Si qBittorrent est sur la même machine : <code>http://localhost:8080</code> ou <code>http://127.0.0.1:8080</code></li>
-                            <li>Si qBittorrent est sur une autre machine du réseau : <code>http://192.168.1.100:8080</code> (remplacez par l'IP)</li>
-                            <li>Assurez-vous que le port est accessible (pare-feu)</li>
-                            <li>En HTTPS, utilisez <code>https://</code> au lieu de <code>http://</code></li>
+                            <li>{{ _('Si qBittorrent est sur la même machine :') }} <code>http://localhost:8080</code> {{ _('ou') }} <code>http://127.0.0.1:8080</code></li>
+                            <li>{{ _('Si qBittorrent est sur une autre machine du réseau :') }} <code>http://192.168.1.100:8080</code> {{ _("(remplacez par l'IP)") }}</li>
+                            <li>{{ _('Assurez-vous que le port est accessible (pare-feu)') }}</li>
+                            <li>{{ _('En HTTPS, utilisez') }} <code>https://</code> {{ _('au lieu de') }} <code>http://</code></li>
                         </ul>
                     </div>
                 </details>
 
                 <details class="help-details">
-                    <summary>La connexion échoue, que faire ?</summary>
+                    <summary>{{ _('La connexion échoue, que faire ?') }}</summary>
                     <div class="help-content">
                         <ul>
-                            <li>Vérifiez que qBittorrent est bien démarré</li>
-                            <li>Vérifiez que le Web UI est activé dans les options</li>
-                            <li>Vérifiez que l'URL et le port sont corrects</li>
-                            <li>Vérifiez les identifiants (si configurés)</li>
-                            <li>Vérifiez que le port est accessible (pare-feu)</li>
-                            <li>Essayez d'accéder au Web UI dans votre navigateur pour vérifier</li>
+                            <li>{{ _('Vérifiez que qBittorrent est bien démarré') }}</li>
+                            <li>{{ _('Vérifiez que le Web UI est activé dans les options') }}</li>
+                            <li>{{ _("Vérifiez que l'URL et le port sont corrects") }}</li>
+                            <li>{{ _('Vérifiez les identifiants (si configurés)') }}</li>
+                            <li>{{ _('Vérifiez que le port est accessible (pare-feu)') }}</li>
+                            <li>{{ _("Essayez d'accéder au Web UI dans votre navigateur pour vérifier") }}</li>
                         </ul>
                     </div>
                 </details>
@@ -400,9 +397,9 @@
     <div class="tab-content" id="tab-badges">
         <div class="settings-section">
             <div class="section-header">
-                <h2>Badges d’état</h2>
+                <h2>{{ _('Badges d’état') }}</h2>
                 <p class="section-description">
-                    Personnalisez les couleurs des badges d'état des séries
+                    {{ _("Personnalisez les couleurs des badges d'état des séries") }}
                 </p>
             </div>
 
@@ -411,8 +408,8 @@
                     <!-- Badge Finie (Vert) -->
                     <div class="badge-config-item">
                         <div class="badge-label">
-                            <strong>Finie</strong>
-                            <small>Série complete (volumes locaux = MangaBaka) et terminée sur MangaBaka</small>
+                            <strong>{{ _('Finie') }}</strong>
+                            <small>{{ _('Série complete (volumes locaux = MangaBaka) et terminée sur MangaBaka') }}</small>
                         </div>
                         <div class="color-picker-group">
                             <input type="color" id="badgeColorComplete" value="#10b981">
@@ -423,8 +420,8 @@
                     <!-- Badge En Cours (Rouge) -->
                     <div class="badge-config-item">
                         <div class="badge-label">
-                            <strong>En cours</strong>
-                            <small>Volumes ne correspondent pas ou série en cours sur MangaBaka</small>
+                            <strong>{{ _('En cours') }}</strong>
+                            <small>{{ _('Volumes ne correspondent pas ou série en cours sur MangaBaka') }}</small>
                         </div>
                         <div class="color-picker-group">
                             <input type="color" id="badgeColorOngoing" value="#ef4444">
@@ -435,8 +432,8 @@
                     <!-- Badge Incomplet (Orange) -->
                     <div class="badge-config-item">
                         <div class="badge-label">
-                            <strong>Incomplet</strong>
-                            <small>Volumes manquants, série pas terminée</small>
+                            <strong>{{ _('Incomplet') }}</strong>
+                            <small>{{ _('Volumes manquants, série pas terminée') }}</small>
                         </div>
                         <div class="color-picker-group">
                             <input type="color" id="badgeColorIncomplete" value="#f59e0b">
@@ -447,8 +444,8 @@
                     <!-- Badge Manquant (Bleu) -->
                     <div class="badge-config-item">
                         <div class="badge-label">
-                            <strong>Manquant</strong>
-                            <small>Série terminée, volumes manquants</small>
+                            <strong>{{ _('Manquant') }}</strong>
+                            <small>{{ _('Série terminée, volumes manquants') }}</small>
                         </div>
                         <div class="color-picker-group">
                             <input type="color" id="badgeColorMissing" value="#3b82f6">
@@ -459,10 +456,10 @@
 
                 <div class="form-actions">
                     <button class="btn btn-primary" onclick="saveBadgeColors()">
-                        Sauvegarder les couleurs
+                        {{ _('Sauvegarder les couleurs') }}
                     </button>
                     <button class="btn btn-secondary" onclick="resetBadgeColors()">
-                        Réinitialiser aux défauts
+                        {{ _('Réinitialiser aux défauts') }}
                     </button>
                 </div>
             </div>
@@ -473,10 +470,9 @@
     <div class="tab-content" id="tab-logging">
         <div class="settings-section">
             <div class="section-header">
-                <h2>Journalisation</h2>
+                <h2>{{ _('Journalisation') }}</h2>
                 <p class="section-description">
-                    Niveau de détail du journal technique (scans, imports, MangaBaka, Prowlarr, qBittorrent, erreurs).
-                    Le changement s'applique immédiatement, sans redémarrage.
+                    {{ _("Niveau de détail du journal technique (scans, imports, MangaBaka, Prowlarr, qBittorrent, erreurs). Le changement s'applique immédiatement, sans redémarrage.") }}
                 </p>
             </div>
 
@@ -485,27 +481,25 @@
                     <label class="checkbox-label log-level-option">
                         <input type="radio" name="logLevel" value="INFO">
                         <span>
-                            <strong>Normal</strong>
-                            <small>Démarrage, tâches, imports, envois de torrents, avertissements et erreurs.</small>
+                            <strong>{{ _('Normal') }}</strong>
+                            <small>{{ _('Démarrage, tâches, imports, envois de torrents, avertissements et erreurs.') }}</small>
                         </span>
                     </label>
                     <label class="checkbox-label log-level-option">
                         <input type="radio" name="logLevel" value="DEBUG">
                         <span>
-                            <strong>Détaillé</strong>
-                            <small>En plus : chaque requête reçue, chaque appel à MangaBaka, Prowlarr et qBittorrent,
-                                le détail des scans. Pour le dépannage : le journal grossit plus vite.</small>
+                            <strong>{{ _('Détaillé') }}</strong>
+                            <small>{{ _('En plus : chaque requête reçue, chaque appel à MangaBaka, Prowlarr et qBittorrent, le détail des scans. Pour le dépannage : le journal grossit plus vite.') }}</small>
                         </span>
                     </label>
                 </div>
                 <p class="hint">
-                    Fichiers : <span class="mono">data/logs/app.log</span> (5 Mo par fichier, 5 archives conservées).
-                    Clés d'API et mots de passe sont masqués.
+                    {{ _('Fichiers :') }} <span class="mono">data/logs/app.log</span> {{ _("(5 Mo par fichier, 5 archives conservées). Clés d'API et mots de passe sont masqués.") }}
                 </p>
                 <div id="loggingMessage" class="message"></div>
                 <div class="form-actions">
-                    <button class="btn btn-primary" onclick="saveLogLevel()">Enregistrer</button>
-                    <a class="btn btn-secondary" href="/logs">Voir les logs</a>
+                    <button class="btn btn-primary" onclick="saveLogLevel()">{{ _('Enregistrer') }}</button>
+                    <a class="btn btn-secondary" href="/logs">{{ _('Voir les logs') }}</a>
                 </div>
             </div>
         </div>
@@ -515,23 +509,23 @@
     <div class="tab-content" id="tab-monitoring">
         <div class="settings-section">
             <div class="section-header">
-                <h2>Surveillance</h2>
+                <h2>{{ _('Surveillance') }}</h2>
                 <p class="section-description">
-                    Configurez la surveillance automatique des volumes manquants et nouveaux volumes
+                    {{ _('Configurez la surveillance automatique des volumes manquants et nouveaux volumes') }}
                 </p>
             </div>
 
-            <!-- Surveillance des Volumes Manquants -->
+            <!-- Missing volume monitoring -->
             <div class="settings-card">
                 <div class="card-title">
-                    <h3>Volumes manquants</h3>
+                    <h3>{{ _('Volumes manquants') }}</h3>
                 </div>
 
                 <div class="form-group checkbox-group">
                     <input type="checkbox" id="settingsMonitorMissing" checked>
                     <label for="settingsMonitorMissing">
-                        <strong>Activer la surveillance des volumes manquants</strong>
-                        <span class="help-text">Détecte automatiquement les volumes manquants dans vos séries</span>
+                        <strong>{{ _('Activer la surveillance des volumes manquants') }}</strong>
+                        <span class="help-text">{{ _('Détecte automatiquement les volumes manquants dans vos séries') }}</span>
                     </label>
                 </div>
 
@@ -539,13 +533,13 @@
                     <div class="form-group checkbox-group">
                         <input type="checkbox" id="settingsMissingSearch" checked>
                         <label for="settingsMissingSearch">
-                            <strong>Recherche automatique</strong>
-                            <span class="help-text">Recherche les volumes manquants</span>
+                            <strong>{{ _('Recherche automatique') }}</strong>
+                            <span class="help-text">{{ _('Recherche les volumes manquants') }}</span>
                         </label>
                     </div>
 
                     <div id="missingSources" class="sources-group">
-                        <label class="group-label">Sources activées</label>
+                        <label class="group-label">{{ _('Sources activées') }}</label>
                         <div class="form-group checkbox-group">
                             <input type="checkbox" id="settingsMissingProwlarr" checked>
                             <label for="settingsMissingProwlarr">Prowlarr</label>
@@ -555,54 +549,54 @@
                     <div class="form-group checkbox-group">
                         <input type="checkbox" id="settingsMissingAutoDownload">
                         <label for="settingsMissingAutoDownload">
-                            <strong>Téléchargement automatique</strong>
-                            <span class="help-text">Envoie automatiquement au client les volumes trouvés</span>
+                            <strong>{{ _('Téléchargement automatique') }}</strong>
+                            <span class="help-text">{{ _('Envoie automatiquement au client les volumes trouvés') }}</span>
                         </label>
                     </div>
 
-                    <!-- Fréquence de vérification -->
+                    <!-- Check frequency -->
                     <div class="form-group frequency-group">
-                        <label class="group-label">Fréquence de vérification</label>
+                        <label class="group-label">{{ _('Fréquence de vérification') }}</label>
                         <div class="form-row">
                             <div class="form-group">
-                                <label for="missingCheckInterval">Intervalle</label>
+                                <label for="missingCheckInterval">{{ _('Intervalle') }}</label>
                                 <input type="number" id="missingCheckInterval" value="1" min="1" max="999" placeholder="1" onchange="updateNextMissingCheck()" onkeyup="updateNextMissingCheck()">
                             </div>
                             <div class="form-group">
-                                <label for="missingCheckUnit">Unité</label>
+                                <label for="missingCheckUnit">{{ _('Unité') }}</label>
                                 <select id="missingCheckUnit" class="form-select" onchange="updateNextMissingCheck()">
-                                    <option value="hours">Heures</option>
-                                    <option value="days">Jours</option>
+                                    <option value="hours">{{ _('Heures') }}</option>
+                                    <option value="days">{{ _('Jours') }}</option>
                                 </select>
                             </div>
                         </div>
                         <div id="nextMissingCheck" class="next-check">
-                            Prochaine vérification: -
+                            {{ _('Prochaine vérification: -') }}
                         </div>
                     </div>
                 </div>
 
                 <div class="form-actions">
                     <button class="btn btn-primary" onclick="saveMonitoringConfig()">
-                        Sauvegarder
+                        {{ _('Sauvegarder') }}
                     </button>
                     <a href="/missing-monitor" class="btn btn-ghost">
-                        Aller à la surveillance
+                        {{ _('Aller à la surveillance') }}
                     </a>
                 </div>
             </div>
 
-            <!-- Surveillance des Nouveaux Volumes -->
+            <!-- New volume monitoring -->
             <div class="settings-card">
                 <div class="card-title">
-                    <h3>Nouveaux volumes</h3>
+                    <h3>{{ _('Nouveaux volumes') }}</h3>
                 </div>
 
                 <div class="form-group checkbox-group">
                     <input type="checkbox" id="settingsMonitorNew">
                     <label for="settingsMonitorNew">
-                        <strong>Activer la surveillance des nouveaux volumes</strong>
-                        <span class="help-text">Détecte automatiquement les nouveaux volumes publiés de vos séries</span>
+                        <strong>{{ _('Activer la surveillance des nouveaux volumes') }}</strong>
+                        <span class="help-text">{{ _('Détecte automatiquement les nouveaux volumes publiés de vos séries') }}</span>
                     </label>
                 </div>
 
@@ -610,13 +604,13 @@
                     <div class="form-group checkbox-group">
                         <input type="checkbox" id="settingsNewSearch" checked>
                         <label for="settingsNewSearch">
-                            <strong>Recherche automatique</strong>
-                            <span class="help-text">Recherche les nouveaux volumes</span>
+                            <strong>{{ _('Recherche automatique') }}</strong>
+                            <span class="help-text">{{ _('Recherche les nouveaux volumes') }}</span>
                         </label>
                     </div>
 
                     <div id="newSources" class="sources-group">
-                        <label class="group-label">Sources activées</label>
+                        <label class="group-label">{{ _('Sources activées') }}</label>
                         <div class="form-group checkbox-group">
                             <input type="checkbox" id="settingsNewProwlarr" checked>
                             <label for="settingsNewProwlarr">Prowlarr</label>
@@ -626,47 +620,47 @@
                     <div class="form-group checkbox-group">
                         <input type="checkbox" id="settingsNewAutoDownload">
                         <label for="settingsNewAutoDownload">
-                            <strong>Téléchargement automatique</strong>
-                            <span class="help-text">Envoie automatiquement au client les nouveaux volumes trouvés</span>
+                            <strong>{{ _('Téléchargement automatique') }}</strong>
+                            <span class="help-text">{{ _('Envoie automatiquement au client les nouveaux volumes trouvés') }}</span>
                         </label>
                     </div>
 
                     <div class="form-group checkbox-group">
                         <input type="checkbox" id="settingsMangaBakaCheck" checked>
                         <label for="settingsMangaBakaCheck">
-                            <strong>Vérifier MangaBaka</strong>
-                            <span class="help-text">Utilise MangaBaka pour détecter les nouveaux volumes</span>
+                            <strong>{{ _('Vérifier MangaBaka') }}</strong>
+                            <span class="help-text">{{ _('Utilise MangaBaka pour détecter les nouveaux volumes') }}</span>
                         </label>
                     </div>
 
-                    <!-- Fréquence de vérification -->
+                    <!-- Check frequency -->
                     <div class="form-group frequency-group">
-                        <label class="group-label">Fréquence de vérification</label>
+                        <label class="group-label">{{ _('Fréquence de vérification') }}</label>
                         <div class="form-row">
                             <div class="form-group">
-                                <label for="newCheckInterval">Intervalle</label>
+                                <label for="newCheckInterval">{{ _('Intervalle') }}</label>
                                 <input type="number" id="newCheckInterval" value="1" min="1" max="999" placeholder="1" onchange="updateNextNewCheck()" onkeyup="updateNextNewCheck()">
                             </div>
                             <div class="form-group">
-                                <label for="newCheckUnit">Unité</label>
+                                <label for="newCheckUnit">{{ _('Unité') }}</label>
                                 <select id="newCheckUnit" class="form-select" onchange="updateNextNewCheck()">
-                                    <option value="hours">Heures</option>
-                                    <option value="days">Jours</option>
+                                    <option value="hours">{{ _('Heures') }}</option>
+                                    <option value="days">{{ _('Jours') }}</option>
                                 </select>
                             </div>
                         </div>
                         <div id="nextNewCheck" class="next-check">
-                            Prochaine vérification: -
+                            {{ _('Prochaine vérification: -') }}
                         </div>
                     </div>
                 </div>
 
                 <div class="form-actions">
                     <button class="btn btn-primary" onclick="saveMonitoringConfig()">
-                        Sauvegarder
+                        {{ _('Sauvegarder') }}
                     </button>
                     <a href="/missing-monitor" class="btn btn-ghost">
-                        Aller à la surveillance
+                        {{ _('Aller à la surveillance') }}
                     </a>
                 </div>
             </div>

@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 
-{% block title %}Utilisateurs{% endblock %}
-{% block page_title %}Utilisateurs{% endblock %}
-{% block subtitle %}Comptes ayant accès à l'application{% endblock %}
+{% block title %}{{ _('Utilisateurs') }}{% endblock %}
+{% block page_title %}{{ _('Utilisateurs') }}{% endblock %}
+{% block subtitle %}{{ _("Comptes ayant accès à l'application") }}{% endblock %}
 
 {% block styles %}
 <style>
@@ -37,22 +37,22 @@
 {% endblock %}
 
 {% block header_actions %}
-<button class="btn btn-primary" onclick="openCreateModal()">{{ icon('plus') }}<span>Nouvel utilisateur</span></button>
+<button class="btn btn-primary" onclick="openCreateModal()">{{ icon('plus') }}<span>{{ _('Nouvel utilisateur') }}</span></button>
 {% endblock %}
 
 {% block content %}
 <div class="stats users-stats">
     <div class="stat-card">
         <div class="stat-value" id="total-users">0</div>
-        <div class="stat-label">Utilisateurs</div>
+        <div class="stat-label">{{ _('Utilisateurs') }}</div>
     </div>
     <div class="stat-card">
         <div class="stat-value" id="admin-users">0</div>
-        <div class="stat-label">Administrateurs</div>
+        <div class="stat-label">{{ _('Administrateurs') }}</div>
     </div>
     <div class="stat-card">
         <div class="stat-value" id="normal-users">0</div>
-        <div class="stat-label">Accès limité</div>
+        <div class="stat-label">{{ _('Accès limité') }}</div>
     </div>
 </div>
 
@@ -60,44 +60,44 @@
     <table class="table users-table">
         <thead>
             <tr>
-                <th>Utilisateur</th>
-                <th>Rôle</th>
-                <th>Permissions</th>
-                <th>Actions</th>
+                <th>{{ _('Utilisateur') }}</th>
+                <th>{{ _('Rôle') }}</th>
+                <th>{{ _('Permissions') }}</th>
+                <th>{{ _('Actions') }}</th>
             </tr>
         </thead>
         <tbody id="users-tbody">
-            <tr><td colspan="4" class="no-data">Chargement…</td></tr>
+            <tr><td colspan="4" class="no-data">{{ _('Chargement…') }}</td></tr>
         </tbody>
     </table>
 </div>
 {% endblock %}
 
 {% block modals %}
-<!-- Créer un utilisateur -->
+<!-- Create a user -->
 <div id="createModal" class="modal">
     <div class="modal-content">
         <div class="modal-header">
-            <h2>Nouvel utilisateur</h2>
-            <button class="modal-close" onclick="closeCreateModal()" aria-label="Fermer">&times;</button>
+            <h2>{{ _('Nouvel utilisateur') }}</h2>
+            <button class="modal-close" onclick="closeCreateModal()" aria-label="{{ _('Fermer') }}">&times;</button>
         </div>
         <div id="create-error" class="alert alert-error" style="display: none;"></div>
         <form id="createForm" onsubmit="handleCreateUser(event)">
             <div class="form-group">
-                <label for="username">Nom d'utilisateur</label>
-                <input type="text" id="username" name="username" required placeholder="minuscules, 3 à 32 caractères" autocomplete="off">
+                <label for="username">{{ _("Nom d'utilisateur") }}</label>
+                <input type="text" id="username" name="username" required placeholder="{{ _('minuscules, 3 à 32 caractères') }}" autocomplete="off">
             </div>
             <div class="form-group">
-                <label for="password">Mot de passe</label>
-                <input type="password" id="password" name="password" required placeholder="8 caractères minimum" autocomplete="new-password">
+                <label for="password">{{ _('Mot de passe') }}</label>
+                <input type="password" id="password" name="password" required placeholder="{{ _('8 caractères minimum') }}" autocomplete="new-password">
             </div>
             <label class="checkbox-label">
                 <input type="checkbox" id="is_admin" name="is_admin">
-                <span>Administrateur</span>
+                <span>{{ _('Administrateur') }}</span>
             </label>
             <div class="modal-footer">
-                <button type="button" class="btn btn-ghost" onclick="closeCreateModal()">Annuler</button>
-                <button type="submit" class="btn btn-primary">Créer</button>
+                <button type="button" class="btn btn-ghost" onclick="closeCreateModal()">{{ _('Annuler') }}</button>
+                <button type="submit" class="btn btn-primary">{{ _('Créer') }}</button>
             </div>
         </form>
     </div>
@@ -107,65 +107,65 @@
 <div id="editModal" class="modal">
     <div class="modal-content">
         <div class="modal-header">
-            <h2>Modifier l'utilisateur</h2>
-            <button class="modal-close" onclick="closeEditModal()" aria-label="Fermer">&times;</button>
+            <h2>{{ _("Modifier l'utilisateur") }}</h2>
+            <button class="modal-close" onclick="closeEditModal()" aria-label="{{ _('Fermer') }}">&times;</button>
         </div>
         <div id="edit-error" class="alert alert-error" style="display: none;"></div>
         <form id="editForm" onsubmit="handleEditUser(event)">
             <input type="hidden" id="edit-user-id">
             <div class="form-group">
-                <label>Nom d'utilisateur</label>
+                <label>{{ _("Nom d'utilisateur") }}</label>
                 <p id="edit-username" class="readonly-field"></p>
             </div>
             <label class="checkbox-label">
                 <input type="checkbox" id="edit-is-admin" name="is_admin">
-                <span>Administrateur (accès complet)</span>
+                <span>{{ _('Administrateur (accès complet)') }}</span>
             </label>
             <div class="modal-footer">
-                <button type="button" class="btn btn-ghost" onclick="closeEditModal()">Annuler</button>
-                <button type="submit" class="btn btn-primary">Enregistrer</button>
+                <button type="button" class="btn btn-ghost" onclick="closeEditModal()">{{ _('Annuler') }}</button>
+                <button type="submit" class="btn btn-primary">{{ _('Enregistrer') }}</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Réinitialiser le mot de passe -->
+<!-- Reset the password -->
 <div id="resetPwdModal" class="modal">
     <div class="modal-content">
         <div class="modal-header">
-            <h2>Nouveau mot de passe</h2>
-            <button class="modal-close" onclick="closeResetPwdModal()" aria-label="Fermer">&times;</button>
+            <h2>{{ _('Nouveau mot de passe') }}</h2>
+            <button class="modal-close" onclick="closeResetPwdModal()" aria-label="{{ _('Fermer') }}">&times;</button>
         </div>
         <div id="reset-error" class="alert alert-error" style="display: none;"></div>
         <form id="resetPwdForm" onsubmit="handleResetPassword(event)">
             <input type="hidden" id="reset-user-id">
             <div class="form-group">
-                <label>Utilisateur</label>
+                <label>{{ _('Utilisateur') }}</label>
                 <p id="reset-username" class="readonly-field"></p>
             </div>
             <div class="form-group">
-                <label for="new-password">Nouveau mot de passe</label>
-                <input type="password" id="new-password" name="password" required placeholder="8 caractères minimum" autocomplete="new-password">
+                <label for="new-password">{{ _('Nouveau mot de passe') }}</label>
+                <input type="password" id="new-password" name="password" required placeholder="{{ _('8 caractères minimum') }}" autocomplete="new-password">
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-ghost" onclick="closeResetPwdModal()">Annuler</button>
-                <button type="submit" class="btn btn-primary">Réinitialiser</button>
+                <button type="button" class="btn btn-ghost" onclick="closeResetPwdModal()">{{ _('Annuler') }}</button>
+                <button type="submit" class="btn btn-primary">{{ _('Réinitialiser') }}</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Supprimer un utilisateur -->
+<!-- Delete a user -->
 <div id="deleteModal" class="modal">
     <div class="modal-content">
         <div class="modal-header">
-            <h2>Supprimer l'utilisateur</h2>
-            <button class="modal-close" onclick="closeDeleteModal()" aria-label="Fermer">&times;</button>
+            <h2>{{ _("Supprimer l'utilisateur") }}</h2>
+            <button class="modal-close" onclick="closeDeleteModal()" aria-label="{{ _('Fermer') }}">&times;</button>
         </div>
         <p id="delete-message"></p>
         <div class="modal-footer">
-            <button type="button" class="btn btn-ghost" onclick="closeDeleteModal()">Annuler</button>
-            <button type="button" class="btn btn-danger" onclick="confirmDelete()">Supprimer</button>
+            <button type="button" class="btn btn-ghost" onclick="closeDeleteModal()">{{ _('Annuler') }}</button>
+            <button type="button" class="btn btn-danger" onclick="confirmDelete()">{{ _('Supprimer') }}</button>
         </div>
     </div>
 </div>

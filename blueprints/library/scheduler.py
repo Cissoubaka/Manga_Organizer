@@ -1,5 +1,5 @@
 """
-Gestionnaire du scraping automatique pour l'importation de fichiers
+Scheduler for the automatic import of files
 """
 import os
 
@@ -7,10 +7,11 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 import tasks
 import logging
+from i18n import _
 
 logger = logging.getLogger(__name__)
 
-# Âge minimal d'un fichier (secondes depuis sa dernière modification) avant import auto
+# Minimum age of a file (seconds since its last change) before automatic import
 MIN_FILE_AGE_SECONDS = 120
 
 
@@ -23,25 +24,25 @@ class LibraryImportScheduler:
         self.job_id = 'library_auto_import'
         
     def init_app(self, app):
-        """Initialiser le scheduler avec l'app Flask"""
+        """Initialises the scheduler with the Flask app"""
         self.app = app
         
     def start(self):
-        """Démarrer le scheduler"""
+        """Starts the scheduler"""
         if self.scheduler is None:
             self.scheduler = BackgroundScheduler(daemon=True)
             self.scheduler.start()
             logger.info("Scheduler d'import automatique démarré")
         
     def stop(self):
-        """Arrêter le scheduler"""
+        """Stops the scheduler"""
         if self.scheduler and self.scheduler.running:
             self.scheduler.shutdown(wait=False)
             self.scheduler = None
             logger.info("Scheduler d'import automatique arrêté")
     
     def add_job(self, interval_value, interval_unit):
-        """Programme l'import automatique (ValueError si l'intervalle est invalide)"""
+        """Schedules the automatic import (ValueError if the interval is invalid)"""
         from blueprints.missing_monitor.scheduler import make_trigger
         trigger = make_trigger(interval_value, interval_unit)
         self.start()
@@ -57,13 +58,13 @@ class LibraryImportScheduler:
         logger.info(f"Tâche d'import automatique programmée: tous les {interval_value} {interval_unit}")
 
     def remove_job(self):
-        """Supprimer la tâche d'import automatique"""
+        """Removes the automatic import job"""
         if self.scheduler and self.scheduler.get_job(self.job_id):
             self.scheduler.remove_job(self.job_id)
             logger.info("Tâche d'import automatique supprimée")
     
     def _auto_import(self):
-        """Fonction appelée par le scheduler pour importer automatiquement les fichiers"""
+        """Called by the scheduler to import the files automatically"""
         if not self.app:
             logger.error("Erreur: App Flask non initialisée")
             return
@@ -72,11 +73,11 @@ class LibraryImportScheduler:
             try:
                 logger.info("Import automatique en cours...")
                 
-                # Import local pour éviter les boucles circulaires
+                # Local import to avoid circular imports
                 from . import routes
                 from .importer import list_import_files
                 
-                # Charger la configuration d'import
+                # Load the import settings
                 config = routes.load_library_import_config()
                 
                 if not config.get('auto_import_enabled', False):
@@ -88,8 +89,8 @@ class LibraryImportScheduler:
                     logger.warning(f"Chemin d'import invalide ou inexistant: {import_path}")
                     return
                 
-                # Fichiers modifiés il y a moins de MIN_FILE_AGE secondes ignorés :
-                # téléchargement probablement encore en cours
+                # Files changed less than MIN_FILE_AGE seconds ago are skipped:
+                # download probably still in progress
                 files_to_import = []
                 for file_info in list_import_files(import_path, min_age_seconds=MIN_FILE_AGE_SECONDS):
                     parsed = file_info['parsed']
@@ -106,8 +107,8 @@ class LibraryImportScheduler:
                 
                 logger.info(f"{len(files_to_import)} fichier(s) trouvé(s) pour import automatique")
                 
-                # Exécuter l'import (une seule tâche lourde à la fois)
-                with tasks.exclusive('import', 'Import automatique'):
+                # Run the import (one heavy task at a time)
+                with tasks.exclusive('import', _('Import automatique')):
                     success, stats = routes.execute_auto_import(files_to_import, import_path)
 
                 if success:
@@ -116,7 +117,7 @@ class LibraryImportScheduler:
                     logger.error("Erreur lors de l'import automatique")
 
             except tasks.TaskBusy as e:
-                # Pas grave : le prochain passage du scheduler s'en chargera
+                # No problem: the next scheduler run will handle it
                 logger.info(f"Import automatique reporté : {e}")
             except Exception as e:
                 logger.exception(f"Erreur lors de l'import automatique: {e}")
@@ -124,5 +125,5 @@ class LibraryImportScheduler:
                 traceback.print_exc()
 
 
-# Instance globale du scheduler
+# Global scheduler instance
 library_import_scheduler = LibraryImportScheduler()

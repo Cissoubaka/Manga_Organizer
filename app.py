@@ -1,5 +1,5 @@
 """
-Point d'entrée principal de l'application Manga Manager
+Main entry point of the Manga Organizer application
 """
 from flask import Flask, send_from_directory, request, jsonify, redirect, g
 from dotenv import load_dotenv
@@ -9,22 +9,23 @@ import mimetypes
 import os
 import time
 
-# Charger les variables d'environnement depuis .env (dans le répertoire de l'app)
+# Load the environment variables from .env (in the app directory)
 env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
 load_dotenv(env_path)
 
 from config import config
 from encryption import ensure_encryption_key
 from app_logging import setup_logging
+from i18n import _
 
 logger = logging.getLogger(__name__)
 
-# Manifeste de l'application installable (absent de la table des types par défaut)
+# Installable application manifest (missing from the default types table)
 mimetypes.add_type('application/manifest+json', '.webmanifest')
 
-# Requêtes non journalisées même en mode détaillé : fichiers statiques et
-# interrogations périodiques de l'interface (elles noieraient le journal)
-_QUIET_ENDPOINTS = {'static', 'serve_cover', 'favicon', 'library.task_status', 'logs.logs_api'}
+# Requests never logged, even in detailed mode: static files and
+# periodic polling from the interface (they would flood the log)
+_QUIET_ENDPOINTS = {'static', 'i18n_catalog', 'serve_cover', 'favicon', 'library.task_status', 'logs.logs_api'}
 
 
 def _env_flag(name, default=False):
@@ -32,26 +33,26 @@ def _env_flag(name, default=False):
 
 
 def create_app(config_name='default'):
-    """Factory pour créer l'application Flask"""
+    """Factory creating the Flask application"""
 
     setup_logging()
     from version import get_version
     logger.info(f"Démarrage de Manga Organizer {get_version()} (configuration {config_name})")
 
-    # Initialiser la clé de chiffrement
+    # Initialise the encryption key
     ensure_encryption_key()
 
     app = Flask(__name__)
     app.config.from_object(config[config_name])
 
-    # Initialiser l'app (créer les répertoires, la base, purger les orphelins)
+    # Initialise the app (create the directories and the database, purge orphans)
     config[config_name].init_app(app)
 
-    # 🔐 Derrière un reverse proxy (nginx, Traefik, Caddy...), TRUST_PROXY=<nombre
-    # de proxys> permet de récupérer la vraie IP du client (X-Forwarded-For).
-    # Sans cela, tous les clients partagent l'IP du proxy : 10 échecs de
-    # connexion bloqueraient tout le monde. Ne pas l'activer sans proxy (l'en-tête
-    # serait falsifiable par le client).
+    # 🔐 Behind a reverse proxy (nginx, Traefik, Caddy...), TRUST_PROXY=<number
+    # of proxies> gives the real client IP (X-Forwarded-For).
+    # Without it, every client shares the proxy IP: 10 failed
+    # logins would lock everybody out. Do not enable it without a proxy (the header
+    # could be forged by the client).
     trusted_proxies = int(os.environ.get('TRUST_PROXY', '0') or 0)
     if trusted_proxies > 0:
         from werkzeug.middleware.proxy_fix import ProxyFix
@@ -59,11 +60,15 @@ def create_app(config_name='default'):
                                 x_host=trusted_proxies)
         logger.info(f"Reverse proxy de confiance : {trusted_proxies}")
 
-    # 🔐 Protection CSRF : jeton vérifié sur toutes les requêtes modifiantes
-    # (le jeton est fourni aux pages via <meta name="csrf-token"> et renvoyé
-    # par static/js/csrf.js dans l'en-tête X-CSRFToken)
+    # 🔐 CSRF protection: token checked on every modifying request
+    # (the token is given to pages through <meta name="csrf-token"> and sent back
+    # by static/js/csrf.js in the X-CSRFToken header)
     from flask_wtf.csrf import CSRFProtect, generate_csrf
     CSRFProtect(app)
+
+    # Interface translation (English by default, French on request)
+    import i18n
+    i18n.init_app(app)
 
     @app.context_processor
     def inject_csrf_token():
@@ -71,8 +76,8 @@ def create_app(config_name='default'):
 
     @app.after_request
     def set_csrf_cookie(response):
-        # Le jeton est aussi exposé en cookie lisible par le JS de la page
-        # (même origine uniquement) pour les pages sans balise <meta>
+        # The token is also exposed in a cookie readable by the page JS
+        # (same origin only) for pages without the <meta> tag
         if request.endpoint != 'static':
             response.set_cookie('csrf_token', generate_csrf(), samesite='Strict',
                                 secure=app.config.get('SESSION_COOKIE_SECURE', False))
@@ -84,12 +89,12 @@ def create_app(config_name='default'):
     def handle_csrf_error(error):
         from audit_log import log_csrf_failure
         log_csrf_failure(error.description)
-        return jsonify({'success': False, 'error': 'Jeton CSRF invalide ou expiré. Rechargez la page.'}), 400
+        return jsonify({'success': False, 'error': _('Jeton CSRF invalide ou expiré. Rechargez la page.')}), 400
 
     logger.debug("Protection CSRF activée")
 
-    # 🔐 CORS : l'interface est servie par la même origine, CORS est donc
-    # désactivé par défaut. CORS_ORIGINS="https://a,https://b" pour l'ouvrir.
+    # 🔐 CORS: the interface is served from the same origin, so CORS is
+    # disabled by default. CORS_ORIGINS="https://a,https://b" to open it.
     cors_origins = [o.strip() for o in os.environ.get('CORS_ORIGINS', '').split(',') if o.strip()]
     if cors_origins:
         from flask_cors import CORS
@@ -98,14 +103,14 @@ def create_app(config_name='default'):
              allow_headers=['Content-Type', 'Authorization', 'X-CSRFToken'], max_age=3600)
         logger.info(f"CORS autorisé pour : {', '.join(cors_origins)}")
 
-    # 🔐 SÉCURITÉ: Ajouter les en-têtes HTTP de sécurité
+    # 🔐 SECURITY: add the HTTP security headers
     @app.after_request
     def set_security_headers(response):
         response.headers['X-Frame-Options'] = 'SAMEORIGIN'
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'same-origin'
-        # 'unsafe-inline' reste nécessaire tant que les templates contiennent
-        # des scripts et gestionnaires onclick en ligne
+        # 'unsafe-inline' is still needed while templates contain
+        # inline scripts and onclick handlers
         response.headers['Content-Security-Policy'] = (
             "default-src 'self'; "
             "script-src 'self' 'unsafe-inline'; "
@@ -117,14 +122,14 @@ def create_app(config_name='default'):
             "base-uri 'self'; "
             "form-action 'self'"
         )
-        # HSTS uniquement si l'application est servie en HTTPS
+        # HSTS only if the application is served over HTTPS
         if app.config.get('SESSION_COOKIE_SECURE'):
             response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
         return response
 
     logger.debug("En-têtes de sécurité HTTP activés")
 
-    # Mode détaillé : chaque requête reçue, avec son statut et sa durée
+    # Detailed mode: every request received, with its status and duration
     request_logger = logging.getLogger('http.access')
 
     @app.before_request
@@ -141,18 +146,18 @@ def create_app(config_name='default'):
                                  f"({elapsed:.0f} ms, {user})")
         return response
 
-    # 🔐 SÉCURITÉ: INITIALISER Flask-Login AVANT les blueprints
+    # 🔐 SECURITY: INITIALISE Flask-Login BEFORE the blueprints
     from auth import login_manager, auth_bp, _create_default_user, enforce_password_change
     login_manager.init_app(app)
-    # Mot de passe par défaut ou réinitialisé : changement obligatoire
+    # Default or reset password: change required
     app.before_request(enforce_password_change)
 
     @login_manager.unauthorized_handler
     def unauthorized():
-        """401 JSON pour l'API, redirection vers la connexion pour les pages"""
+        """401 JSON for the API, redirect to the login page for pages"""
         if request.path.startswith('/api/'):
-            return jsonify({'success': False, 'error': 'Authentification requise'}), 401
-        # Chemin relatif uniquement (jamais d'URL absolue dans next)
+            return jsonify({'success': False, 'error': _('Authentification requise')}), 401
+        # Relative path only (never an absolute URL in next)
         return redirect('/auth/login?next=' + quote(request.full_path.rstrip('?'), safe='/'))
 
     logger.debug("Authentification Flask-Login initialisée")
@@ -161,7 +166,7 @@ def create_app(config_name='default'):
     from middleware import init_rate_limiter
     limiter = init_rate_limiter(app)
 
-    # Couvertures (images des séries) : réservées aux utilisateurs connectés
+    # Covers (series images): reserved to logged-in users
     from flask_login import login_required
 
     @app.route('/favicon.ico')
@@ -174,7 +179,7 @@ def create_app(config_name='default'):
     def serve_cover(filename):
         return send_from_directory(app.config['COVERS_DIR'], filename, max_age=86400)
 
-    # Enregistrer les blueprints APRÈS que login_manager soit initialisé
+    # Register the blueprints AFTER login_manager is initialised
     from blueprints.library import library_bp
     from blueprints.search import search_bp
     from blueprints.emule import emule_bp
@@ -198,16 +203,16 @@ def create_app(config_name='default'):
     app.register_blueprint(logs_bp)
     app.register_blueprint(auth_bp)
 
-    # Le suivi des tâches de fond interroge le serveur toutes les 2 s :
-    # ne pas le compter dans la limite globale de requêtes
+    # Background task tracking polls the server every 2 s:
+    # do not count it in the global request limit
     limiter.exempt(app.view_functions['library.task_status'])
-    # Idem pour le suivi en direct de la page Logs
+    # Same for the live follow of the Logs page
     limiter.exempt(app.view_functions['logs.logs_api'])
-    # Connexion : limite dédiée, en plus du blocage d'IP après 10 échecs
+    # Login: dedicated limit, on top of IP blocking after 10 failures
     app.view_functions['auth.login'] = limiter.limit(
         os.environ.get('LOGIN_RATE_LIMIT', '10 per minute'))(app.view_functions['auth.login'])
 
-    # Créer l'utilisateur par défaut s'il n'existe pas
+    # Create the default user if it does not exist
     _create_default_user()
 
     from blueprints.missing_monitor.scheduler import missing_volume_scheduler
@@ -215,7 +220,7 @@ def create_app(config_name='default'):
     missing_volume_scheduler.init_app(app)
     library_import_scheduler.init_app(app)
 
-    # Démarrer les schedulers selon les configurations enregistrées
+    # Start the schedulers according to the saved settings
     with app.app_context():
         from blueprints.library.import_history import init_import_history_table
         init_import_history_table()
@@ -242,7 +247,7 @@ def create_app(config_name='default'):
 
 
 if __name__ == '__main__':
-    # Mode développement (python app.py). En production : python run.py
+    # Development mode (python app.py). In production: python run.py
     config_name = os.getenv('FLASK_ENV', 'development')
     app = create_app(config_name)
     port = int(os.environ.get('PORT', 5000))

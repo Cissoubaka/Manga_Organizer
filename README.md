@@ -1,60 +1,63 @@
 # Manga Organizer
 
-Application web pour gérer une collection de mangas numériques : inventaire des bibliothèques, métadonnées, import des nouveaux fichiers et suivi des volumes manquants.
+**English** · [Français](README_fr.md)
 
-![Une bibliothèque : couvertures, état de chaque série et volumes possédés](docs/screenshots/bibliotheque.jpg)
+Web application to manage a digital manga collection: library inventory, metadata, importing new files and tracking missing volumes.
+
+![A library: covers, status of each series and owned volumes](docs/screenshots/bibliotheque.jpg)
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/fiche-serie.jpg" alt="Fiche d'une série"><br><sub>Fiche d'une série : métadonnées MangaBaka, volumes manquants, fichiers</sub></td>
-    <td width="50%"><img src="docs/screenshots/bibliotheques.jpg" alt="Liste des bibliothèques"><br><sub>Les bibliothèques et la recherche globale</sub></td>
+    <td width="50%"><img src="docs/screenshots/fiche-serie.jpg" alt="Series sheet"><br><sub>Series sheet: MangaBaka metadata, missing volumes, files</sub></td>
+    <td width="50%"><img src="docs/screenshots/bibliotheques.jpg" alt="Library list"><br><sub>Libraries and global search</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/decouvrir.jpg" alt="Page Découvrir"><br><sub>Découvrir : trouver une nouvelle série et l'ajouter</sub></td>
-    <td width="50%"><img src="docs/screenshots/surveillance.jpg" alt="Surveillance des volumes manquants"><br><sub>Surveillance des volumes manquants et téléchargements</sub></td>
+    <td width="50%"><img src="docs/screenshots/decouvrir.jpg" alt="Discover page"><br><sub>Discover: find a new series and add it</sub></td>
+    <td width="50%"><img src="docs/screenshots/surveillance.jpg" alt="Missing volume monitoring"><br><sub>Missing volume monitoring and downloads</sub></td>
   </tr>
 </table>
 
-## Fonctionnalités
+## Features
 
-**Bibliothèques**
-- Plusieurs bibliothèques, chacune pointant vers un dossier du disque
-- Scan des séries et des volumes : numéros, volumes manquants, nombre de pages
-- Filtres et recherche dans les séries, tags, marquage des one-shots
-- Renommage des fichiers d'une série selon un modèle, avec aperçu avant application
-- Déplacement de séries d'une bibliothèque à une autre
+**Libraries**
+- Several libraries, each pointing to a folder on disk
+- Scan of series and volumes: numbers, missing volumes, page count
+- Filters and search in series, tags, one-shot marking
+- Renaming of a series' files from a pattern, with a preview before applying
+- Moving series from one library to another
 
-**Métadonnées ([MangaBaka](https://mangabaka.org))**
-- Couverture, statut, nombre de volumes, éditeur, auteurs, années de publication
-- Enrichissement d'une bibliothèque entière en tâche de fond, ou série par série
-- Association directe par lien MangaBaka pour les séries que la recherche ne trouve pas
-- Mise à jour automatique chaque nuit des séries en cours (statut, nombre de volumes)
-- Recherche de nouvelles séries et création de leur dossier (page « Découvrir »)
+**Metadata ([MangaBaka](https://mangabaka.org))**
+- Cover, status, number of volumes, publisher, authors, publication years
+- Enrichment of a whole library as a background task, or series by series
+- Direct linking with a MangaBaka link for series the search does not find
+- Nightly automatic update of ongoing series (status, number of volumes)
+- Search for new series and creation of their folder ("Discover" page)
 
 **Import**
-- Import des fichiers d'un dossier vers la bonne série, manuel ou programmé
-- Reconnaissance du titre et du numéro de volume dans le nom du fichier
-- Création automatique des séries inconnues (optionnelle)
-- Gestion des doublons et des remplacements, historique des imports avec annulation
+- Import of the files of a folder into the right series, manual or scheduled
+- Recognition of the title and volume number in the file name
+- Automatic creation of unknown series (optional)
+- Handling of duplicates and replacements, import history with undo
 
-**Volumes manquants et nouveautés**
-- Détection des volumes manquants et des nouveaux volumes parus
-- Recherche sur les indexeurs [Prowlarr](https://prowlarr.com)
-- Envoi des téléchargements vers qBittorrent ou aMule/eMule, manuel ou automatique
+**Missing volumes and new releases**
+- Detection of missing volumes and newly released volumes
+- Search on [Prowlarr](https://prowlarr.com) indexers
+- Sending downloads to qBittorrent or aMule/eMule, manually or automatically
 
 **Administration**
-- Comptes utilisateurs avec rôle administrateur
-- Journal d'audit : tableau de bord, alertes, exports CSV, JSON et PDF
-- Logs techniques consultables dans l'interface (filtres, recherche, suivi en direct, téléchargement), niveau normal ou détaillé
-- Identifiants des services tiers chiffrés sur le disque
+- User accounts with an administrator role
+- Audit log: dashboard, alerts, CSV, JSON and PDF exports
+- Technical logs viewable in the interface (filters, search, live follow, download), normal or detailed level
+- Third-party service credentials encrypted on disk
+- Interface in English or French, chosen by each user (side menu or login page)
 
-## Formats pris en charge
+## Supported formats
 
-`.cbz`, `.cbr`, `.cb7`, `.zip`, `.rar` (RAR4 et RAR5), `.7z`, `.pdf`, `.epub`
+`.cbz`, `.cbr`, `.cb7`, `.zip`, `.rar` (RAR4 and RAR5), `.7z`, `.pdf`, `.epub`
 
-## Installation avec Docker
+## Installation with Docker
 
-Image publiée : `cissoubaka/manga-organizer` (amd64 et arm64).
+Published image: `cissoubaka/manga-organizer` (amd64 and arm64).
 
 ```bash
 git clone https://github.com/Cissoubaka/Manga_Organizer.git
@@ -63,20 +66,20 @@ cp docker-compose.example.yml docker-compose.yml
 cp .env.example .env
 ```
 
-Dans `docker-compose.yml`, ajoutez la ligne `image: cissoubaka/manga-organizer:latest` (ou `build: .` pour construire l'image localement) et remplacez `/path/to/library/` par le dossier contenant vos mangas. Puis :
+In `docker-compose.yml`, add the line `image: cissoubaka/manga-organizer:latest` (or `build: .` to build the image locally) and replace `/path/to/library/` with the folder containing your manga. Then:
 
 ```bash
 docker compose up -d
 docker compose logs -f manga-organizer   # logs
 ```
 
-L'application est accessible sur http://localhost:5000.
+The application is available at http://localhost:5000.
 
-Toutes les données (base, couvertures, configuration, utilisateurs) sont dans le volume `./data` : c'est le seul dossier à sauvegarder.
+All data (database, covers, settings, users) lives in the `./data` volume: it is the only folder to back up.
 
-## Installation sans Docker
+## Installation without Docker
 
-Prérequis : Python 3.10 ou plus récent, `unrar` pour les archives RAR, `p7zip-full` pour les archives 7z, `amule-utils` pour l'intégration aMule (optionnel).
+Requirements: Python 3.10 or newer, `unrar` for RAR archives, `p7zip-full` for 7z archives, `amule-utils` for the aMule integration (optional).
 
 ```bash
 git clone https://github.com/Cissoubaka/Manga_Organizer.git
@@ -88,43 +91,44 @@ cp .env.example .env
 python run.py
 ```
 
-## Premier démarrage
+## First start
 
-Un compte `admin` / `admin123` est créé au premier lancement. Un nouveau mot de passe est demandé dès la première connexion ; l'application reste inaccessible tant qu'il n'est pas changé.
+An `admin` / `admin123` account is created on first launch. A new password is required at the first login; the application stays inaccessible until it is changed.
 
-Mot de passe administrateur perdu : arrêtez l'application, supprimez `data/users.json` puis relancez-la. Le compte `admin` / `admin123` est recréé (les autres comptes sont perdus, pas les bibliothèques).
+Lost administrator password: stop the application, delete `data/users.json`, then start it again. The `admin` / `admin123` account is recreated (other accounts are lost, libraries are not).
 
 ## Configuration
 
-Les variables d'environnement sont décrites dans [`.env.example`](.env.example) :
+Environment variables are described in [`.env.example`](.env.example):
 
-| Variable | Rôle | Défaut |
+| Variable | Purpose | Default |
 |---|---|---|
-| `SECRET_KEY` | Clé des sessions ; générée et conservée dans `data/` si vide | (vide) |
-| `PORT` | Port d'écoute | `5000` |
-| `TRUST_PROXY` | Nombre de reverse proxys devant l'application | `0` |
-| `SESSION_COOKIE_SECURE` | `true` si l'application est servie en HTTPS | `false` |
-| `AMULE_HOST` | Adresse de la machine qui exécute aMule | `host.docker.internal` |
-| `LOG_LEVEL` | Niveau des logs (`INFO` ou `DEBUG`) tant qu'il n'a pas été choisi dans Configuration | `INFO` |
+| `SECRET_KEY` | Session key; generated and kept in `data/` if empty | (empty) |
+| `PORT` | Listening port | `5000` |
+| `TRUST_PROXY` | Number of reverse proxies in front of the application | `0` |
+| `SESSION_COOKIE_SECURE` | `true` if the application is served over HTTPS | `false` |
+| `AMULE_HOST` | Address of the machine running aMule | `host.docker.internal` |
+| `LOG_LEVEL` | Log level (`INFO` or `DEBUG`) until one is chosen in Settings | `INFO` |
+| `DEFAULT_LANGUAGE` | Interface language until the user picks one (`en` or `fr`) | `en` |
 
-Les services externes se configurent dans l'application, page **Configuration** :
+External services are configured in the application, on the **Settings** page:
 
-- **Prowlarr** : URL, clé API, indexeurs à utiliser
-- **qBittorrent** : URL, port, identifiants
-- **aMule / eMule** : hôte, port EC (4712 par défaut), mot de passe EC. Côté aMule, activez le serveur EC et les connexions externes.
+- **Prowlarr**: URL, API key, indexers to use
+- **qBittorrent**: URL, port, credentials
+- **aMule / eMule**: host, EC port (4712 by default), EC password. On the aMule side, enable the EC server and external connections.
 
-L'import programmé et la surveillance des volumes se configurent sur les pages **Import** et **Surveillance**.
+Scheduled import and volume monitoring are configured on the **Import** and **Monitoring** pages.
 
-Les logs techniques sont écrits dans `data/logs/app.log` (5 Mo par fichier, 5 archives) et sur la sortie standard (`docker logs`). La page **Logs** du menu Administration permet de les consulter et de les télécharger ; le niveau **Détaillé** (onglet Journalisation de la page Configuration) ajoute chaque requête et chaque appel à MangaBaka, Prowlarr et qBittorrent, pour le dépannage. Clés d'API et mots de passe sont masqués.
+Technical logs are written to `data/logs/app.log` (5 MB per file, 5 archives) and to standard output (`docker logs`). The **Logs** page of the Administration menu lets you view and download them; the **Detailed** level (Logging tab of the Settings page) adds every request and every call to MangaBaka, Prowlarr and qBittorrent, for troubleshooting. API keys and passwords are masked.
 
 ## Technologies
 
-Flask, SQLite, APScheduler, Waitress, JavaScript sans framework.
+Flask, SQLite, APScheduler, Waitress, framework-free JavaScript.
 
-## Licence
+## License
 
-Manga Organizer est un logiciel libre distribué sous licence [GNU AGPL-3.0](LICENSE). Vous pouvez l'utiliser, le modifier et le redistribuer. Si vous diffusez une version modifiée, ou si vous la mettez à disposition d'autres personnes par le réseau (en tant que service web), vous devez en publier le code source sous la même licence.
+Manga Organizer is free software distributed under the [GNU AGPL-3.0](LICENSE) license. You may use, modify and redistribute it. If you distribute a modified version, or make it available to other people over a network (as a web service), you must publish its source code under the same license.
 
-## Données MangaBaka
+## MangaBaka data
 
-Les métadonnées viennent de l'API publique MangaBaka (sans clé API), sous licence [CC BY-NC-SA 4.0](https://mangabaka.org/about/data-license) : usage personnel et non commercial, avec attribution.
+Metadata comes from the public MangaBaka API (no API key), licensed under [CC BY-NC-SA 4.0](https://mangabaka.org/about/data-license): personal and non-commercial use, with attribution.

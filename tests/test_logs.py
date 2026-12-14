@@ -1,6 +1,6 @@
 """
-Journal technique : écriture dans data/logs, lecture filtrée, masquage des
-secrets, niveau réglable et accès réservé aux administrateurs.
+Technical log: writing to data/logs, filtered reading, masking of
+secrets, adjustable level and access restricted to administrators.
 """
 import logging
 import os
@@ -10,7 +10,7 @@ import pytest
 
 @pytest.fixture
 def journal(app):
-    """Journal vide au départ du test, niveau normal à la fin"""
+    """Empty log at the start of the test, normal level at the end"""
     import app_logging
     for path in app_logging.log_files():
         open(path, 'w').close()
@@ -64,7 +64,7 @@ def test_filtres_niveau_module_texte_et_suivi(journal):
     last = journal.read_entries()[-1]['time']
     logging.getLogger('blueprints.library.scanner').info('nouveau')
     new = journal.read_entries(since=last)
-    assert [e['message'] for e in new] == ['nouveau'] or new == []  # même milliseconde : ignoré
+    assert [e['message'] for e in new] == ['nouveau'] or new == []  # same millisecond: ignored
 
 
 def test_niveau_detaille_applique_et_enregistre(admin, journal):
@@ -75,7 +75,7 @@ def test_niveau_detaille_applique_et_enregistre(admin, journal):
     assert response.get_json() == {'success': True, 'level': 'DEBUG'}
     assert journal.load_level() == 'DEBUG'
     logging.getLogger('test').debug('visible')
-    # Mode détaillé : chaque requête reçue est journalisée
+    # Detailed mode: every received request is logged
     admin.get('/api/libraries')
 
     messages = [e['message'] for e in journal.read_entries()]

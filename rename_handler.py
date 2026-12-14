@@ -1,63 +1,64 @@
 """
-Module pour gérer le renommage de fichiers avec tags personnalisés
-Tags supportés:
-  [C] - Compteur (Ex: [C:01:3] pour compteur de 01 avec 3 chiffres)
-  [E] - Extension du fichier (Ex: [E] -> .pdf)
-  [T] - Titre de la série
-  [V] - Numéro de volume
-  [P] - Numéro de partie (si applicable)
-  [N] - Nom du fichier original (sans extension)
+Module handling file renaming with custom tags
+Supported tags:
+  [C] - Counter (e.g. [C:01:3] for a counter from 01 with 3 digits)
+  [E] - File extension (e.g. [E] -> .pdf)
+  [T] - Series title
+  [V] - Volume number
+  [P] - Part number (if applicable)
+  [N] - Original file name (without extension)
 """
 import re
 from pathlib import Path
 from typing import List, Dict, Tuple
 import logging
+from i18n import _
 
 logger = logging.getLogger(__name__)
 
 
 class RenamePattern:
-    """Classe pour gérer les patterns de renommage avec tags"""
+    """Class handling the renaming patterns with tags"""
     
     def __init__(self, pattern: str):
         """
-        Initialise un pattern de renommage
-        
+        Initialises a renaming pattern
+
         Args:
-            pattern: Pattern avec tags. Ex: "[T] - Vol [V] [E]"
+            pattern: Pattern with tags. E.g. "[T] - Vol [V] [E]"
         """
         self.pattern = pattern
         self.tags = self._extract_tags()
     
     def _extract_tags(self) -> List[str]:
-        """Extrait tous les tags du pattern"""
-        # Match [TAG] ou [TAG:param1:param2:...]
+        """Extracts every tag of the pattern"""
+        # Match [TAG] or [TAG:param1:param2:...]
         return re.findall(r'\[([^\]]+)\]', self.pattern)
     
     def validate(self) -> Tuple[bool, str]:
         """
-        Valide le pattern
-        
+        Validates the pattern
+
         Returns:
             Tuple (is_valid, error_message)
         """
         for tag in self.tags:
             tag_name = tag.split(':')[0].upper()
             
-            # Vérifier que le tag est supporté
+            # Check that the tag is supported
             if tag_name not in ['C', 'E', 'T', 'V', 'P', 'N']:
-                return False, f"Tag non supporté: [{tag}]"
+                return False, _('Tag non supporté: [{tag}]', tag=tag)
             
-            # Validations spécifiques par tag
+            # Tag-specific validations
             if tag_name == 'C':
                 parts = tag.split(':')
                 if len(parts) < 3:
-                    return False, "Format incorrect pour [C]: utilisez [C:départ:longueur]"
+                    return False, _('Format incorrect pour [C]: utilisez [C:départ:longueur]')
                 try:
-                    int(parts[1])  # départ
-                    int(parts[2])  # longueur
+                    int(parts[1])  # start
+                    int(parts[2])  # length
                 except ValueError:
-                    return False, "[C] doit avoir des paramètres numériques"
+                    return False, _('[C] doit avoir des paramètres numériques')
         
         return True, ""
     
@@ -68,55 +69,55 @@ class RenamePattern:
               original_filename: str = None,
               counter: int = None) -> str:
         """
-        Applique le pattern au fichier
-        
+        Applies the pattern to the file
+
         Args:
-            series_title: Titre de la série
-            volume_number: Numéro de volume
-            part_number: Numéro de partie (optionnel)
-            original_filename: Nom du fichier original avec extension
-            counter: Valeur du compteur (pour tag [C])
-        
+            series_title: Series title
+            volume_number: Volume number
+            part_number: Part number (optional)
+            original_filename: Original file name with extension
+            counter: Counter value (for the [C] tag)
+
         Returns:
-            Nouveau nom de fichier avec extension
+            New file name with extension
         """
         result = self.pattern
         
-        # Extraire l'extension du fichier original
+        # Extract the extension of the original file
         if original_filename:
             ext = Path(original_filename).suffix
-            # Retirer le point de l'extension
+            # Remove the dot from the extension
             ext_clean = ext.lstrip('.')
         else:
             ext_clean = ""
         
-        # Extraire le nom du fichier sans extension
+        # Extract the file name without extension
         if original_filename:
             name_only = Path(original_filename).stem
         else:
             name_only = ""
         
-        # Remplacer les tags
+        # Replace the tags
         for tag in self.tags:
             tag_full = tag
             tag_name = tag.split(':')[0].upper()
             
             if tag_name == 'T':
-                # Titre de la série
+                # Series title
                 result = result.replace(f'[{tag_full}]', series_title)
             
             elif tag_name == 'V':
-                # Numéro de volume
+                # Volume number
                 if volume_number is not None:
                     result = result.replace(f'[{tag_full}]', str(volume_number))
             
             elif tag_name == 'P':
-                # Numéro de partie
+                # Part number
                 if part_number is not None:
                     result = result.replace(f'[{tag_full}]', str(part_number))
             
             elif tag_name == 'N':
-                # Nom du fichier original
+                # Original file name
                 result = result.replace(f'[{tag_full}]', name_only)
             
             elif tag_name == 'E':
@@ -124,7 +125,7 @@ class RenamePattern:
                 result = result.replace(f'[{tag_full}]', ext_clean)
             
             elif tag_name == 'C':
-                # Compteur: [C:départ:longueur]
+                # Counter: [C:start:length]
                 parts = tag.split(':')
                 if len(parts) >= 3 and counter is not None:
                     try:
@@ -141,14 +142,14 @@ class RenamePattern:
     def preview(self,
                 files_info: List[Dict]) -> List[Dict]:
         """
-        Génère un aperçu du renommage pour une liste de fichiers
-        
+        Generates a preview of the renaming for a list of files
+
         Args:
-            files_info: Liste de dicts avec au moins: 
+            files_info: List of dicts with at least:
                        'filename', 'volume_number', 'part_number', 'series_title'
-        
+
         Returns:
-            Liste de dicts avec 'old_name', 'new_name', 'volume_number'
+            List of dicts with 'old_name', 'new_name', 'volume_number'
         """
         preview = []
         for idx, file_info in enumerate(files_info):
@@ -171,12 +172,12 @@ class RenamePattern:
 
 
 def build_rename_plan(pattern: str, volumes: List[Dict]) -> List[Dict]:
-    """Plan de renommage commun à l'aperçu et à l'exécution.
+    """Renaming plan shared by the preview and the execution.
 
-    volumes : dicts 'filename', 'volume_number', 'part_number', 'series_title',
-    dans l'ordre d'affichage (le compteur [C] en dépend).
-    Chaque entrée du plan porte 'old_name', 'new_name', 'volume_number',
-    'counter' et 'error' (None si le renommage est possible).
+    volumes: dicts 'filename', 'volume_number', 'part_number', 'series_title',
+    in display order (the [C] counter depends on it).
+    Each plan entry carries 'old_name', 'new_name', 'volume_number',
+    'counter' and 'error' (None if the renaming is possible).
     """
     rename_pattern = RenamePattern(pattern)
     plan = rename_pattern.preview(volumes)
@@ -190,28 +191,28 @@ def build_rename_plan(pattern: str, volumes: List[Dict]) -> List[Dict]:
         new_name = item['new_name']
         error = None
         if 'V' in used_tags and volume.get('volume_number') is None:
-            error = 'Numéro de volume inconnu pour ce fichier (tag [V])'
+            error = _('Numéro de volume inconnu pour ce fichier (tag [V])')
         elif 'P' in used_tags and volume.get('part_number') is None:
-            error = 'Numéro de partie inconnu pour ce fichier (tag [P])'
+            error = _('Numéro de partie inconnu pour ce fichier (tag [P])')
         elif (not new_name.strip() or new_name in ('.', '..') or '/' in new_name
               or '\\' in new_name or '\x00' in new_name):
-            error = 'Nom de fichier invalide'
+            error = _('Nom de fichier invalide')
         elif counts[new_name.casefold()] > 1:
-            error = 'Plusieurs fichiers obtiendraient ce nom'
+            error = _('Plusieurs fichiers obtiendraient ce nom')
         item['error'] = error
     return plan
 
 
 class FileRenamer:
-    """Classe pour effectuer le renommage réel des fichiers"""
+    """Class performing the actual renaming of the files"""
 
     @staticmethod
     def execute_plan(series_path: str, plan: List[Dict]) -> List[Dict]:
-        """Renomme les fichiers du plan dans series_path.
+        """Renames the files of the plan in series_path.
 
-        Deux passes (vers des noms temporaires, puis vers les noms finaux) pour
-        permettre les échanges de noms à l'intérieur du lot. Un fichier dont le
-        nom final est déjà pris par un fichier hors du lot n'est pas renommé.
+        Two passes (to temporary names, then to the final names) to
+        allow name swaps inside the batch. A file whose final
+        name is already taken by a file outside the batch is not renamed.
         """
         base = Path(series_path)
         results = []
@@ -230,10 +231,10 @@ class FileRenamer:
             old_path = base / item['old_name']
             new_path = base / item['new_name']
             if not old_path.is_file():
-                result['error'] = 'Fichier introuvable'
+                result['error'] = _('Fichier introuvable')
                 continue
             if new_path.exists() and item['new_name'] not in batch_old:
-                result['error'] = 'Fichier destination existe déjà'
+                result['error'] = _('Fichier destination existe déjà')
                 continue
             tmp_path = base / f".renaming-{idx}-{item['old_name']}"
             try:
@@ -246,7 +247,7 @@ class FileRenamer:
         for result, old_path, tmp_path, new_path in staged:
             try:
                 if new_path.exists():
-                    raise FileExistsError('Fichier destination existe déjà')
+                    raise FileExistsError(_('Fichier destination existe déjà'))
                 tmp_path.rename(new_path)
                 result['success'] = True
                 logger.info(f"Fichier renommé: {result['old_name']} -> {result['new_name']}")

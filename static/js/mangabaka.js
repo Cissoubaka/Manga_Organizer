@@ -9,7 +9,7 @@ function mbEscape(text) {
 }
 
 function mbSafeUrl(url) {
-    // N'autorise que les liens http(s) (pas de javascript:)
+    // Only allows http(s) links (no javascript:)
     return /^https?:\/\//i.test(url || '') ? mbEscape(url) : '#';
 }
 
@@ -67,7 +67,7 @@ const MangaBakaAPI = {
                     value: searchValue
                 })
             });
-            // Le serveur renvoie un message d'erreur explicite : le transmettre
+            // The server sends an explicit error message: pass it on
             const data = await response.json().catch(() => null);
             if (!data) throw new Error(`HTTP ${response.status}`);
             return data;
@@ -100,7 +100,7 @@ const MangaBakaAPI = {
      * @returns {Promise<Object>} Batch enrichment result
      */
     async batchEnrichSeries(seriesIds) {
-        // Lance la tâche de fond (202) ; 409 si une autre tâche lourde tourne
+        // Starts the background task (202); 409 if another heavy task is running
         try {
             const response = await fetch('/api/mangabaka/batch-enrich', {
                 method: 'POST',
@@ -115,13 +115,13 @@ const MangaBakaAPI = {
     },
 
     /**
-     * Suit la tâche de fond en cours jusqu'à sa fin
-     * @param {Function} onProgress - appelé avec l'état ({done, total, message})
-     * @returns {Promise<Object>} état final ({result, error, ...})
+     * Follows the running background task until it ends
+     * @param {Function} onProgress - called with the state ({done, total, message})
+     * @returns {Promise<Object>} final state ({result, error, ...})
      */
     async startScanAndWait(libraryId, onProgress) {
-        // Lance le scan (tâche de fond) puis attend sa fin.
-        // Retourne {success, series_count} ou {success: false, error}
+        // Starts the scan (background task) then waits for it to end.
+        // Returns {success, series_count} or {success: false, error}
         const response = await fetch(`/api/scan/${libraryId}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -141,13 +141,13 @@ const MangaBakaAPI = {
             try {
                 const response = await fetch('/api/tasks/status');
                 if (response.status === 401) {
-                    // Session expirée : inutile de boucler indéfiniment
-                    return { running: false, error: 'Session expirée, reconnectez-vous' };
+                    // Session expired: no point looping forever
+                    return { running: false, error: t('Session expirée, reconnectez-vous') };
                 }
-                if (!response.ok) continue; // erreur passagère : on réessaie
+                if (!response.ok) continue; // temporary error: retry
                 state = await response.json();
             } catch (error) {
-                continue; // coupure réseau passagère : on réessaie
+                continue; // temporary network failure: retry
             }
             if (onProgress) onProgress(state);
             if (!state.running) return state;
@@ -161,52 +161,52 @@ const MangaBakaAPI = {
      */
     displayInfoCard(mangabakaData, container) {
         if (!mangabakaData || !mangabakaData.url) {
-            container.innerHTML = '<p class="no-data">MangaBaka data not available</p>';
+            container.innerHTML = '<p class="no-data">' + t('Données MangaBaka indisponibles') + '</p>';
             return;
         }
 
         const html = `
             <div class="mangabaka-card">
-                <h3>📚 MangaBaka Information</h3>
+                <h3>📚 ${t('Informations MangaBaka')}</h3>
                 <div class="info-grid">
                     ${mangabakaData.total_volumes ? `
                         <div class="info-item">
-                            <span class="label">Total Volumes:</span>
+                            <span class="label">${t('Volumes au total :')}</span>
                             <span class="value">${mbEscape(mangabakaData.total_volumes)}</span>
                         </div>
                     ` : ''}
                     ${mangabakaData.editor ? `
                         <div class="info-item">
-                            <span class="label">Publisher:</span>
+                            <span class="label">${t('Éditeur :')}</span>
                             <span class="value">${mbEscape(mangabakaData.editor)}</span>
                         </div>
                     ` : ''}
                     ${mangabakaData.status ? `
                         <div class="info-item">
-                            <span class="label">Status:</span>
-                            <span class="value status-${mbEscape(mangabakaData.status.toLowerCase())}">${mbEscape(mangabakaData.status)}</span>
+                            <span class="label">${t('Statut :')}</span>
+                            <span class="value status-${mbEscape(mangabakaData.status.toLowerCase())}">${mbEscape(t(mangabakaData.status))}</span>
                         </div>
                     ` : ''}
                     ${mangabakaData.mangaka ? `
                         <div class="info-item">
-                            <span class="label">Mangaka:</span>
+                            <span class="label">${t('Mangaka :')}</span>
                             <span class="value">${mbEscape(mangabakaData.mangaka)}</span>
                         </div>
                     ` : ''}
                     ${mangabakaData.year_start ? `
                         <div class="info-item">
-                            <span class="label">Years:</span>
+                            <span class="label">${t('Années :')}</span>
                             <span class="value">${mbEscape(mangabakaData.year_start)}${mangabakaData.year_end ? ` - ${mbEscape(mangabakaData.year_end)}` : ''}</span>
                         </div>
                     ` : ''}
                 </div>
                 <div class="action-buttons">
                     <a href="${mbSafeUrl(mangabakaData.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-                        View on MangaBaka ↗️
+                        ${t('Voir sur MangaBaka ↗')}
                     </a>
                 </div>
                 ${mangabakaData.updated_at ? `
-                    <small class="updated-at">Last updated: ${new Date(mangabakaData.updated_at).toLocaleDateString()}</small>
+                    <small class="updated-at">${t('Mis à jour le {date}', {date: new Date(mangabakaData.updated_at).toLocaleDateString(uiLocale())})}</small>
                 ` : ''}
             </div>
         `;
@@ -225,9 +225,9 @@ const MangaBakaAPI = {
         modal.className = 'modal active mangabaka-progress';
         modal.innerHTML = `
             <div class="modal-content" style="max-width: 520px">
-                <div class="modal-header"><h2>Enrichissement MangaBaka</h2></div>
+                <div class="modal-header"><h2>${t('Enrichissement MangaBaka')}</h2></div>
                 <div class="progress"><div class="progress-fill" style="width: 0%"></div></div>
-                <p class="progress-text text-muted" style="margin-top: 12px">Démarrage… <span class="count">0/${seriesIds.length}</span></p>
+                <p class="progress-text text-muted" style="margin-top: 12px">${t('Démarrage…')} <span class="count">0/${seriesIds.length}</span></p>
                 <div class="modal-actions"></div>
             </div>
         `;
@@ -236,11 +236,11 @@ const MangaBakaAPI = {
         const progressText = modal.querySelector('.progress-text');
         const progressFill = modal.querySelector('.progress-fill');
 
-        // Lancer la tâche de fond puis suivre sa progression
+        // Start the background task then follow its progress
         const start = await this.batchEnrichSeries(seriesIds);
         let results;
         if (!start.success) {
-            progressText.textContent = start.error || 'Erreur inconnue';
+            progressText.textContent = start.error || t('Erreur inconnue');
             results = { success: false, error: start.error };
         } else {
             const state = await this.waitForTask(st => {
@@ -252,14 +252,14 @@ const MangaBakaAPI = {
             results = state.result || {};
             progressFill.style.width = '100%';
             progressText.innerHTML = state.error
-                ? `<span class="text-danger">Erreur : ${mbEscape(state.error)}</span>`
-                : `Terminé : <strong>${results.enriched_count}/${results.total}</strong> séries enrichies
-                   ${results.failed_count > 0 ? `<br><span class="text-warning">${results.failed_count} non trouvée(s)</span>` : ''}`;
+                ? `<span class="text-danger">${t('Erreur : {error}', {error: mbEscape(state.error)})}</span>`
+                : `${t('Terminé : {count} séries enrichies', {count: `<strong>${results.enriched_count}/${results.total}</strong>`})}
+                   ${results.failed_count > 0 ? `<br><span class="text-warning">${t('{failed_count} non trouvée(s)', {failed_count: results.failed_count})}</span>` : ''}`;
         }
 
         // Add close button
         const closeBtn = document.createElement('button');
-        closeBtn.textContent = 'Fermer';
+        closeBtn.textContent = t('Fermer');
         closeBtn.className = 'btn btn-secondary';
         closeBtn.onclick = () => modal.remove();
         modal.querySelector('.modal-actions').appendChild(closeBtn);

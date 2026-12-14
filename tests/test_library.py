@@ -1,4 +1,4 @@
-"""Import, annulation, renommage, scan, transfert et formats de fichiers"""
+"""Import, undo, renaming, scan, transfer and file formats"""
 import os
 import shutil
 import subprocess
@@ -15,7 +15,7 @@ def series_volumes(db, series_id, columns='volume_number, page_count'):
 
 @pytest.fixture
 def imported(admin, library, tmp_path, db):
-    """Série « Testseries » importée avec 2 volumes : dict de contexte"""
+    """Series "Testseries" imported with 2 volumes: context dict"""
     lib_id, lib_path = library
     imp = tmp_path / 'import'
     make_cbz(f'{imp}/Testseries T01.cbz', 3)
@@ -27,7 +27,7 @@ def imported(admin, library, tmp_path, db):
                    'series_title': 'Testseries', 'series_id': None, 'is_new_series': True}
     for f in files:
         f['destination'] = destination
-        f['parsed'] = {'volume': 999, 'title': 'hack'}  # doit être ignoré par le serveur
+        f['parsed'] = {'volume': 999, 'title': 'hack'}  # must be ignored by the server
     data = admin.post('/api/import/execute', {'files': files, 'import_path': str(imp)}).get_json()
     assert data['imported_count'] == 2, data
 
@@ -38,14 +38,14 @@ def imported(admin, library, tmp_path, db):
 
 
 def test_import(imported, db):
-    # Chemin de la bibliothèque côté serveur (library_path envoyé par le client ignoré)
+    # Library path on the server side (library_path sent by the client is ignored)
     assert imported['series_path'] == f"{imported['lib_path']}/Testseries"
-    # Numéros recalculés côté serveur, pages comptées sans les fichiers __MACOSX
+    # Numbers recomputed on the server side, pages counted without the __MACOSX files
     assert series_volumes(db, imported['series_id']) == [(1, 3), (2, 4)]
     stats = db.execute('SELECT total_volumes, missing_volumes FROM series WHERE id = ?',
                        (imported['series_id'],)).fetchone()
     assert stats == (2, '[]')
-    assert not os.path.exists(f"{imported['imp']}/sub")  # dossier vide nettoyé
+    assert not os.path.exists(f"{imported['imp']}/sub")  # empty folder cleaned up
 
 
 def test_remplacement_doublon_et_annulation(admin, imported, db):
@@ -58,17 +58,17 @@ def test_remplacement_doublon_et_annulation(admin, imported, db):
             'files': [{'filepath': f'{imp}/{name}', 'destination': existing}],
             'import_path': str(imp)}).get_json()
 
-    # Fichier plus gros : remplace l'ancien, archivé dans _old_files
+    # Bigger file: replaces the old one, archived in _old_files
     make_cbz(f'{imp}/Testseries T01 HQ.cbz', 5, junk=5)
     data = import_file('Testseries T01 HQ.cbz')
     assert data['replaced_count'] == 1
     assert os.path.exists(f'{imp}/_old_files/Testseries T01.cbz')
 
-    # Doublon plus petit : mis de côté
+    # Smaller duplicate: set aside
     make_cbz(f'{imp}/Testseries T02 small.cbz', 1)
     assert import_file('Testseries T02 small.cbz')['skipped_count'] == 1
 
-    # Annulation du remplacement
+    # Undo of the replacement
     response = admin.post(f"/api/import/history/{data['operation_id']}/undo")
     assert response.status_code == 200 and response.get_json()['success']
     assert os.path.exists(f"{imported['series_path']}/Testseries T01.cbz")
@@ -117,7 +117,7 @@ def test_scan(admin, imported, db):
 
 
 def test_scan_bibliotheque_vide_ne_supprime_rien(admin, imported, db, tmp_path):
-    # Disque non monté : le dossier de la bibliothèque apparaît vide
+    # Disk not mounted: the library folder looks empty
     shutil.move(imported['series_path'], tmp_path / 'ailleurs')
     admin.post(f"/api/scan/{imported['lib_id']}")
     assert admin.wait_task().get('error')
@@ -140,7 +140,7 @@ def test_transfert_et_suppression(admin, imported, db, tmp_path):
         admin.delete(f'/api/libraries/{lib_id}')
     count = db.execute('SELECT COUNT(*) FROM series WHERE library_id IN (?, ?)',
                        (imported['lib_id'], lib_b)).fetchone()[0]
-    assert count == 0  # séries supprimées en cascade
+    assert count == 0  # series deleted in cascade
 
 
 @pytest.mark.skipif(not shutil.which('7z'), reason='outil 7z absent')
@@ -157,7 +157,7 @@ def test_formats_7z(admin, library, tmp_path, db):
     archive = tmp_path / 'archive.cb7'
     subprocess.run(['7z', 'a', '-bd', '-bso0', str(archive), '.'], cwd=src, check=True)
 
-    # Scan : .cb7 détecté avec 4 pages (sans __MACOSX ni texte)
+    # Scan: .cb7 detected with 4 pages (without __MACOSX or text)
     (lib_path / 'Ma Serie').mkdir()
     shutil.copy(archive, lib_path / 'Ma Serie' / 'Ma Serie - T01.cb7')
     admin.post(f'/api/scan/{lib_id}')
@@ -188,7 +188,7 @@ def test_comptage_pages_pdf(tmp_path):
     page.save()
     scanner = LibraryScanner.__new__(LibraryScanner)
     assert scanner.get_page_count(str(pdf), 'pdf') == 3
-    assert scanner.get_page_count(str(tmp_path / 'absent.cb7'), 'cb7') == 0  # illisible : 0, pas d'erreur
+    assert scanner.get_page_count(str(tmp_path / 'absent.cb7'), 'cb7') == 0  # unreadable: 0, no error
 
 
 def test_divers(admin, anon):
@@ -200,8 +200,8 @@ def test_divers(admin, anon):
     assert admin.get('/covers/doesnotexist.jpg').status_code == 404
     assert admin.get('/api/missing-monitor/config').status_code == 200
     html = admin.get('/').data.decode()
-    # Menu latéral commun (base.html) ; le groupe Administration est réservé aux admins
-    assert 'href="/transfer"' in html and '<span>Transfert</span>' in html
+    # Shared sidebar menu (base.html); the Administration group is for admins only
+    assert 'href="/transfer"' in html and '<span>Transfer</span>' in html
     assert 'href="/audit/dashboard"' in html
 
 

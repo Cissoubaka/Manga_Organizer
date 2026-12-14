@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Configuration : navigation verticale à gauche, réglages à droite
+   Settings: vertical navigation on the left, settings on the right
    ========================================================================== */
 
 .settings-layout {
@@ -47,7 +47,7 @@
 
 .help-text { display: block; margin-top: 4px; font-size: 0.8rem; color: var(--text-faint); font-weight: 400; }
 
-/* Case à cocher + libellé sur deux lignes */
+/* Checkbox + label on two lines */
 .checkbox-group { display: flex; align-items: flex-start; gap: 12px; }
 .checkbox-group input[type="checkbox"] { margin-top: 3px; flex-shrink: 0; }
 .checkbox-group label { margin: 0; cursor: pointer; font-weight: 500; color: var(--text); }
@@ -163,7 +163,7 @@
 }
 .color-text { width: 92px !important; font-family: var(--mono); font-size: 0.82rem !important; }
 
-/* Version de l'application, sous le menu des sections */
+/* Application version, under the section menu */
 .app-version {
     display: flex;
     flex-direction: column;
@@ -178,7 +178,7 @@
 .app-version a { margin-top: 4px; color: var(--text-muted); }
 .app-version a:hover { color: var(--accent-text); }
 
-/* Journalisation : choix du niveau */
+/* Logging: level choice */
 .log-level-option {
     align-items: flex-start;
     padding: 12px 14px;

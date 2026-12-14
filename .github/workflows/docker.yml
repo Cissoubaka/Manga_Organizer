@@ -1,10 +1,10 @@
-# Construit et publie l'image Docker (amd64 + arm64) sur Docker Hub quand un
-# tag de version est poussé : git tag 0.3.0 && git push origin 0.3.0
-# L'image reçoit le tag de version et « latest ».
+# Builds and publishes the Docker image (amd64 + arm64) to Docker Hub when a
+# version tag is pushed: git tag 0.3.0 && git push origin 0.3.0
+# The image gets the version tag and "latest".
 #
-# Secrets à créer dans GitHub (Settings > Secrets and variables > Actions) :
-#   DOCKERHUB_USERNAME : identifiant Docker Hub
-#   DOCKERHUB_TOKEN    : jeton d'accès Docker Hub (Account settings > Personal access tokens)
+# Secrets to create in GitHub (Settings > Secrets and variables > Actions):
+#   DOCKERHUB_USERNAME : Docker Hub username
+#   DOCKERHUB_TOKEN    : Docker Hub access token (Account settings > Personal access tokens)
 name: Image Docker
 
 on:
@@ -12,14 +12,14 @@ on:
     tags:
       - '[0-9]+.[0-9]+.[0-9]+'
       - 'v[0-9]+.[0-9]+.[0-9]+'
-  workflow_dispatch:  # lancement manuel depuis l'onglet Actions
+  workflow_dispatch:  # manual run from the Actions tab
 
 jobs:
   tests:
     uses: ./.github/workflows/tests.yml
 
   docker:
-    needs: tests  # pas d'image publiée si les tests échouent
+    needs: tests  # no image published if the tests fail
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

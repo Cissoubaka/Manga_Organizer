@@ -1,8 +1,8 @@
 """
-Blueprint pour la gestion des bibliothèques de mangas
+Blueprint for managing manga libraries
 """
 from flask import Blueprint
 
 library_bp = Blueprint('library', __name__)
 
-from . import routes  # noqa: F401  (enregistre les routes)
+from . import routes  # noqa: F401  (registers the routes)

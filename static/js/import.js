@@ -4,29 +4,29 @@ let currentFileIndex = -1;
 let allLibraries = [];
 let librariesSeriesMap = {};
 
-// ===== FONCTION UTILITAIRE POUR NORMALISER LES TITRES =====
+// ===== HELPER TO NORMALISE TITLES =====
 function normalizeTitle(title) {
-    // Normaliser un titre pour la comparaison
+    // Normalise a title for comparison
     return title
         .toLowerCase()
-        .replace(/[._-]/g, ' ')  // Remplacer points, underscores, tirets par espaces
-        .replace(/\s+/g, ' ')    // Réduire espaces multiples
+        .replace(/[._-]/g, ' ')  // Replace dots, underscores, dashes with spaces
+        .replace(/\s+/g, ' ')    // Collapse multiple spaces
         .trim();
 }
 
-// ===== FONCTION AMÉLIORÉE POUR TROUVER UNE SÉRIE EXISTANTE =====
+// ===== IMPROVED FUNCTION TO FIND AN EXISTING SERIES =====
 function findExistingSeries(libraryId, seriesName) {
     const series = librariesSeriesMap[libraryId] || [];
     const normalizedInput = normalizeTitle(seriesName);
     
-    // D'abord chercher une correspondance exacte (normalisée)
+    // First look for an exact (normalised) match
     let match = series.find(s => normalizeTitle(s.title) === normalizedInput);
     
     if (match) {
         return match;
     }
     
-    // Sinon, chercher une correspondance partielle forte (>= 90%)
+    // Otherwise, look for a strong partial match (>= 90%)
     let bestMatch = null;
     let bestScore = 0;
     
@@ -46,7 +46,7 @@ async function loadAllLibraries() {
         const response = await fetch('/api/libraries');
         allLibraries = await response.json();
         
-        // Charger les séries pour chaque bibliothèque
+        // Load the series of each library
         for (const lib of allLibraries) {
             const seriesResponse = await fetch(`/api/library/${lib.id}/series`);
             librariesSeriesMap[lib.id] = await seriesResponse.json();
@@ -77,7 +77,7 @@ function handleImportFolderSelect(event) {
         }
         
         document.getElementById('import-path').value = folderPath;
-        // Sauvegarder le chemin
+        // Save the path
         saveImportPath(folderPath);
     }
 }
@@ -105,18 +105,18 @@ async function scanImportDirectory() {
     const importPath = document.getElementById('import-path').value;
     
     if (!importPath) {
-        alert('⚠️ Veuillez sélectionner un répertoire d\'import');
+        alert('⚠️ ' + t('Veuillez sélectionner un répertoire d\'import'));
         return;
     }
 
-    // Sauvegarder le chemin
+    // Save the path
     saveImportPath(importPath);
 
     const resultsSection = document.getElementById('scan-results');
     const container = document.getElementById('import-files-container');
     
     resultsSection.style.display = 'block';
-    container.innerHTML = '<div class="loading"><div class="spinner"></div><p>Scan en cours...</p></div>';
+    container.innerHTML = '<div class="loading"><div class="spinner"></div><p>' + t('Scan en cours...') + '</p></div>';
 
     try {
         const response = await fetch('/api/import/scan', {
@@ -136,15 +136,15 @@ async function scanImportDirectory() {
         } else {
             container.innerHTML = `
                 <div class="no-data">
-                    <h3>Erreur</h3>
-                    <p>${data.error || 'Erreur inconnue'}</p>
+                    <h3>${t('Erreur')}</h3>
+                    <p>${data.error || t('Erreur inconnue')}</p>
                 </div>
             `;
         }
     } catch (error) {
         container.innerHTML = `
             <div class="no-data">
-                <h3>Erreur de connexion</h3>
+                <h3>${t('Erreur de connexion')}</h3>
                 <p>${escapeHtml(error.message)}</p>
             </div>
         `;
@@ -168,24 +168,24 @@ function displayImportFiles() {
     if (importFiles.length === 0) {
         container.innerHTML = `
             <div class="no-data">
-                <h3>Aucun fichier trouvé</h3>
-                <p>Le répertoire ne contient aucun fichier manga supporté</p>
+                <h3>${t('Aucun fichier trouvé')}</h3>
+                <p>${t('Le répertoire ne contient aucun fichier manga supporté')}</p>
             </div>
         `;
         return;
     }
 
-    // Regrouper les fichiers par titre détecté
+    // Group the files by detected title
     const groupedFiles = {};
     importFiles.forEach((file, index) => {
-        const seriesKey = file.parsed.title || 'Sans titre';
+        const seriesKey = file.parsed.title || t('Sans titre');
         if (!groupedFiles[seriesKey]) {
             groupedFiles[seriesKey] = [];
         }
         groupedFiles[seriesKey].push({ file, index });
     });
 
-    // Créer le HTML pour chaque groupe
+    // Build the HTML of each group
     const groupsHtml = Object.entries(groupedFiles).map(([seriesTitle, items]) => {
         const allAssigned = items.every(item => item.file.destination);
         const someAssigned = items.some(item => item.file.destination);
@@ -198,7 +198,7 @@ function displayImportFiles() {
         const totalSize = items.reduce((sum, item) => sum + item.file.file_size, 0);
         const volumes = items.map(item => item.file.parsed.volume).filter(v => v).sort((a, b) => a - b);
 
-        // Générer des identifiants sûrs
+        // Generate safe identifiers
         const idSuffix = seriesTitle.replace(/\s+/g, '-').replace(/[^a-zA-Z0-9-_]/g, '');
         const safeGroupId = `group-${idSuffix}`;
         // JSON.stringify may include unicode line separators U+2028/U+2029 which break
@@ -207,7 +207,7 @@ function displayImportFiles() {
             .replace(/\u2028/g, '\\u2028')
             .replace(/\u2029/g, '\\u2029');
 
-        // Vérifier si tous les fichiers du groupe ont la même destination
+        // Check whether every file of the group has the same destination
         const firstDestination = items.find(item => item.file.destination)?.file.destination;
         const sameDestination = allAssigned && items.every(item =>
             item.file.destination?.library_id === firstDestination?.library_id &&
@@ -223,41 +223,41 @@ function displayImportFiles() {
                             📚 ${escapeHtml(seriesTitle)}
                         </div>
                         <div class="import-group-meta">
-                            <span class="badge">${items.length} fichier${items.length > 1 ? 's' : ''}</span>
-                            ${volumes.length > 0 ? `<span class="badge">📗 Vol. ${volumes.join(', ')}</span>` : ''}
+                            <span class="badge">${items.length > 1 ? t('{count} fichiers', {count: items.length}) : t('{count} fichier', {count: items.length})}</span>
+                            ${volumes.length > 0 ? `<span class="badge">📗 ${t('Vol. {volumes}', {volumes: volumes.join(', ')})}</span>` : ''}
                             <span class="badge">💾 ${formatBytes(totalSize)}</span>
-                            ${allAssigned ? '<span class="badge badge-success">Tous assignés</span>' :
-                                someAssigned ? '<span class="badge badge-warning">Partiellement assigné</span>' :
-                                '<span class="badge badge-danger">Non assigné</span>'}
+                            ${allAssigned ? '<span class="badge badge-success">' + t('Tous assignés') + '</span>' :
+                                someAssigned ? '<span class="badge badge-warning">' + t('Partiellement assigné') + '</span>' :
+                                '<span class="badge badge-danger">' + t('Non assigné') + '</span>'}
                         </div>
                     </div>
                 </div>
 
                 ${!allAssigned ? `
                     <div class="import-group-quick-assign">
-                        <div class="quick-assign-header">⚡ Assigner tous les fichiers de cette série :</div>
+                        <div class="quick-assign-header">⚡ ${t('Assigner tous les fichiers de cette série :')}</div>
                         <div class="quick-assign-form">
                             <div class="quick-assign-row">
-                                <label>Bibliothèque:</label>
+                                <label>${t('Bibliothèque:')}</label>
                                 <select id="group-lib-${idSuffix}" class="quick-select"
                                         onchange="updateGroupSeriesOptions('${idSuffix}')">
-                                    <option value="">-- Sélectionner --</option>
+                                    <option value="">-- ${t('Sélectionner --')}</option>
                                     ${allLibraries.map(lib => `<option value="${lib.id}">${escapeHtml(lib.name)}</option>`).join('')}
                                 </select>
                             </div>
                             <div class="quick-assign-row">
-                                <label>Série:</label>
+                                <label>${t('Série:')}</label>
                                 <input type="text"
                                         id="group-series-${idSuffix}"
                                         class="quick-input"
-                                        placeholder="Nom de la série"
+                                        placeholder="${t('Nom de la série')}"
                                         value="${escapeHtml(seriesTitle)}"
                                         list="group-series-list-${idSuffix}">
                                 <datalist id="group-series-list-${idSuffix}"></datalist>
                             </div>
                             <div class="quick-assign-row quick-assign-buttons">
                                 <button class="btn btn-success quick-assign-btn" data-series-title="${encodeURIComponent(seriesTitle)}">
-                                    ✅ Assigner tous (${items.filter(item => !item.file.destination).length} fichier${items.filter(item => !item.file.destination).length > 1 ? 's' : ''})
+                                    ✅ ${t('Assigner tous ({count} fichier(s))', {count: items.filter(item => !item.file.destination).length})}
                                 </button>
                             </div>
                         </div>
@@ -265,15 +265,15 @@ function displayImportFiles() {
                 ` : sameDestination ? `
                     <div class="import-group-destination">
                         <div class="destination-info">
-                            <div class="destination-label">📍 Destination commune:</div>
+                            <div class="destination-label">📍 ${t('Destination commune:')}</div>
                             <div class="destination-details">
                                 <strong>${escapeHtml(firstDestination.library_name)}</strong> →
                                 <strong>${escapeHtml(firstDestination.series_title)}</strong>
-                                ${firstDestination.is_new_series ? '<span class="badge badge-accent">Nouvelle série</span>' : '<span class="badge badge-success">Série existante</span>'}
+                                ${firstDestination.is_new_series ? '<span class="badge badge-accent">' + t('Nouvelle série') + '</span>' : '<span class="badge badge-success">' + t('Série existante') + '</span>'}
                             </div>
                         </div>
                         <button class="btn btn-danger remove-group-btn" data-series-title="${encodeURIComponent(seriesTitle)}">
-                            ❌ Retirer tous
+                            ❌ ${t('Retirer tous')}
                         </button>
                     </div>
                 ` : ''}
@@ -290,19 +290,19 @@ function displayImportFiles() {
                                         📄 ${escapeHtml(file.filename)}
                                     </div>
                                     <div class="import-file-meta">
-                                        ${file.parsed.volume ? `<span class="badge">Vol. ${file.parsed.volume}</span>` : ''}
+                                        ${file.parsed.volume ? `<span class="badge">${t('Vol. {volume}', {volume: file.parsed.volume})}</span>` : ''}
                                         <span class="badge">💾 ${formatBytes(file.file_size)}</span>
                                         <span class="badge">📁 ${escapeHtml(file.relative_path)}</span>
                                     </div>
                                     ${hasDestination ? `
                                         <div class="import-file-destination">
-                                            <div class="destination-label">📍 Destination:</div>
+                                            <div class="destination-label">📍 ${t('Destination:')}</div>
                                             <div class="destination-details">
                                                 <strong>${escapeHtml(file.destination.library_name)}</strong> →
                                                 <strong>${escapeHtml(file.destination.series_title)}</strong>
                                                 ${file.destination.is_new_series ?
-                                                    '<span class="badge badge-accent">Nouvelle série</span>' :
-                                                    '<span class="badge badge-success">Série existante</span>'}
+                                                    '<span class="badge badge-accent">' + t('Nouvelle série') + '</span>' :
+                                                    '<span class="badge badge-success">' + t('Série existante') + '</span>'}
                                             </div>
                                         </div>
                                     ` : ''}
@@ -310,11 +310,11 @@ function displayImportFiles() {
                                 <div class="import-file-actions">
                                     ${!hasDestination ? `
                                         <button class="btn" onclick="openDestinationModal(${index})">
-                                            📌 Assigner
+                                            📌 ${t('Assigner')}
                                         </button>
                                     ` : `
                                         <button class="btn" onclick="openDestinationModal(${index})">
-                                            ✏️ Modifier
+                                            ✏️ ${t('Modifier')}
                                         </button>
                                         <button class="btn btn-danger" onclick="removeDestination(${index})">
                                             ❌
@@ -331,7 +331,7 @@ function displayImportFiles() {
 
     container.innerHTML = groupsHtml;
 
-    // Attacher les écouteurs aux boutons créés dynamiquement (évite les handlers inline)
+    // Attach the listeners to the dynamically created buttons (avoids inline handlers)
     container.querySelectorAll('.quick-assign-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
             const title = decodeURIComponent(btn.getAttribute('data-series-title'));
@@ -379,18 +379,18 @@ function quickAssignGroup(seriesTitle) {
     const seriesName = document.getElementById(`group-series-${groupKey}`).value.trim();
     
     if (!libraryId) {
-        alert('⚠️ Veuillez sélectionner une bibliothèque');
+        alert('⚠️ ' + t('Veuillez sélectionner une bibliothèque'));
         return;
     }
     
     if (!seriesName) {
-        alert('⚠️ Veuillez entrer un nom de série');
+        alert('⚠️ ' + t('Veuillez entrer un nom de série'));
         return;
     }
     
     const library = allLibraries.find(l => l.id === libraryId);
     
-    // ===== UTILISATION DE LA FONCTION AMÉLIORÉE =====
+    // ===== USE OF THE IMPROVED FUNCTION =====
     const existingSeries = findExistingSeries(libraryId, seriesName);
     
     let destination;
@@ -416,28 +416,28 @@ function quickAssignGroup(seriesTitle) {
         };
     }
     
-    // Assigner tous les fichiers du groupe qui n'ont pas encore de destination
+    // Assign every file of the group that has no destination yet
     let assignedCount = 0;
     importFiles.forEach((file, index) => {
-        if ((file.parsed.title || 'Sans titre') === seriesTitle && !file.destination) {
+        if ((file.parsed.title || t('Sans titre')) === seriesTitle && !file.destination) {
             importFiles[index].destination = { ...destination };
             assignedCount++;
         }
     });
     
-    alert(`✅ ${assignedCount} fichier(s) assigné(s) à "${seriesName}"${existingSeries ? ' (série existante)' : ' (nouvelle série)'}`);
+    alert('✅ ' + t('{count} fichier(s) assigné(s) à « {seriesName} »', {count: assignedCount, seriesName}) + ' ' + (existingSeries ? t('(série existante)') : t('(nouvelle série)')));
     updateImportStats();
     displayImportFiles();
 }
 
 function removeGroupDestination(seriesTitle) {
-    if (!confirm(`Retirer l'assignation de tous les fichiers de "${seriesTitle}" ?`)) {
+    if (!confirm(t('Retirer l\'assignation de tous les fichiers de "{seriesTitle}" ?', {seriesTitle}))) {
         return;
     }
     
     const groupKey = seriesTitle.replace(/\s+/g, '-').replace(/[^a-zA-Z0-9-_]/g, '');
     importFiles.forEach((file, index) => {
-        if ((file.parsed.title || 'Sans titre') === seriesTitle) {
+        if ((file.parsed.title || t('Sans titre')) === seriesTitle) {
             delete importFiles[index].destination;
         }
     });
@@ -464,22 +464,22 @@ function quickAssign(fileIndex) {
     const seriesName = document.getElementById(`quick-series-${fileIndex}`).value.trim();
     
     if (!libraryId) {
-        alert('⚠️ Veuillez sélectionner une bibliothèque');
+        alert('⚠️ ' + t('Veuillez sélectionner une bibliothèque'));
         return;
     }
     
     if (!seriesName) {
-        alert('⚠️ Veuillez entrer un nom de série');
+        alert('⚠️ ' + t('Veuillez entrer un nom de série'));
         return;
     }
     
     const library = allLibraries.find(l => l.id === libraryId);
     
-    // ===== UTILISATION DE LA FONCTION AMÉLIORÉE =====
+    // ===== USE OF THE IMPROVED FUNCTION =====
     const existingSeries = findExistingSeries(libraryId, seriesName);
     
     if (existingSeries) {
-        // Série existante
+        // Existing series
         importFiles[fileIndex].destination = {
             library_id: libraryId,
             library_name: library.name,
@@ -489,7 +489,7 @@ function quickAssign(fileIndex) {
             is_new_series: false
         };
     } else {
-        // Nouvelle série
+        // New series
         importFiles[fileIndex].destination = {
             library_id: libraryId,
             library_name: library.name,
@@ -509,14 +509,14 @@ function openDestinationModal(fileIndex) {
     currentFileIndex = fileIndex;
     const file = importFiles[fileIndex];
     
-    document.getElementById('file-to-assign').textContent = `Fichier: ${file.filename}`;
+    document.getElementById('file-to-assign').textContent = t('Fichier: {filename}', {filename: file.filename});
     
-    // Remplir la liste des bibliothèques
+    // Fill the library list
     const librarySelect = document.getElementById('destination-library');
-    librarySelect.innerHTML = '<option value="">-- Sélectionner une bibliothèque --</option>' +
+    librarySelect.innerHTML = '<option value="">-- ' + t('Sélectionner une bibliothèque --') + '</option>' +
         allLibraries.map(lib => `<option value="${lib.id}">${escapeHtml(lib.name)}</option>`).join('');
     
-    // Si déjà assigné, pré-remplir
+    // If already assigned, prefill
     if (file.destination) {
         librarySelect.value = file.destination.library_id;
         loadLibrarySeries();
@@ -546,20 +546,20 @@ function loadLibrarySeries() {
     const seriesSelect = document.getElementById('destination-series');
     
     if (!libraryId) {
-        seriesSelect.innerHTML = '<option value="">-- Sélectionner une série --</option>';
+        seriesSelect.innerHTML = '<option value="">-- ' + t('Sélectionner une série --') + '</option>';
         return;
     }
     
     const series = librariesSeriesMap[libraryId] || [];
-    seriesSelect.innerHTML = '<option value="">-- Sélectionner une série --</option>' +
-        '<option value="__new__">➕ Créer une nouvelle série</option>' +
+    seriesSelect.innerHTML = '<option value="">-- ' + t('Sélectionner une série --') + '</option>' +
+        '<option value="__new__">➕ ' + t('Créer une nouvelle série') + '</option>' +
         series.map(s => `<option value="${s.id}">${escapeHtml(s.title)}</option>`).join('');
     
     seriesSelect.onchange = function() {
         const newSeriesGroup = document.getElementById('new-series-name-group');
         if (this.value === '__new__') {
             newSeriesGroup.style.display = 'block';
-            // Pré-remplir avec le titre parsé
+            // Prefill with the parsed title
             const file = importFiles[currentFileIndex];
             document.getElementById('new-series-name').value = file.parsed.title || '';
         } else {
@@ -574,7 +574,7 @@ function assignDestination() {
     const seriesValue = document.getElementById('destination-series').value;
     
     if (!libraryId || !seriesValue) {
-        alert('⚠️ Veuillez sélectionner une bibliothèque et une série');
+        alert('⚠️ ' + t('Veuillez sélectionner une bibliothèque et une série'));
         return;
     }
     
@@ -589,7 +589,7 @@ function assignDestination() {
     if (seriesValue === '__new__') {
         const newSeriesName = document.getElementById('new-series-name').value.trim();
         if (!newSeriesName) {
-            alert('⚠️ Veuillez entrer un nom pour la nouvelle série');
+            alert('⚠️ ' + t('Veuillez entrer un nom pour la nouvelle série'));
             return;
         }
         
@@ -607,7 +607,7 @@ function assignDestination() {
         const series = seriesList.find(s => parseInt(s.id) === seriesId);
 
         if (!series) {
-            alert('⚠️ Série introuvable dans la bibliothèque sélectionnée. Vérifiez la bibliothèque choisie.');
+            alert('⚠️ ' + t('Série introuvable dans la bibliothèque sélectionnée. Vérifiez la bibliothèque choisie.'));
             console.warn('assignDestination: series not found', { libraryId, seriesId, seriesList });
             return;
         }
@@ -636,10 +636,10 @@ function removeDestination(fileIndex) {
 }
 
 function calculateSimilarity(str1, str2) {
-    // Calculer la similarité entre deux chaînes
+    // Compute the similarity between two strings
     if (str1 === str2) return 100;
     
-    // Si une chaîne contient l'autre
+    // If one string contains the other
     const shorter = str1.length < str2.length ? str1 : str2;
     const longer = str1.length >= str2.length ? str1 : str2;
     
@@ -660,25 +660,25 @@ function calculateSimilarity(str1, str2) {
     
     if (words1.length === 0 || words2.length === 0) return 0;
     
-    // Score basé sur le ratio de mots communs
+    // Score based on the ratio of common words
     const ratio = commonWords / Math.max(words1.length, words2.length);
     return ratio * 100;
 }
 
 async function autoMatchAll() {
     if (allLibraries.length === 0) {
-        alert('⚠️ Aucune bibliothèque disponible');
+        alert('⚠️ ' + t('Aucune bibliothèque disponible'));
         return;
     }
 
     let matchCount = 0;
 
     for (let file of importFiles) {
-        if (file.destination) continue; // Déjà assigné
+        if (file.destination) continue; // Already assigned
         
         const parsedTitle = normalizeTitle(file.parsed.title);
         
-        // Chercher une correspondance dans toutes les bibliothèques
+        // Look for a match in every library
         let bestMatch = null;
         let bestScore = 0;
         
@@ -688,7 +688,7 @@ async function autoMatchAll() {
             for (const s of series) {
                 const seriesTitle = normalizeTitle(s.title);
                 
-                // Calculer le score de similarité
+                // Compute the similarity score
                 const score = calculateSimilarity(parsedTitle, seriesTitle);
                 
                 if (score > bestScore) {
@@ -696,14 +696,14 @@ async function autoMatchAll() {
                     bestScore = score;
                 }
                 
-                // Si correspondance parfaite, arrêter
+                // On a perfect match, stop
                 if (score === 100) break;
             }
             
             if (bestScore === 100) break;
         }
         
-        // Assigner si correspondance >= 70%
+        // Assign if the match is >= 70%
         if (bestMatch && bestScore >= 70) {
             file.destination = {
                 library_id: bestMatch.library.id,
@@ -717,7 +717,7 @@ async function autoMatchAll() {
         }
     }
 
-    alert(`✅ ${matchCount} fichier(s) assigné(s) automatiquement`);
+    alert('✅ ' + t('{matchCount} fichier(s) assigné(s) automatiquement', {matchCount}));
     updateImportStats();
     displayImportFiles();
 }
@@ -726,19 +726,19 @@ async function executeImport() {
     const filesToImport = importFiles.filter(f => f.destination);
     
     if (filesToImport.length === 0) {
-        alert('⚠️ Aucun fichier à importer');
+        alert('⚠️ ' + t('Aucun fichier à importer'));
         return;
     }
 
     const importPath = document.getElementById('import-path').value;
 
-    if (!confirm(`Voulez-vous importer ${filesToImport.length} fichier(s) ?\n\nLes fichiers seront déplacés vers leurs destinations.\n\nRègles de gestion des doublons :\n- Si le nouveau fichier est plus gros : remplacement (ancien → _old_files)\n- Si le nouveau fichier est plus petit : ignoré (→ _doublons)`)) {
+    if (!confirm(t('Voulez-vous importer {count} fichier(s) ?\n\nLes fichiers seront déplacés vers leurs destinations.\n\nRègles de gestion des doublons :\n- Si le nouveau fichier est plus gros : remplacement (ancien → _old_files)\n- Si le nouveau fichier est plus petit : ignoré (→ _doublons)', {count: filesToImport.length}))) {
         return;
     }
 
     const importBtn = document.getElementById('import-btn');
     importBtn.disabled = true;
-    importBtn.textContent = 'Import en cours…';
+    importBtn.textContent = t('Import en cours…');
 
     try {
         const response = await fetch('/api/import/execute', {
@@ -755,19 +755,19 @@ async function executeImport() {
         const data = await response.json();
 
         if (data.success) {
-            let message = `✅ Import terminé !\n\n`;
-            message += `📥 Importés : ${data.imported_count}\n`;
+            let message = '✅ ' + t('Import terminé !') + '\n\n';
+            message += '📥 ' + t('Importés : {imported_count}', {imported_count: data.imported_count}) + '\n';
             if (data.replaced_count > 0) {
-                message += `🔄 Remplacés : ${data.replaced_count} (anciens → _old_files)\n`;
+                message += '🔄 ' + t('Remplacés : {replaced_count} (anciens → _old_files)', {replaced_count: data.replaced_count}) + '\n';
             }
             if (data.skipped_count > 0) {
-                message += `⏭️ Ignorés : ${data.skipped_count} (doublons → _doublons)\n`;
+                message += '⏭️ ' + t('Ignorés : {skipped_count} (doublons → _doublons)', {skipped_count: data.skipped_count}) + '\n';
             }
             if (data.failed_count > 0) {
-                message += `❌ Échecs : ${data.failed_count}\n`;
+                message += '❌ ' + t('Échecs : {failed_count}', {failed_count: data.failed_count}) + '\n';
             }
             if (data.cleaned_directories > 0) {
-                message += `🧹 Répertoires vides nettoyés : ${data.cleaned_directories}\n`;
+                message += '🧹 ' + t('Répertoires vides nettoyés : {cleaned_directories}', {cleaned_directories: data.cleaned_directories}) + '\n';
             }
             
             alert(message);
@@ -776,21 +776,21 @@ async function executeImport() {
                 console.log('Échecs:', data.failures);
             }
             
-            // Recharger le scan
+            // Reload the scan
             await scanImportDirectory();
         } else {
-            alert('❌ Erreur: ' + (data.error || 'Erreur inconnue'));
+            alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
         }
     } catch (error) {
-        alert('❌ Erreur de connexion: ' + error.message);
+        alert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
     } finally {
         importBtn.disabled = false;
-        importBtn.textContent = 'Importer les fichiers assignés';
+        importBtn.textContent = t('Importer les fichiers assignés');
     }
 }
 
 function clearImport() {
-    if (!confirm('Voulez-vous effacer tous les résultats du scan ?')) {
+    if (!confirm(t('Voulez-vous effacer tous les résultats du scan ?'))) {
         return;
     }
     
@@ -803,11 +803,11 @@ async function cleanupEmptyDirectories() {
     const importPath = document.getElementById('import-path').value;
     
     if (!importPath) {
-        alert('⚠️ Veuillez d\'abord sélectionner un répertoire d\'import');
+        alert('⚠️ ' + t('Veuillez d\'abord sélectionner un répertoire d\'import'));
         return;
     }
 
-    if (!confirm('Nettoyer les répertoires vides du répertoire d\'import ?\n\nLes répertoires _old_files et _doublons ne seront pas touchés.')) {
+    if (!confirm(t('Nettoyer les répertoires vides du répertoire d\'import ?\n\nLes répertoires _old_files et _doublons ne seront pas touchés.'))) {
         return;
     }
 
@@ -824,15 +824,15 @@ async function cleanupEmptyDirectories() {
 
         if (data.success) {
             if (data.cleaned_directories > 0) {
-                alert(`🧹 Nettoyage terminé !\n\n${data.cleaned_directories} répertoire(s) vide(s) supprimé(s)`);
+                alert('🧹 ' + t('Nettoyage terminé !\n\n{cleaned_directories} répertoire(s) vide(s) supprimé(s)', {cleaned_directories: data.cleaned_directories}));
             } else {
-                alert('✅ Aucun répertoire vide à nettoyer');
+                alert('✅ ' + t('Aucun répertoire vide à nettoyer'));
             }
         } else {
-            alert('❌ Erreur: ' + (data.error || 'Erreur inconnue'));
+            alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
         }
     } catch (error) {
-        alert('❌ Erreur de connexion: ' + error.message);
+        alert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
     }
 }
 
@@ -866,12 +866,12 @@ async function loadAutoImportConfig() {
         document.getElementById('auto-assign-enabled').checked = config.auto_assign_enabled;
         document.getElementById('auto-import-path').value = config.import_path || '';
         document.getElementById('auto-import-interval').value = config.auto_import_interval || 60;
-        document.getElementById('auto-import-interval-unit').value = config.auto_import_interval_unit || 'minutes';
+        document.getElementById('auto-import-interval-unit').value = config.auto_import_interval_unit || t('minutes');
         
-        showAutoImportStatus('Configuration chargée', 'success');
+        showAutoImportStatus(t('Configuration chargée'), 'success');
     } catch (error) {
         console.error('Erreur lors du chargement de la configuration:', error);
-        showAutoImportStatus('Erreur lors du chargement', 'error');
+        showAutoImportStatus(t('Erreur lors du chargement'), 'error');
     }
 }
 
@@ -894,22 +894,22 @@ async function saveAutoImportConfig() {
         });
         
         if (!response.ok) {
-            throw new Error('Erreur lors de la sauvegarde');
+            throw new Error(t('Erreur lors de la sauvegarde'));
         }
         
         const result = await response.json();
         if (result.success) {
             showAutoImportStatus(
-                'Configuration sauvegardée avec succès' + 
+                t('Configuration sauvegardée avec succès') + 
                 (config.auto_import_enabled ? '. Import automatique activé ✓' : ''),
                 'success'
             );
         } else {
-            showAutoImportStatus('Erreur: ' + result.error, 'error');
+            showAutoImportStatus(t('Erreur:') + ' ' + result.error, 'error');
         }
     } catch (error) {
         console.error('Erreur lors de la sauvegarde:', error);
-        showAutoImportStatus('Erreur lors de la sauvegarde', 'error');
+        showAutoImportStatus(t('Erreur lors de la sauvegarde'), 'error');
     }
 }
 
@@ -917,7 +917,7 @@ async function testAutoImport() {
     try {
         const btn = document.getElementById('test-auto-import-btn');
         btn.disabled = true;
-        btn.textContent = 'Import en cours…';
+        btn.textContent = t('Import en cours…');
         
         const config = {
             auto_import_enabled: document.getElementById('auto-import-enabled').checked,
@@ -928,10 +928,10 @@ async function testAutoImport() {
         };
         
         if (!config.import_path) {
-            throw new Error('Veuillez spécifier un chemin d\'import');
+            throw new Error(t('Veuillez spécifier un chemin d\'import'));
         }
         
-        // Sauvegarder la config
+        // Save the config
         let response = await fetch('/api/import/config', {
             method: 'POST',
             headers: {
@@ -941,54 +941,54 @@ async function testAutoImport() {
         });
         
         if (!response.ok) {
-            throw new Error('Erreur lors de la sauvegarde de la configuration');
+            throw new Error(t('Erreur lors de la sauvegarde de la configuration'));
         }
         
-        // Utiliser le chemin du config pour scanner au lieu du chemin manuel
+        // Use the path from the config to scan instead of the manual path
         document.getElementById('import-path').value = config.import_path;
         
-        // Scanner le répertoire (utilise la fonction existante)
-        showAutoImportStatus('Scan en cours...', 'info');
+        // Scan the folder (uses the existing function)
+        showAutoImportStatus(t('Scan en cours...'), 'info');
         await scanImportDirectory();
         
-        // Vérifier si des fichiers ont été trouvés
+        // Check whether files were found
         if (importFiles.length === 0) {
-            showAutoImportStatus('✓ Aucun fichier trouvé à importer', 'success');
+            showAutoImportStatus('✓ ' + t('Aucun fichier trouvé à importer'), 'success');
             return;
         }
         
-        // Auto-assigner les fichiers (utilise la fonction existante)
+        // Auto-assign the files (uses the existing function)
         if (config.auto_assign_enabled) {
-            showAutoImportStatus('Auto-assignation en cours...', 'info');
+            showAutoImportStatus(t('Auto-assignation en cours...'), 'info');
             await autoMatchAll();
         }
         
-        // Vérifier s'il y a des fichiers assignés
+        // Check whether there are assigned files
         const assignedFiles = importFiles.filter(f => f.destination);
         if (assignedFiles.length === 0) {
             showAutoImportStatus(
-                `⚠️ Aucun fichier auto-assignable (${importFiles.length} détecté(s), 0 assigné(s))`,
+                '⚠️ ' + t('Aucun fichier auto-assignable ({count} détecté(s), 0 assigné(s))', {count: importFiles.length}),
                 'error'
             );
             return;
         }
         
-        // Exécuter l'import (utilise la fonction existante)
-        showAutoImportStatus('Import en cours...', 'info');
+        // Run the import (uses the existing function)
+        showAutoImportStatus(t('Import en cours...'), 'info');
         await executeImport();
         
         showAutoImportStatus(
-            `✅ Import automatique terminé!`,
+            '✅ ' + t('Import automatique terminé!'),
             'success'
         );
         
     } catch (error) {
         console.error('Erreur lors du test:', error);
-        showAutoImportStatus('Erreur: ' + error.message, 'error');
+        showAutoImportStatus(t('Erreur:') + ' ' + error.message, 'error');
     } finally {
         const btn = document.getElementById('test-auto-import-btn');
         btn.disabled = false;
-        btn.textContent = 'Lancer l\'import maintenant';
+        btn.textContent = t('Lancer l\'import maintenant');
     }
 }
 
@@ -998,7 +998,7 @@ function showAutoImportStatus(message, type) {
     statusDiv.style.display = 'block';
     statusDiv.className = 'alert ' + ({ success: 'alert-success', info: 'alert-info' }[type] || 'alert-danger');
 
-    // Masquer après 10 secondes, sauf les messages 'info' (temporaires)
+    // Hide after 10 seconds, except the 'info' messages (temporary)
     if (type !== 'info') {
         setTimeout(() => {
             statusDiv.style.display = 'none';
@@ -1013,7 +1013,7 @@ window.onclick = function(event) {
     }
 }
 
-// ===== HISTORIQUE DES IMPORTS =====
+// ===== IMPORT HISTORY =====
 async function loadImportHistory() {
     try {
         const container = document.getElementById('history-container');
@@ -1037,16 +1037,16 @@ async function loadImportHistory() {
         }
     } catch (error) {
         console.error('Erreur chargement historique:', error);
-        document.getElementById('history-loading').innerHTML = `<p class="error-message">Erreur : ${escapeHtml(error.message)}</p>`;
+        document.getElementById('history-loading').innerHTML = `<p class="error-message">${t('Erreur : {message}', {message: escapeHtml(error.message)})}</p>`;
     }
 }
 
 const IMPORT_STATUS = {
-    completed: ['badge-success', 'Terminé'],
-    started: ['badge-warning', 'En cours'],
-    undone: ['', 'Annulé'],
-    partially_undone: ['badge-warning', 'Annulé en partie'],
-    failed: ['badge-danger', 'Échoué'],
+    completed: ['badge-success', t('Terminé')],
+    started: ['badge-warning', t('En cours')],
+    undone: ['', t('Annulé')],
+    partially_undone: ['badge-warning', t('Annulé en partie')],
+    failed: ['badge-danger', t('Échoué')],
 };
 
 function importStatusBadge(status) {
@@ -1064,10 +1064,10 @@ function displayImportHistory(history) {
     history.forEach(operation => {
         const row = document.createElement('tr');
         row.className = 'clickable';
-        row.title = 'Voir le détail de cet import';
+        row.title = t('Voir le détail de cet import');
         row.onclick = () => showHistoryDetails(operation.operation_id);
 
-        const dateStr = new Date(operation.created_at).toLocaleString('fr-FR', {
+        const dateStr = new Date(operation.created_at).toLocaleString(uiLocale(), {
             year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
         });
         const opId = escapeHtml(operation.operation_id);
@@ -1080,7 +1080,7 @@ function displayImportHistory(history) {
             <td class="num${operation.files_failed > 0 ? ' text-danger' : ''}">${operation.files_failed || 0}</td>
             <td class="actions">
                 ${['completed', 'partially_undone'].includes(operation.status) ? `
-                    <button class="btn btn-danger-ghost btn-sm" onclick="event.stopPropagation(); undoImportOperation('${opId}');">Annuler</button>
+                    <button class="btn btn-danger-ghost btn-sm" onclick="event.stopPropagation(); undoImportOperation('${opId}');">${t('Annuler')}</button>
                 ` : ''}
             </td>
         `;
@@ -1110,27 +1110,27 @@ async function showHistoryDetails(operationId) {
 
             let detailsHtml = `
                 <div class="history-details">
-                    <button type="button" class="close-modal" onclick="this.parentElement.remove()" aria-label="Fermer">×</button>
-                    <h3>Détails de l'import</h3>
+                    <button type="button" class="close-modal" onclick="this.parentElement.remove()" aria-label="${t('Fermer')}">×</button>
+                    <h3>${t('Détails de l\'import')}</h3>
                     <dl class="meta-grid">
-                        <div class="meta-item"><dt>Date</dt><dd>${new Date(operation.created_at).toLocaleString('fr-FR')}</dd></div>
-                        <div class="meta-item"><dt>Statut</dt><dd>${importStatusBadge(operation.status)}</dd></div>
-                        <div class="meta-item"><dt>Importés</dt><dd>${operation.files_imported}</dd></div>
-                        <div class="meta-item"><dt>Remplacés</dt><dd>${operation.files_replaced}</dd></div>
-                        <div class="meta-item"><dt>Ignorés</dt><dd>${operation.files_skipped}</dd></div>
-                        <div class="meta-item"><dt>Erreurs</dt><dd>${operation.files_failed}</dd></div>
-                        <div class="meta-item wide"><dt>Dossier</dt><dd class="mono">${escapeHtml(operation.import_path)}</dd></div>
+                        <div class="meta-item"><dt>${t('Date')}</dt><dd>${new Date(operation.created_at).toLocaleString(uiLocale())}</dd></div>
+                        <div class="meta-item"><dt>${t('Statut')}</dt><dd>${importStatusBadge(operation.status)}</dd></div>
+                        <div class="meta-item"><dt>${t('Importés')}</dt><dd>${operation.files_imported}</dd></div>
+                        <div class="meta-item"><dt>${t('Remplacés')}</dt><dd>${operation.files_replaced}</dd></div>
+                        <div class="meta-item"><dt>${t('Ignorés')}</dt><dd>${operation.files_skipped}</dd></div>
+                        <div class="meta-item"><dt>${t('Erreurs')}</dt><dd>${operation.files_failed}</dd></div>
+                        <div class="meta-item wide"><dt>${t('Dossier')}</dt><dd class="mono">${escapeHtml(operation.import_path)}</dd></div>
                     </dl>
                     ${fileRows ? `
                         <table class="table" style="margin-top: 16px">
-                            <thead><tr><th>Fichier</th><th>Série</th><th>Action</th><th>Statut</th></tr></thead>
+                            <thead><tr><th>${t('Fichier')}</th><th>${t('Série')}</th><th>${t('Action')}</th><th>${t('Statut')}</th></tr></thead>
                             <tbody>${fileRows}</tbody>
                         </table>
-                    ` : '<p class="text-faint" style="margin-top: 12px">Aucun fichier enregistré</p>'}
+                    ` : '<p class="text-faint" style="margin-top: 12px">' + t('Aucun fichier enregistré') + '</p>'}
                 </div>
             `;
 
-            // Insérer après la table d'historique ou au début du container
+            // Insert after the history table or at the start of the container
             let detailsDiv = document.getElementById('history-details');
             if (!detailsDiv) {
                 detailsDiv = document.createElement('div');
@@ -1140,19 +1140,19 @@ async function showHistoryDetails(operationId) {
             
             detailsDiv.innerHTML = detailsHtml;
             
-            // Scroll vers les détails
+            // Scroll to the details
             detailsDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         } else {
-            alert('Erreur: Impossible de charger les détails');
+            alert(t('Erreur: Impossible de charger les détails'));
         }
     } catch (error) {
         console.error('Erreur:', error);
-        alert('Erreur: ' + error.message);
+        alert(t('Erreur:') + ' ' + error.message);
     }
 }
 
 async function undoImportOperation(operationId) {
-    if (!confirm('Êtes-vous sûr de vouloir annuler cette opération d\'import ?\n\nLes fichiers retourneront dans le répertoire d\'import et les fichiers remplacés seront remis dans la bibliothèque.')) {
+    if (!confirm(t('Êtes-vous sûr de vouloir annuler cette opération d\'import ?\n\nLes fichiers retourneront dans le répertoire d\'import et les fichiers remplacés seront remis dans la bibliothèque.'))) {
         return;
     }
     
@@ -1171,11 +1171,11 @@ async function undoImportOperation(operationId) {
             alert(`✅ ${data.message}${details}`);
             loadImportHistory(); // Recharger l'historique
         } else {
-            alert(`❌ Erreur: ${data.error}`);
+            alert('❌ ' + t('Erreur: {error}', {error: data.error}));
         }
     } catch (error) {
         console.error('Erreur:', error);
-        alert('Erreur: ' + error.message);
+        alert(t('Erreur:') + ' ' + error.message);
     }
 }
 

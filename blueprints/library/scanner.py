@@ -1,5 +1,5 @@
 """
-Scanner pour analyser les bibliothèques de mangas
+Scanner that analyses the manga libraries
 """
 import database
 import os
@@ -15,11 +15,12 @@ from collections import defaultdict
 import json
 from flask import current_app
 import logging
+from i18n import _
 
 logger = logging.getLogger(__name__)
 
 
-# Formats de volumes reconnus (scan et import)
+# Recognised volume formats (scan and import)
 SUPPORTED_EXTENSIONS = {'.cbz', '.cbr', '.cb7', '.zip', '.rar', '.7z', '.pdf', '.epub'}
 
 IMAGE_EXTENSIONS = ('.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif')
@@ -29,17 +30,17 @@ SEVEN_ZIP = next((shutil.which(name) for name in ('7z', '7za', '7zz') if shutil.
 
 
 def list_7z(filepath):
-    """Noms des fichiers d'une archive 7z (via l'outil 7z, comme unrar pour le RAR)"""
+    """File names of a 7z archive (through the 7z tool, like unrar for RAR)"""
     if not SEVEN_ZIP:
-        raise RuntimeError("outil 7z introuvable : installez p7zip-full pour lire les .cb7/.7z")
+        raise RuntimeError(_('outil 7z introuvable : installez p7zip-full pour lire les .cb7/.7z'))
     output = subprocess.run([SEVEN_ZIP, 'l', '-slt', '-ba', '--', filepath],
                             capture_output=True, text=True, timeout=120, check=True).stdout
-    # Une entrée par bloc « Path = ... » ; les dossiers sont ignorés par count_images
+    # One entry per "Path = ..." block; folders are ignored by count_images
     return [line[len('Path = '):] for line in output.splitlines() if line.startswith('Path = ')]
 
 
 def count_images(names):
-    """Nombre d'images d'une archive (hors métadonnées macOS __MACOSX/ et ._*)"""
+    """Number of images in an archive (excluding macOS metadata __MACOSX/ and ._*)"""
     count = 0
     for name in names:
         normalized = name.replace('\\', '/')
@@ -60,7 +61,7 @@ class LibraryScanner:
 
     @staticmethod
     def parse_filename(filename):
-        """Parse le nom de fichier pour extraire les métadonnées"""
+        """Parses the file name to extract the metadata"""
         info = {
             'title': '',
             'part_number': None,
@@ -72,61 +73,61 @@ class LibraryScanner:
             'format': filename.split('.')[-1].lower()
         }
 
-        # Retirer l'extension pour faciliter le parsing
+        # Remove the extension to make parsing easier
         name_without_ext = os.path.splitext(filename)[0]
 
-        # AVANT la normalisation: Extraire les résolutions depuis les crochets
-        # Patterns: [Digital-XXX], [XXX] où XXX >= 300, etc.
-        excluded_numbers = set()  # Nombres à exclure de la détection de volume (résolutions)
+        # BEFORE normalisation: extract the resolutions from the brackets
+        # Patterns: [Digital-XXX], [XXX] where XXX >= 300, etc.
+        excluded_numbers = set()  # Numbers to exclude from volume detection (resolutions)
         
-        # Pattern 1: [Digital-XXX] ou [ePub-XXX] (Digital/ePub resolution)
+        # Pattern 1: [Digital-XXX] or [ePub-XXX] (Digital/ePub resolution)
         digital_match = re.search(r'\[(?:Digital|ePub|[0-9]p)-(\d+)\]', name_without_ext, re.IGNORECASE)
         if digital_match:
             excluded_numbers.add(int(digital_match.group(1)))
             info['resolution'] = f"Digital-{digital_match.group(1)}"
         
-        # Pattern 2: [XXX] où XXX est un nombre >= 300 (typique pour résolutions)
+        # Pattern 2: [XXX] where XXX is a number >= 300 (typical of resolutions)
         bracket_match = re.search(r'\[(\d{3,4})\]', name_without_ext)
         if bracket_match:
             bracket_num = int(bracket_match.group(1))
-            if bracket_num >= 300:  # Seuil: les résolutions commencent généralement à 300+
+            if bracket_num >= 300:  # Threshold: resolutions usually start at 300+
                 excluded_numbers.add(bracket_num)
                 if not info['resolution']:
                     info['resolution'] = str(bracket_num)
 
-        # AMÉLIORATION: Normaliser le nom en remplaçant les points, underscores et caractères spéciaux par des espaces
-        # Sauf pour les points dans les nombres (comme 1.5)
-        # On garde aussi les points dans les patterns spéciaux comme "Vol." ou "T.01"
+        # IMPROVEMENT: normalise the name by replacing dots, underscores and special characters with spaces
+        # Except for dots inside numbers (like 1.5)
+        # Dots are also kept in special patterns like "Vol." or "T.01"
         normalized_name = name_without_ext
 
-        # Remplacer les points par des espaces, sauf si précédés/suivis d'un chiffre
+        # Replace dots with spaces, unless preceded/followed by a digit
         normalized_name = re.sub(r'\.(?!\d)', ' ', normalized_name)  # Point non suivi d'un chiffre
-        normalized_name = re.sub(r'(?<!\d)\.', ' ', normalized_name)  # Point non précédé d'un chiffre
+        normalized_name = re.sub(r'(?<!\d)\.', ' ', normalized_name)  # Dot not preceded by a digit
         
-        # Remplacer underscores et caractères spéciaux par des espaces
+        # Replace underscores and special characters with spaces
         normalized_name = re.sub(r'[_!,;:?\[\]{}()«»„""]', ' ', normalized_name)
         
-        # Nettoyer les espaces multiples
+        # Collapse multiple spaces
         normalized_name = re.sub(r'\s+', ' ', normalized_name).strip()
 
-        # Extraire la partie/arc (Part XX, Arc XX, Partie XX)
+        # Extract the part/arc (Part XX, Arc XX, Partie XX)
         part_match = re.search(r'(?:Part|Arc|Partie)\s+(\d+)', normalized_name, re.IGNORECASE)
         if part_match:
             info['part_number'] = int(part_match.group(1))
-            # Essayer d'extraire le nom de la partie
+            # Try to extract the part name
             part_name_match = re.search(r'(?:Part|Arc|Partie)\s+\d+\s*-\s*([^T]+?)(?=\s+T\d+)', normalized_name, re.IGNORECASE)
             if part_name_match:
                 info['part_name'] = part_name_match.group(1).strip()
 
-        # Extraire le numéro de tome avec patterns améliorés
-        # Si on a une partie, chercher d'abord un volume explicite APRÈS la partie
+        # Extract the volume number with improved patterns
+        # If there is a part, first look for an explicit volume AFTER the part
         if info['part_number']:
-            # Chercher après "Part X" ou "Part X - Nom" un pattern "T Y" ou "- T Y"
+            # Look after "Part X" or "Part X - Name" for a "T Y" or "- T Y" pattern
             after_part = re.search(r'(?:Part|Arc|Partie)\s+\d+(?:\s*-\s*[^T-]*?)?\s*-?\s*T[\s\.]?(\d+)', normalized_name, re.IGNORECASE)
             if after_part:
                 info['volume'] = int(after_part.group(1))
 
-        # Si pas encore trouvé de volume, utiliser les patterns standard
+        # If no volume found yet, use the standard patterns
         if not info['volume']:
             volume_patterns = [
                 r'Tome[\s\.](\d+)',               # Tome 09, Tome.09
@@ -135,32 +136,32 @@ class LibraryScanner:
                 r'Volume[\s\.](\d+)',             # Volume 4, Volume.4
                 r'v[\s\.]?(\d+)',                 # v4, v.4
                 r'#(\d+)',                        # #4
-                r'-\s*(\d+)(?:\s|$)',             # - 08 (à la fin ou suivi d'espace)
-                r'\s(\d{1,2})\s+(?=[A-Za-z])',   # 08 Noda - nombre suivi d'espace(s) et d'une lettre (ex: Golden kamui 08 Noda)
+                r'-\s*(\d+)(?:\s|$)',             # - 08 (at the end or followed by a space)
+                r'\s(\d{1,2})\s+(?=[A-Za-z])',   # 08 Noda - number followed by space(s) and a letter (e.g. Golden kamui 08 Noda)
                 r'\s(\d+)\s*(?:FR|EN|VF|VO)',    # 09 FR (nombre avant langue)
-                r'\s(\d{1,3})$'                   # 08 (nombre de 1-3 chiffres à la fin, évite les années)
+                r'\s(\d{1,3})$'                   # 08 (1-3 digit number at the end, avoids years)
             ]
 
             for pattern in volume_patterns:
                 match = re.search(pattern, normalized_name, re.IGNORECASE)
                 if match:
                     potential_volume = int(match.group(1))
-                    # Filtrer les fausses détections :
-                    # - Années (entre 1800-2099)
-                    # - Nombres trop grands pour être des volumes (> 999)
-                    # - Nombres qui sont des résolutions
+                    # Filter out false detections:
+                    # - Years (between 1800-2099)
+                    # - Numbers too large to be volumes (> 999)
+                    # - Numbers that are resolutions
                     if not (1800 <= potential_volume <= 2099 or potential_volume > 999 or potential_volume in excluded_numbers):
                         info['volume'] = potential_volume
                         break
 
-        # Extraire le titre (avant Part/Arc ou avant le numéro de tome)
+        # Extract the title (before Part/Arc or before the volume number)
         if info['part_number']:
             title_match = re.match(r'^(.+?)\s+(?:Part|Arc|Partie)\s*\d+', normalized_name, re.IGNORECASE)
         else:
-            # Essayer progressivement différents patterns pour extraire le titre
+            # Progressively try different patterns to extract the title
             title_patterns = [
                 r'^(.+?)\s+(?:Tome|T[\s\.]?\d+|Vol|Volume|v[\s\.]?\d+|#\d+|-\s*\d+)',  # Patterns explicites
-                r'^(.+?)\s+(\d{1,2})\s*(?:\(|\[)',  # Titre avant nombre + parenthèse/crochet (ex: "Golden kamui 01 (Noda)")
+                r'^(.+?)\s+(\d{1,2})\s*(?:\(|\[)',  # Title before number + parenthesis/bracket (e.g. "Golden kamui 01 (Noda)")
                 r'^(.+?)\s+\d{1,2}\s+(?=[A-Za-z])',  # Titre avant nombre + mot (ex: "Golden kamui 08 Noda")
             ]
             title_match = None
@@ -172,44 +173,44 @@ class LibraryScanner:
         if title_match:
             info['title'] = title_match.group(1).strip()
         else:
-            # Si aucun pattern de tome trouvé, essayer de nettoyer le titre
-            # Retirer les tags courants à la fin
+            # If no volume pattern was found, try to clean the title
+            # Remove the usual tags at the end
             clean_title = re.sub(r'\s*\b(?:FR|EN|VF|VO|FRENCH|ENGLISH)\b.*$', '', normalized_name, flags=re.IGNORECASE)
-            clean_title = re.sub(r'\s*-\s*[A-Za-z0-9]+$', '', clean_title)  # Retirer les tags de release
+            clean_title = re.sub(r'\s*-\s*[A-Za-z0-9]+$', '', clean_title)  # Remove the release tags
             info['title'] = clean_title.strip() if clean_title else normalized_name
 
-        # Sans préfixe (T, Vol...), le numéro de tome reste collé au titre :
-        # « Gantz 2 » -> titre « Gantz », sinon l'import ne retrouve pas la série
+        # Without a prefix (T, Vol...), the volume number stays attached to the title:
+        # "Gantz 2" -> title "Gantz", otherwise the import does not find the series
         if info['volume'] is not None and not info['part_number']:
             stripped = re.sub(rf'\s+0*{info["volume"]}$', '', info['title'])
             if stripped:
                 info['title'] = stripped
 
-        # Nettoyer le titre (retirer les tirets multiples, espaces superflus)
+        # Clean the title (remove repeated dashes, extra spaces)
         info['title'] = re.sub(r'\s*-\s*$', '', info['title'])
         info['title'] = re.sub(r'\s+', ' ', info['title']).strip()
 
-        # Extraire l'auteur (cherche dans le nom complet avec extension)
+        # Extract the author (searches the full name with extension)
         author_match = re.search(r'\(([^)]+?)\)', filename)
         if author_match:
             potential_author = author_match.group(1)
-            # Éviter de prendre l'année comme auteur
+            # Avoid taking the year as the author
             if not re.match(r'^\d{4}$', potential_author):
                 info['author'] = potential_author
 
-        # Chercher aussi l'auteur après un tiret (format: titre - auteur)
+        # Also look for the author after a dash (format: title - author)
         if not info['author']:
             author_dash_match = re.search(r'-\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)\s*(?:T\d+|Tome|Vol)', normalized_name)
             if author_dash_match:
                 info['author'] = author_dash_match.group(1).strip()
 
-        # Extraire l'année
+        # Extract the year
         year_match = re.search(r'\b(19\d{2}|20\d{2})\b', filename)
         if year_match:
             info['year'] = int(year_match.group(1))
 
-        # Extraire la résolution (1920x1080, etc.)
-        # Ne pas écraser la résolution déjà extraite depuis les crochets
+        # Extract the resolution (1920x1080, etc.)
+        # Do not overwrite the resolution already extracted from the brackets
         if not info['resolution']:
             resolution_match = re.search(r'(\d{3,4}x\d{3,4})', filename)
             if resolution_match:
@@ -218,7 +219,7 @@ class LibraryScanner:
         return info
 
     def get_page_count(self, filepath, format_type):
-        """Récupère le nombre de pages d'un fichier"""
+        """Gets the number of pages of a file"""
         try:
             format_type = format_type.lower()
 
@@ -240,7 +241,7 @@ class LibraryScanner:
 
             elif format_type == 'epub':
                 book = epub.read_epub(filepath)
-                # Compte les chapitres/documents
+                # Counts the chapters/documents
                 return len(list(book.get_items_of_type(ebooklib.ITEM_DOCUMENT)))
 
         except Exception as e:
@@ -250,7 +251,7 @@ class LibraryScanner:
         return 0
 
     def _load_page_count_cache(self, cursor, where_sql, params):
-        """Nombre de pages déjà connus, par chemin : {filepath: (taille, pages)}"""
+        """Page counts already known, by path: {filepath: (size, pages)}"""
         cursor.execute(
             'SELECT v.filepath, v.file_size, v.page_count '
             'FROM volumes v JOIN series s ON v.series_id = s.id '
@@ -258,11 +259,11 @@ class LibraryScanner:
         return {row[0]: (row[1], row[2]) for row in cursor.fetchall() if row[0]}
 
     def _fill_page_counts(self, volumes, cache):
-        """Calcule le nombre de pages HORS transaction, en réutilisant le cache.
+        """Computes the page counts OUTSIDE the transaction, reusing the cache.
 
-        Ouvrir chaque archive/PDF coûte cher en I/O et en mémoire (surtout sur
-        Raspberry Pi) : un fichier dont le chemin et la taille n'ont pas changé
-        garde son nombre de pages précédent. Retourne le nombre de réutilisations.
+        Opening every archive/PDF is costly in I/O and memory (especially on
+        a Raspberry Pi): a file whose path and size have not changed
+        keeps its previous page count. Returns the number of reuses.
         """
         reused = 0
         for volume in volumes:
@@ -275,61 +276,61 @@ class LibraryScanner:
         return reused
 
     def scan_directory(self, library_id, library_path, auto_enrich=False):
-        """Scanne un répertoire pour détecter les séries et volumes
-        
-        CORRECTION DU BUG:
-        - Les sous-répertoires directs de library_path sont les séries
-        - Les fichiers dans chaque sous-répertoire sont les volumes de cette série
-        
+        """Scans a folder to detect the series and volumes
+
+        BUG FIX:
+        - The direct subfolders of library_path are the series
+        - The files in each subfolder are the volumes of that series
+
         Args:
-            library_id: ID de la bibliothèque
-            library_path: Chemin du répertoire à scanner
-            auto_enrich: Obsolète (toujours False). L'enrichissement se fait via un bouton séparé
+            library_id: ID of the library
+            library_path: Path of the folder to scan
+            auto_enrich: Obsolete (always False). Enrichment is done through a separate button
         """
         logger.info(f"Scan du répertoire: {library_path}")
 
-        # Vérifier que le chemin existe et est bien un répertoire
+        # Check that the path exists and is a folder
         if not os.path.exists(library_path):
-            raise Exception(f"Le chemin n'existe pas: '{library_path}'")
+            raise Exception(_("Le chemin n'existe pas: '{library_path}'", library_path=library_path))
         
         if not os.path.isdir(library_path):
-            raise Exception(f"Le chemin n'est pas un répertoire: '{library_path}'")
+            raise Exception(_("Le chemin n'est pas un répertoire: '{library_path}'", library_path=library_path))
 
-        # Extensions supportées
+        # Supported extensions
         supported_extensions = SUPPORTED_EXTENSIONS
 
-        # Structure pour grouper les fichiers par série
-        # Clé = nom du sous-répertoire (= nom de la série)
+        # Structure grouping the files by series
+        # Key = subfolder name (= series name)
         series_data = defaultdict(lambda: {
             'volumes': [],
             'path': None
         })
 
-        # Parcourir le répertoire de la bibliothèque
+        # Walk the library folder
         try:
-            # Lister tous les éléments dans le répertoire de la bibliothèque
+            # List every item in the library folder
             items = os.listdir(library_path)
         except PermissionError as e:
-            raise Exception(f"Permission refusée pour accéder à: '{library_path}'") from e
+            raise Exception(_("Permission refusée pour accéder à: '{library_path}'", library_path=library_path)) from e
         except OSError as e:
-            raise Exception(f"Impossible d'accéder au répertoire '{library_path}': {e}") from e
+            raise Exception(_("Impossible d'accéder au répertoire '{library_path}': {error}", library_path=library_path, error=e)) from e
         
-        unreadable = set()  # séries présentes mais illisibles : on ne touche pas à leurs volumes
+        unreadable = set()  # series present but unreadable: leave their volumes alone
 
         for item in items:
             item_path = os.path.join(library_path, item)
             
-            # Si c'est un répertoire, c'est une série
+            # A folder is a series
             if os.path.isdir(item_path):
-                series_title = item  # Le nom du dossier EST le nom de la série
+                series_title = item  # The folder name IS the series name
                 series_data[series_title]['path'] = item_path
                 
-                # Scanner tous les fichiers dans ce répertoire de série
+                # Scan every file in this series folder
                 try:
                     for filename in os.listdir(item_path):
                         filepath = os.path.join(item_path, filename)
                         
-                        # Ignorer les sous-répertoires
+                        # Skip subfolders
                         if os.path.isdir(filepath):
                             continue
                         
@@ -349,23 +350,23 @@ class LibraryScanner:
                     unreadable.add(series_title)
                     continue
             
-            # Si c'est un fichier directement dans la bibliothèque (pas dans un sous-dossier)
+            # A file directly in the library (not in a subfolder)
             elif os.path.isfile(item_path):
                 ext = os.path.splitext(item)[1].lower()
                 
                 if ext in supported_extensions:
-                    # Parser le nom de fichier pour extraire le titre
+                    # Parse the file name to extract the title
                     parsed = self.parse_filename(item)
                     
-                    # Utiliser le titre extrait comme nom de série
-                    # (fallback si fichiers pas organisés en dossiers)
+                    # Use the extracted title as the series name
+                    # (fallback when files are not organised in folders)
                     if parsed['title']:
                         series_title = parsed['title']
                     else:
-                        # Si pas de titre détecté, utiliser le nom du fichier sans extension
+                        # If no title was detected, use the file name without extension
                         series_title = os.path.splitext(item)[0]
                     
-                    # Le path de la série sera la bibliothèque elle-même
+                    # The series path is the library itself
                     if not series_data[series_title]['path']:
                         series_data[series_title]['path'] = library_path
                     
@@ -378,19 +379,18 @@ class LibraryScanner:
 
         logger.info(f"{len(series_data)} séries détectées")
 
-        # Insérer/mettre à jour dans la base de données
+        # Insert/update in the database
         conn = database.connect(self.db_path, timeout=30.0)
         cursor = conn.cursor()
 
-        # Bibliothèque vide alors que la base connaît des séries : disque non
-        # monté ou partage réseau absent. Ne rien supprimer.
+        # Empty library while the database knows series: disk not
+        # mounted or network share missing. Delete nothing.
         cursor.execute('SELECT COUNT(*) FROM series WHERE library_id = ?', (library_id,))
         known_series = cursor.fetchone()[0]
         if not series_data and known_series:
             conn.close()
             raise Exception(
-                f"Le répertoire '{library_path}' est vide alors que {known_series} série(s) sont "
-                "connues : disque non monté ? Scan annulé, rien n'a été supprimé."
+                _("Le répertoire '{library_path}' est vide alors que {known_series} série(s) sont connues : disque non monté ? Scan annulé, rien n'a été supprimé.", library_path=library_path, known_series=known_series)
             )
 
         page_cache = self._load_page_count_cache(cursor, 's.library_id = ?', (library_id,))
@@ -404,11 +404,11 @@ class LibraryScanner:
                 continue
 
             try:
-                # Lire les fichiers AVANT d'ouvrir la transaction d'écriture,
-                # pour ne pas verrouiller la base pendant les I/O disque
+                # Read the files BEFORE opening the write transaction,
+                # so the database is not locked during disk I/O
                 reused_total += self._fill_page_counts(volumes, page_cache)
 
-                # Vérifier si la série existe déjà
+                # Check whether the series already exists
                 cursor.execute('''
                     SELECT id, is_oneshot FROM series
                     WHERE library_id = ? AND title = ?
@@ -418,17 +418,17 @@ class LibraryScanner:
                 is_oneshot = bool(result and result[1])
 
                 if result:
-                    # Mettre à jour la série existante
+                    # Update the existing series
                     series_id = result[0]
                     
-                    # Mettre à jour le path de la série
+                    # Update the series path
                     if series_path:
                         cursor.execute('UPDATE series SET path = ? WHERE id = ?', (series_path, series_id))
 
-                    # Supprimer les anciens volumes pour cette série
+                    # Delete the old volumes of this series
                     cursor.execute('DELETE FROM volumes WHERE series_id = ?', (series_id,))
                 else:
-                    # Créer une nouvelle série
+                    # Create a new series
                     if not series_path:
                         series_path = os.path.join(library_path, series_title)
                     
@@ -439,7 +439,7 @@ class LibraryScanner:
 
                     series_id = cursor.lastrowid
 
-                # Ajouter tous les volumes
+                # Add every volume
                 for volume in volumes:
                     try:
                         parsed = volume['parsed']
@@ -465,27 +465,27 @@ class LibraryScanner:
                             parsed['format']
                         ))
                     except Exception as vol_error:
-                        # Log l'erreur mais continue avec les autres volumes
+                        # Log the error but go on with the other volumes
                         logger.warning(f"Erreur sur volume {volume.get('filename', '?')}: {vol_error}")
                         continue
 
-                # Statistiques : même calcul qu'après un import ou un scan de série
+                # Statistics: same computation as after an import or a series scan
                 total_volumes = self.update_series_stats(series_id, conn)
 
-                # Une transaction courte par série : le verrou d'écriture est
-                # relâché aussitôt et les autres tâches peuvent écrire entre deux séries
+                # One short transaction per series: the write lock is
+                # released at once and other tasks can write between two series
                 conn.commit()
 
-                # Affichage sécurisé avec gestion des caractères spéciaux
+                # Safe display handling special characters
                 try:
                     logger.debug(f"{series_title}: {total_volumes} volumes")
                 except UnicodeEncodeError:
-                    # Si le print échoue à cause de l'encodage, essayer en ASCII
+                    # If print fails because of the encoding, try in ASCII
                     safe_title = series_title.encode('ascii', 'ignore').decode('ascii')
                     logger.debug(f"{safe_title}: {total_volumes} volumes")
                 
             except Exception as series_error:
-                # Annuler la série en erreur (sans perdre les séries déjà validées)
+                # Roll back the failing series (without losing the series already committed)
                 conn.rollback()
                 try:
                     logger.error(f"Erreur sur série '{series_title}': {series_error}")
@@ -493,19 +493,19 @@ class LibraryScanner:
                     logger.exception(f"Erreur sur une série: {series_error}")
                 continue
 
-        # ===== FIX: Supprimer les séries qui ne sont plus sur le disque =====
-        # Récupérer toutes les séries actuellement en base de données pour cette bibliothèque
+        # ===== FIX: delete the series no longer on disk =====
+        # Get every series currently in the database for this library
         cursor.execute('''
             SELECT id, title FROM series WHERE library_id = ?
         ''', (library_id,))
         
         series_in_db = {row[1]: row[0] for row in cursor.fetchall()}  # {title: id}
-        series_on_disk = set(series_data.keys())  # Titres des séries trouvées sur disque
+        series_on_disk = set(series_data.keys())  # Titles of the series found on disk
         
-        # Trouver les séries en base de données qui n'existent plus sur disque
+        # Find the series in the database that no longer exist on disk
         orphaned_series = set(series_in_db.keys()) - series_on_disk
         
-        # Supprimer les séries orphelines (les volumes seront supprimés en cascade)
+        # Delete the orphan series (volumes are deleted in cascade)
         for orphaned_title in orphaned_series:
             series_id = series_in_db[orphaned_title]
             try:
@@ -515,7 +515,7 @@ class LibraryScanner:
                 logger.exception(f"Erreur lors de la suppression de '{orphaned_title}': {e}")
         # ====================================================================
 
-        # Mettre à jour la date de scan de la bibliothèque
+        # Update the scan date of the library
         cursor.execute('''
             UPDATE libraries
             SET last_scanned = CURRENT_TIMESTAMP
@@ -530,18 +530,18 @@ class LibraryScanner:
         return len(series_data)
     
     def scan_single_series(self, series_id):
-        """Scanne une seule série (met à jour ses volumes)
-        
+        """Scans a single series (updates its volumes)
+
         Args:
-            series_id: ID de la série à scanner
-            
+            series_id: ID of the series to scan
+
         Returns:
-            Nombre de volumes détectés
+            Number of detected volumes
         """
         conn = database.connect(self.db_path, timeout=30.0)
         cursor = conn.cursor()
         
-        # Récupérer les infos de la série
+        # Get the series info
         cursor.execute('''
             SELECT id, library_id, title, path, is_oneshot FROM series WHERE id = ?
         ''', (series_id,))
@@ -549,34 +549,34 @@ class LibraryScanner:
         result = cursor.fetchone()
         if not result:
             conn.close()
-            raise Exception(f"Série {series_id} non trouvée")
+            raise Exception(_('Série {series_id} non trouvée', series_id=series_id))
         
         series_id, library_id, series_title, series_path, is_oneshot = result
         
-        # Vérifier si c'est un one-shot - si oui, ne pas scanner
+        # Check whether it is a one-shot - if so, do not scan
         if is_oneshot:
             conn.close()
             logger.info(f"Série one-shot, pas de scan des volumes: {series_title}")
             return 0
         
-        # Vérifier que le chemin existe
+        # Check that the path exists
         if not series_path or not os.path.exists(series_path):
             conn.close()
-            raise Exception(f"Le répertoire de la série n'existe pas: {series_path}")
+            raise Exception(_("Le répertoire de la série n'existe pas: {series_path}", series_path=series_path))
         
         logger.info(f"Scan de la série: {series_title}")
         
-        # Extensions supportées
+        # Supported extensions
         supported_extensions = SUPPORTED_EXTENSIONS
         
-        # Lister les fichiers dans le répertoire de la série
+        # List the files in the series folder
         volumes_data = []
         
         try:
             for filename in os.listdir(series_path):
                 filepath = os.path.join(series_path, filename)
                 
-                # Ignorer les sous-répertoires
+                # Skip subfolders
                 if os.path.isdir(filepath):
                     continue
                 
@@ -592,16 +592,16 @@ class LibraryScanner:
                     })
         except (PermissionError, OSError) as e:
             conn.close()
-            raise Exception(f"Impossible d'accéder au répertoire: {e}") from e
+            raise Exception(_("Impossible d'accéder au répertoire: {error}", error=e)) from e
         
-        # Nombre de pages : lire les fichiers avant la transaction d'écriture
+        # Page counts: read the files before the write transaction
         page_cache = self._load_page_count_cache(cursor, 's.id = ?', (series_id,))
         self._fill_page_counts(volumes_data, page_cache)
 
-        # Supprimer les anciens volumes de cette série
+        # Delete the old volumes of this series
         cursor.execute('DELETE FROM volumes WHERE series_id = ?', (series_id,))
 
-        # Insérer les nouveaux volumes
+        # Insert the new volumes
         for volume in volumes_data:
             parsed = volume['parsed']
             page_count = volume['page_count']
@@ -633,7 +633,7 @@ class LibraryScanner:
         
         conn.commit()
         
-        # Mettre à jour les stats de la série
+        # Update the series stats
         self.update_series_stats(series_id, conn)
         
         conn.commit()
@@ -645,16 +645,16 @@ class LibraryScanner:
         
         
     def update_series_stats(self, series_id, conn=None):
-        """Met à jour les statistiques d'une série (total, volumes manquants, parties).
+        """Updates the statistics of a series (total, missing volumes, parts).
 
-        Calcul unique utilisé par le scan complet, le scan d'une série et l'import :
-        - total_volumes : nombre de numéros de volume distincts (ou de fichiers
-          si aucun n'est numéroté, ex. one-shot) ;
-        - missing_volumes : numéros absents entre 1 et le plus grand présent
-          (toujours vide pour un one-shot) ;
-        - has_parts : au moins un fichier rattaché à une partie.
+        Single computation used by the full scan, the series scan and the import:
+        - total_volumes: number of distinct volume numbers (or of files
+          if none is numbered, e.g. one-shot);
+        - missing_volumes: numbers absent between 1 and the highest present
+          (always empty for a one-shot);
+        - has_parts: at least one file belongs to a part.
 
-        Ne valide pas la transaction si conn est fournie. Retourne total_volumes.
+        Does not commit the transaction if conn is given. Returns total_volumes.
         """
         close_conn = conn is None
         if close_conn:
@@ -703,11 +703,11 @@ class LibraryScanner:
                 conn.close()
 
     def get_library_stats(self, library_id):
-        """Récupère les statistiques d'une bibliothèque"""
+        """Gets the statistics of a library"""
         conn = database.connect(self.db_path)
         cursor = conn.cursor()
 
-        # Nombre de séries
+        # Number of series
         cursor.execute('SELECT COUNT(*) FROM series WHERE library_id = ?', (library_id,))
         series_count = cursor.fetchone()[0]
 

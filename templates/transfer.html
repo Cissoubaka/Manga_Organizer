@@ -1,30 +1,30 @@
 {% extends 'base.html' %}
-{% block title %}Transfert{% endblock %}
+{% block title %}{{ _('Transfert') }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/transfer.css') }}">{% endblock %}
-{% block page_title %}Transfert{% endblock %}
-{% block subtitle %}Déplacez des séries d'une bibliothèque à l'autre{% endblock %}
+{% block page_title %}{{ _('Transfert') }}{% endblock %}
+{% block subtitle %}{{ _("Déplacez des séries d'une bibliothèque à l'autre") }}{% endblock %}
 
 {% macro panel(side, label, placeholder) %}
 <section class="library-panel {{ side }}-panel">
     <div class="panel-header">
-        <label class="form-label" for="{{ side }}-library-select">{{ label }}</label>
+        <label class="form-label" for="{{ side }}-library-select">{{ _(label) }}</label>
         <select id="{{ side }}-library-select" class="library-select" onchange="load{{ side|capitalize }}Library()">
-            <option value="">Sélectionner une bibliothèque</option>
+            <option value="">{{ _('Sélectionner une bibliothèque') }}</option>
         </select>
         <div class="badge-filter-section">
-            <div class="segmented badge-buttons" role="group" aria-label="Filtrer par statut">
+            <div class="segmented badge-buttons" role="group" aria-label="{{ _('Filtrer par statut') }}">
                 {% for key, text in [('all', 'Toutes'), ('complete', 'Finies'), ('missing', 'Manquant'), ('incomplete', 'Incomplètes'), ('ongoing', 'En cours')] %}
                 <button type="button" class="badge-filter-btn{% if key == 'all' %} active{% endif %}" data-badge="{{ key }}"
-                        onclick="toggle{{ side|capitalize }}BadgeFilter('{{ key }}')">{{ text }}</button>
+                        onclick="toggle{{ side|capitalize }}BadgeFilter('{{ key }}')">{{ _(text) }}</button>
                 {% endfor %}
             </div>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="selectAllFiltered('{{ side }}')">Tout sélectionner</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="selectAllFiltered('{{ side }}')">{{ _('Tout sélectionner') }}</button>
         </div>
     </div>
     <div id="{{ side }}-series-container" class="series-container">
-        <p class="placeholder">{{ placeholder }}</p>
+        <p class="placeholder">{{ _(placeholder) }}</p>
     </div>
-    <div class="panel-footer"><span id="{{ side }}-selected-count">0</span> sélectionnée(s)</div>
+    <div class="panel-footer">{{ _('{count} sélectionnée(s)', count='<span id="' ~ side ~ '-selected-count">0</span>')|safe }}</div>
 </section>
 {% endmacro %}
 
@@ -33,14 +33,14 @@
     {{ panel('left', 'Bibliothèque A', 'Sélectionnez une bibliothèque') }}
 
     <div class="button-panel">
-        <button id="move-right-btn" class="btn-move" onclick="moveSelectedRight()" title="Déplacer la sélection vers B">→</button>
-        <button id="move-left-btn" class="btn-move" onclick="moveSelectedLeft()" title="Déplacer la sélection vers A">←</button>
+        <button id="move-right-btn" class="btn-move" onclick="moveSelectedRight()" title="{{ _('Déplacer la sélection vers B') }}">→</button>
+        <button id="move-left-btn" class="btn-move" onclick="moveSelectedLeft()" title="{{ _('Déplacer la sélection vers A') }}">←</button>
     </div>
 
     {{ panel('right', 'Bibliothèque B', 'Sélectionnez une bibliothèque') }}
 </div>
 
-<p class="transfer-stats text-faint">Transferts réussis pendant cette session : <span id="transfer-success-count">0</span></p>
+<p class="transfer-stats text-faint">{{ _('Transferts réussis pendant cette session :') }} <span id="transfer-success-count">0</span></p>
 {% endblock %}
 
 {% block scripts %}

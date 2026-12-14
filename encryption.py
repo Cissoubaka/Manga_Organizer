@@ -1,5 +1,5 @@
 """
-Module de chiffrement pour les données sensibles
+Encryption module for sensitive data
 """
 import os
 from cryptography.fernet import Fernet
@@ -9,12 +9,12 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# Fichier où stocker la clé de chiffrement
+# File storing the encryption key
 ENCRYPTION_KEY_FILE = data_path('.encryption_key')
 
 
 def ensure_encryption_key():
-    """Assure qu'une clé de chiffrement existe (lisible par le seul propriétaire)"""
+    """Makes sure an encryption key exists (readable by the owner only)"""
     os.makedirs(DATA_DIR, exist_ok=True)
     
     if not os.path.exists(ENCRYPTION_KEY_FILE):
@@ -26,7 +26,7 @@ def ensure_encryption_key():
     else:
         logger.debug("Clé de chiffrement existante trouvée")
     
-    # Restreindre les droits des fichiers sensibles créés avant cette règle
+    # Restrict the permissions of sensitive files created before this rule
     for sensitive in (ENCRYPTION_KEY_FILE, data_path('users.json')):
         try:
             if os.path.exists(sensitive) and os.stat(sensitive).st_mode & 0o077:
@@ -36,7 +36,7 @@ def ensure_encryption_key():
 
 
 def load_encryption_key():
-    """Charge la clé de chiffrement"""
+    """Loads the encryption key"""
     if not os.path.exists(ENCRYPTION_KEY_FILE):
         raise FileNotFoundError("Clé de chiffrement non trouvée. Exécutez ensure_encryption_key()")
     
@@ -45,7 +45,7 @@ def load_encryption_key():
 
 
 def encrypt(plaintext):
-    """Chiffre une chaîne de caractères"""
+    """Encrypts a string"""
     if not plaintext:
         return None
     
@@ -56,7 +56,7 @@ def encrypt(plaintext):
 
 
 def decrypt(ciphertext):
-    """Déchiffre une chaîne de caractères"""
+    """Decrypts a string"""
     if not ciphertext:
         return None
     

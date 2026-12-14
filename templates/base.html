@@ -21,7 +21,7 @@
     ]),
 ] -%}
 <!DOCTYPE html>
-<html lang="fr"{% if request.cookies.get('sidebar') == 'collapsed' %} class="sidebar-collapsed"{% endif %}>
+<html lang="{{ lang }}"{% if request.cookies.get('sidebar') == 'collapsed' %} class="sidebar-collapsed"{% endif %}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -30,6 +30,8 @@
     {% include '_head_icons.html' %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
     {% block styles %}{% endblock %}
+    <script src="{{ url_for('i18n_catalog', lang=lang) }}?v={{ app_version }}"></script>
+    <script src="{{ url_for('static', filename='js/i18n.js') }}"></script>
     <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -41,33 +43,39 @@
                     <img class="brand-logo" src="{{ url_for('static', filename='icons/favicon.svg') }}" alt="">
                     <span>Manga Organizer</span>
                 </a>
-                <button class="icon-btn sidebar-toggle" id="sidebar-toggle" type="button" title="Réduire le menu" aria-label="Réduire le menu" aria-expanded="true">{{ icon('sidebar') }}</button>
+                <button class="icon-btn sidebar-toggle" id="sidebar-toggle" type="button" title="{{ _('Réduire le menu') }}" aria-label="{{ _('Réduire le menu') }}" aria-expanded="true">{{ icon('sidebar') }}</button>
             </div>
             <nav class="sidebar-nav">
                 {% for group, links in nav_groups %}
                 {% if group != 'Administration' or current_user.is_admin %}
                 <div class="nav-group">
-                    <div class="nav-group-title">{{ group }}</div>
+                    <div class="nav-group-title">{{ _(group) }}</div>
                     {% for href, ico, label, prefixes in links %}
                     {% set nav = namespace(active=request.path == href) %}
                     {% for prefix in prefixes %}{% if request.path.startswith(prefix) %}{% set nav.active = true %}{% endif %}{% endfor %}
-                    <a href="{{ href }}" class="nav-link{% if nav.active %} active{% endif %}" data-label="{{ label }}"{% if nav.active %} aria-current="page"{% endif %}>
-                        {{ icon(ico) }}<span>{{ label }}</span>
+                    <a href="{{ href }}" class="nav-link{% if nav.active %} active{% endif %}" data-label="{{ _(label) }}"{% if nav.active %} aria-current="page"{% endif %}>
+                        {{ icon(ico) }}<span>{{ _(label) }}</span>
                     </a>
                     {% endfor %}
                 </div>
                 {% endif %}
                 {% endfor %}
             </nav>
+            <label class="sidebar-lang" title="{{ _('Langue') }}">
+                {{ icon('globe') }}
+                <select class="lang-select" id="lang-select" aria-label="{{ _('Langue') }}" onchange="setLanguage(this.value)">
+                    {% for code, name in languages.items() %}<option value="{{ code }}"{% if code == lang %} selected{% endif %}>{{ name }}</option>{% endfor %}
+                </select>
+            </label>
             {% if current_user.is_authenticated %}
             <div class="sidebar-user" id="sidebar-user">
                 <div class="avatar" title="{{ current_user.username }}">{{ current_user.username[:1]|upper }}</div>
                 <div class="sidebar-user-info">
                     <div class="sidebar-user-name">{{ current_user.username }}</div>
-                    <div class="sidebar-user-role">{{ 'Administrateur' if current_user.is_admin else 'Utilisateur' }}</div>
+                    <div class="sidebar-user-role">{{ _('Administrateur') if current_user.is_admin else _('Utilisateur') }}</div>
                 </div>
-                <a class="icon-btn" href="/auth/change-password?next={{ request.path|urlencode }}" title="Changer le mot de passe">{{ icon('key') }}</a>
-                <button class="icon-btn" id="logout-btn" type="button" title="Déconnexion">{{ icon('logout') }}</button>
+                <a class="icon-btn" href="/auth/change-password?next={{ request.path|urlencode }}" title="{{ _('Changer le mot de passe') }}">{{ icon('key') }}</a>
+                <button class="icon-btn" id="logout-btn" type="button" title="{{ _('Déconnexion') }}">{{ icon('logout') }}</button>
             </div>
             {% endif %}
         </aside>

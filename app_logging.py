@@ -1,17 +1,17 @@
 """
-Journal technique de l'application (à ne pas confondre avec le journal d'audit).
+Technical log of the application (not to be confused with the audit log).
 
-Tous les modules écrivent via logging.getLogger(__name__). Ce module installe :
-- un fichier data/logs/app.log, avec rotation (5 Mo, 5 fichiers d'archive) ;
-- une copie sur la sortie d'erreur (visible avec docker logs).
+Every module writes through logging.getLogger(__name__). This module installs:
+- a data/logs/app.log file, with rotation (5 MB, 5 archive files);
+- a copy on standard error (visible with docker logs).
 
-Deux niveaux réglables depuis la page Configuration, sans redémarrage :
-- INFO (normal) : démarrage, tâches, imports, envois, avertissements, erreurs ;
-- DEBUG (détaillé) : en plus, chaque requête HTTP reçue et chaque appel aux
-  services externes (MangaBaka, Prowlarr, qBittorrent), pour le dépannage.
+Two levels, adjustable from the Settings page without a restart:
+- INFO (normal): startup, tasks, imports, downloads sent, warnings, errors;
+- DEBUG (detailed): in addition, every HTTP request received and every call to
+  external services (MangaBaka, Prowlarr, qBittorrent), for troubleshooting.
 
-Les clés d'API, mots de passe et jetons présents dans les messages (URL de
-torrent Prowlarr par exemple) sont masqués avant écriture.
+API keys, passwords and tokens found in messages (Prowlarr torrent URLs
+for example) are masked before writing.
 """
 import json
 import logging
@@ -36,7 +36,7 @@ DEFAULT_LEVEL = 'INFO'
 LOG_FORMAT = '%(asctime)s | %(levelname)-7s | %(name)s | %(message)s'
 LINE_RE = re.compile(r'^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3}) \| (\w+)\s* \| (\S+) \| (.*)$')
 
-# Bibliothèques trop bavardes : limitées même en mode détaillé
+# Overly chatty libraries: limited even in detailed mode
 QUIET_LOGGERS = {
     'PIL': logging.WARNING,
     'charset_normalizer': logging.WARNING,
@@ -50,7 +50,7 @@ _SECRET_RE = re.compile(
 
 
 def redact(text):
-    """Masque les secrets (apikey=…, password: …) dans un texte"""
+    """Masks secrets (apikey=…, password: …) in a text"""
     return _SECRET_RE.sub(r'\1***', text)
 
 
@@ -65,7 +65,7 @@ def _handler_tag(handler):
 
 
 def load_level():
-    """Niveau enregistré, sinon LOG_LEVEL de l'environnement, sinon INFO"""
+    """Saved level, otherwise LOG_LEVEL from the environment, otherwise INFO"""
     try:
         with open(CONFIG_FILE) as f:
             level = str(json.load(f).get('level', '')).upper()
@@ -79,12 +79,12 @@ def _apply_level(level):
     root.setLevel(level)
     for name, quiet_level in QUIET_LOGGERS.items():
         logging.getLogger(name).setLevel(quiet_level)
-    # Le planificateur indique chaque exécution de tâche en mode détaillé
+    # The scheduler reports every job run in detailed mode
     logging.getLogger('apscheduler').setLevel(logging.INFO if level == 'DEBUG' else logging.WARNING)
 
 
 def set_level(level):
-    """Change le niveau immédiatement et l'enregistre. Lève ValueError si inconnu."""
+    """Changes the level immediately and saves it. Raises ValueError if unknown."""
     level = str(level or '').upper()
     if level not in LEVELS:
         raise ValueError(f"Niveau inconnu : {level}")
@@ -99,7 +99,7 @@ def current_level():
 
 
 def setup_logging():
-    """Installe les gestionnaires (idempotent : rappelable sans doublon)"""
+    """Installs the handlers (idempotent: can be called again without duplicates)"""
     os.makedirs(LOG_DIR, exist_ok=True)
     root = logging.getLogger()
     for handler in list(root.handlers):
@@ -123,13 +123,13 @@ def setup_logging():
 # ---------------------------------------------------------------- Lecture
 
 def log_files():
-    """Fichiers de log, du plus récent (app.log) au plus ancien (app.log.5)"""
+    """Log files, from the newest (app.log) to the oldest (app.log.5)"""
     files = [LOG_FILE] + [f'{LOG_FILE}.{i}' for i in range(1, BACKUP_COUNT + 1)]
     return [f for f in files if os.path.exists(f)]
 
 
 def _reverse_lines(path, block_size=64 * 1024):
-    """Lignes d'un fichier, de la dernière à la première, sans tout charger"""
+    """Lines of a file, from last to first, without loading everything"""
     with open(path, 'rb') as f:
         f.seek(0, os.SEEK_END)
         position = f.tell()
@@ -148,10 +148,10 @@ def _reverse_lines(path, block_size=64 * 1024):
 
 
 def iter_entries():
-    """Entrées du journal, de la plus récente à la plus ancienne.
+    """Log entries, from newest to oldest.
 
-    Une entrée regroupe sa ligne d'en-tête et ses lignes de suite (trace
-    d'exception par exemple).
+    An entry groups its header line and its continuation lines (exception
+    traceback for example).
     """
     for path in log_files():
         extra = []
@@ -180,10 +180,10 @@ def _matches_logger(name, wanted):
 
 
 def read_entries(levels=None, logger_prefix=None, query=None, since=None, limit=500):
-    """Dernières entrées filtrées, de la plus ancienne à la plus récente.
+    """Latest filtered entries, from oldest to newest.
 
-    since : horodatage ('2026-12-13 14:02:11,123') ; seules les entrées
-    strictement postérieures sont rendues (suivi en direct).
+    since: timestamp ('2026-12-13 14:02:11,123'); only strictly later
+    entries are returned (live follow).
     """
     levels = {lvl.upper() for lvl in levels} if levels else None
     query = (query or '').strip().lower()
@@ -205,7 +205,7 @@ def read_entries(levels=None, logger_prefix=None, query=None, since=None, limit=
 
 
 def known_loggers(scan_limit=5000):
-    """Modules apparus récemment dans le journal (pour le filtre)"""
+    """Modules seen recently in the log (for the filter)"""
     names = set()
     for i, entry in enumerate(iter_entries()):
         names.add(entry['logger'])
@@ -219,7 +219,7 @@ def total_size():
 
 
 def iter_download():
-    """Contenu de tous les fichiers, du plus ancien au plus récent"""
+    """Content of all files, from oldest to newest"""
     for path in reversed(log_files()):
         with open(path, 'rb') as f:
             while True:

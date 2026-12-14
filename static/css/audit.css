@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Journal d'audit : tableau de bord, temps réel, export
+   Audit log: dashboard, real time, export
    ========================================================================== */
 
 .audit-tabs a { text-decoration: none; }
@@ -32,7 +32,7 @@
 .share .progress { flex: 1; min-width: 60px; }
 .share span { font-size: 0.8rem; color: var(--text-muted); font-variant-numeric: tabular-nums; width: 52px; text-align: right; }
 
-/* Temps réel */
+/* Real time */
 .connection-status {
     display: inline-flex;
     align-items: center;

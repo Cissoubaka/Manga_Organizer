@@ -1,5 +1,5 @@
 """
-Middleware package - Rate limiting et blocage d'IP
+Middleware package - rate limiting and IP blocking
 """
 from .rate_limiting import IPBlocker, init_rate_limiter
 

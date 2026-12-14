@@ -1,5 +1,5 @@
 """
-Routes pour l'intégration qBittorrent
+Routes for the qBittorrent integration
 """
 from flask import request, jsonify, current_app
 from flask_login import login_required
@@ -14,18 +14,19 @@ import urllib3
 from encryption import encrypt, decrypt
 from paths import atomic_write_json
 from security_utils import is_allowed_download_url
+from i18n import _
 
 logger = logging.getLogger(__name__)
 
-# qBittorrent est souvent en https auto-signé sur le réseau local : la
-# vérification de certificat est désactivée pour CE client uniquement.
+# qBittorrent often uses self-signed https on the local network: certificate
+# verification is disabled for THIS client only.
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 MAX_TORRENT_SIZE = 10 * 1024 * 1024  # 10 Mo
 
 
 def load_qbittorrent_config():
-    """Charge la configuration qBittorrent (mot de passe déchiffré dans password_decrypted)"""
+    """Loads the qBittorrent settings (decrypted password in password_decrypted)"""
     config_file = current_app.config['QBITTORRENT_CONFIG_FILE']
     cfg = current_app.config['QBITTORRENT_CONFIG'].copy()
 
@@ -46,7 +47,7 @@ def load_qbittorrent_config():
 
 
 def save_qbittorrent_config(config):
-    """Sauvegarde la configuration qBittorrent (mot de passe chiffré)"""
+    """Saves the qBittorrent settings (encrypted password)"""
     config_file = current_app.config['QBITTORRENT_CONFIG_FILE']
     try:
         config_to_save = dict(config)
@@ -61,7 +62,7 @@ def save_qbittorrent_config(config):
 
 
 def build_base_url(config):
-    """URL de base de qBittorrent (port ajouté s'il n'est pas dans l'URL)"""
+    """Base URL of qBittorrent (port added if it is not in the URL)"""
     url = str(config.get('url', '')).strip().rstrip('/')
     if not url:
         return ''
@@ -70,21 +71,21 @@ def build_base_url(config):
     host_part = url.split('://', 1)[1].split('/', 1)[0]
     if ':' not in host_part and config.get('port'):
         scheme, rest = url.split('://', 1)
-        host, _, path = rest.partition('/')
+        host, _sep, path = rest.partition('/')
         url = f"{scheme}://{host}:{config.get('port')}" + (f'/{path}' if path else '')
     return url
 
 
 def create_qbittorrent_session(config):
-    """Crée une session authentifiée.
+    """Creates an authenticated session.
 
     Returns:
-        Tuple (session, base_url, error_message). error_message est renseigné si
-        l'URL manque ou si qBittorrent refuse les identifiants.
+        Tuple (session, base_url, error_message). error_message is set if
+        the URL is missing or if qBittorrent rejects the credentials.
     """
     base_url = build_base_url(config)
     if not base_url:
-        return None, None, 'URL manquante'
+        return None, None, _('URL manquante')
 
     session = requests.Session()
     session.verify = False
@@ -96,29 +97,29 @@ def create_qbittorrent_session(config):
         response = session.post(f"{base_url}/api/v2/auth/login",
                                 data={'username': username, 'password': password},
                                 headers={'Referer': base_url}, timeout=5)
-        # qBittorrent répond 200 avec le corps « Fails. » si les identifiants sont faux
+        # qBittorrent answers 200 with the body "Fails." if the credentials are wrong
         logger.debug(f"qBittorrent connexion : HTTP {response.status_code} « {response.text.strip()[:50]} »")
         if response.status_code != 200 or response.text.strip() != 'Ok.':
             logger.warning(f"qBittorrent a refusé les identifiants (HTTP {response.status_code})")
-            return None, base_url, 'Identifiants qBittorrent refusés'
+            return None, base_url, _('Identifiants qBittorrent refusés')
 
     return session, base_url, None
 
 
 def add_torrent_to_qbittorrent(torrent_url, category=None, tags=None, config=None):
-    """Ajoute un torrent (magnet ou URL de .torrent) à qBittorrent.
+    """Adds a torrent (magnet or .torrent URL) to qBittorrent.
 
-    Utilisé par la route /api/qbittorrent/add et par le moniteur de volumes
-    manquants (appel direct, sans passer par HTTP).
+    Used by the /api/qbittorrent/add route and by the missing volume
+    monitor (direct call, without going through HTTP).
 
     Returns:
-        Tuple (succès: bool, message: str)
+        Tuple (success: bool, message: str)
     """
     config = config or load_qbittorrent_config()
     if not config.get('enabled', False):
-        return False, "qBittorrent n'est pas activé"
+        return False, _("qBittorrent n'est pas activé")
     if not torrent_url:
-        return False, 'URL du torrent manquante'
+        return False, _('URL du torrent manquante')
 
     payload = {'paused': 'false', 'stopped': 'false'}
     category = (category or config.get('default_category') or '').strip()
@@ -135,11 +136,11 @@ def add_torrent_to_qbittorrent(torrent_url, category=None, tags=None, config=Non
     if torrent_url.startswith('magnet:'):
         payload['urls'] = torrent_url
     else:
-        # URL de .torrent : téléchargée ici (Prowlarr est souvent inaccessible
-        # depuis qBittorrent). Interdit de viser le réseau local, sauf Prowlarr.
+        # .torrent URL: downloaded here (Prowlarr is often unreachable
+        # from qBittorrent). Targeting the local network is forbidden, except Prowlarr.
         from blueprints.prowlarr.client import prowlarr_host
         if not is_allowed_download_url(torrent_url, trusted_hosts=[prowlarr_host()]):
-            return False, 'URL de torrent refusée (réseau local ou schéma non autorisé)'
+            return False, _('URL de torrent refusée (réseau local ou schéma non autorisé)')
         try:
             with requests.get(torrent_url, timeout=30, stream=True,
                               allow_redirects=False) as response:
@@ -148,22 +149,22 @@ def add_torrent_to_qbittorrent(torrent_url, category=None, tags=None, config=Non
                     if location.startswith('magnet:'):
                         payload['urls'] = location
                     else:
-                        return False, 'Redirection inattendue lors du téléchargement du torrent'
+                        return False, _('Redirection inattendue lors du téléchargement du torrent')
                 else:
                     response.raise_for_status()
                     content = b''
                     for chunk in response.iter_content(64 * 1024):
                         content += chunk
                         if len(content) > MAX_TORRENT_SIZE:
-                            return False, 'Fichier torrent trop volumineux'
+                            return False, _('Fichier torrent trop volumineux')
                     files = {'torrents': ('torrent.torrent', content, 'application/x-bittorrent')}
                     logger.debug(f"Fichier .torrent téléchargé ({len(content)} octets)")
         except requests.exceptions.Timeout:
             logger.warning("Timeout lors du téléchargement du fichier .torrent")
-            return False, 'Timeout lors du téléchargement du torrent'
+            return False, _('Timeout lors du téléchargement du torrent')
         except requests.exceptions.RequestException as e:
             logger.warning(f"Téléchargement du fichier .torrent impossible : {e}")
-            return False, f'Impossible de télécharger le torrent : {e}'
+            return False, _('Impossible de télécharger le torrent : {error}', error=e)
 
     try:
         session, base_url, error = create_qbittorrent_session(config)
@@ -173,10 +174,10 @@ def add_torrent_to_qbittorrent(torrent_url, category=None, tags=None, config=Non
                                 files=files, headers={'Referer': base_url}, timeout=15)
     except requests.exceptions.Timeout:
         logger.warning("Timeout : qBittorrent ne répond pas")
-        return False, 'Timeout: impossible de se connecter à qBittorrent'
+        return False, _('Timeout: impossible de se connecter à qBittorrent')
     except requests.exceptions.RequestException as e:
         logger.warning(f"Connexion à qBittorrent impossible : {e}")
-        return False, 'Impossible de se connecter à qBittorrent'
+        return False, _('Impossible de se connecter à qBittorrent')
 
     logger.debug(f"qBittorrent torrents/add : HTTP {response.status_code} « {response.text.strip()[:300]} »")
     success, message = _interpret_add_response(response)
@@ -188,18 +189,18 @@ def add_torrent_to_qbittorrent(torrent_url, category=None, tags=None, config=Non
 
 
 def _interpret_add_response(response):
-    """Réponse de /api/v2/torrents/add, ancienne et nouvelle API.
+    """Response of /api/v2/torrents/add, old and new API.
 
-    Avant la WebAPI 2.14 : 200 avec « Ok. » ou « Fails. ».
-    Depuis la 2.14 (qBittorrent 5.x) : JSON avec success_count, pending_count,
-    failure_count ; 202 quand un torrent est encore en attente (magnet en cours
-    de résolution), 409 quand rien n'a été ajouté.
+    Before WebAPI 2.14: 200 with "Ok." or "Fails.".
+    Since 2.14 (qBittorrent 5.x): JSON with success_count, pending_count,
+    failure_count; 202 when a torrent is still pending (magnet being
+    resolved), 409 when nothing was added.
     """
     body = response.text.strip()
     if response.status_code in (401, 403):
-        return False, 'Accès refusé - Vérifiez les identifiants'
+        return False, _('Accès refusé - Vérifiez les identifiants')
     if response.status_code == 409 or body == 'Fails.':
-        return False, 'qBittorrent a refusé le torrent (invalide ou déjà présent)'
+        return False, _('qBittorrent a refusé le torrent (invalide ou déjà présent)')
     if response.status_code in (200, 202):
         try:
             result = response.json()
@@ -207,11 +208,11 @@ def _interpret_add_response(response):
             result = None
         if isinstance(result, dict):
             if result.get('success_count', 0) or result.get('pending_count', 0):
-                return True, 'Torrent ajouté à qBittorrent'
+                return True, _('Torrent ajouté à qBittorrent')
             if result.get('failure_count', 0):
-                return False, 'qBittorrent a refusé le torrent (invalide ou déjà présent)'
-        return True, 'Torrent ajouté à qBittorrent'
-    return False, f"Erreur qBittorrent ({response.status_code}): {body[:200] or 'Pas de détail'}"
+                return False, _('qBittorrent a refusé le torrent (invalide ou déjà présent)')
+        return True, _('Torrent ajouté à qBittorrent')
+    return False, _('Erreur qBittorrent ({status_code}): {value}', status_code=response.status_code, value=body[:200] or 'Pas de détail')
 
 
 @qbittorrent_bp.route('/config', methods=['GET', 'POST'])
@@ -222,7 +223,7 @@ def qbittorrent_config():
 
     if request.method == 'GET':
         config = load_qbittorrent_config()
-        # Ne jamais renvoyer le mot de passe : '****' indique qu'il est défini
+        # Never send back the password: '****' means it is set
         return jsonify({
             'enabled': config.get('enabled', False),
             'url': config.get('url', ''),
@@ -248,7 +249,7 @@ def qbittorrent_config():
 
         if save_qbittorrent_config(config):
             return jsonify({'success': True})
-        return jsonify({'success': False, 'error': 'Erreur de sauvegarde'}), 500
+        return jsonify({'success': False, 'error': _('Erreur de sauvegarde')}), 500
 
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
@@ -258,7 +259,7 @@ def qbittorrent_config():
 @login_required
 @admin_required
 def test_qbittorrent_connection():
-    """Teste la connexion à qBittorrent (config du formulaire si fournie)"""
+    """Tests the connection to qBittorrent (form settings if given)"""
     saved = load_qbittorrent_config()
     form = request.get_json(silent=True) if request.method == 'POST' else None
 
@@ -267,7 +268,7 @@ def test_qbittorrent_connection():
         for key in ('url', 'port', 'username'):
             if key in form:
                 config[key] = form[key]
-        # Mot de passe du formulaire, sauf s'il est masqué ou vide (→ celui enregistré)
+        # Password from the form, unless masked or empty (→ the saved one)
         form_password = form.get('password_decrypted') or form.get('password')
         if form_password and form_password != '****':
             config['password_decrypted'] = form_password
@@ -276,10 +277,10 @@ def test_qbittorrent_connection():
     else:
         config = saved
         if not config.get('enabled', False):
-            return jsonify({'success': False, 'error': 'Intégration qBittorrent désactivée'}), 400
+            return jsonify({'success': False, 'error': _('Intégration qBittorrent désactivée')}), 400
 
     if not str(config.get('url', '')).strip():
-        return jsonify({'success': False, 'error': 'URL manquante'}), 400
+        return jsonify({'success': False, 'error': _('URL manquante')}), 400
 
     try:
         session, base_url, error = create_qbittorrent_session(config)
@@ -290,43 +291,40 @@ def test_qbittorrent_connection():
         if response.status_code == 200:
             return jsonify({
                 'success': True,
-                'message': f"✅ Connexion réussie à qBittorrent {response.text.strip()}"
+                'message': _('✅ Connexion réussie à qBittorrent {strip}', strip=response.text.strip())
             })
         if response.status_code in (401, 403):
             return jsonify({
                 'success': False,
-                'error': "❌ Accès refusé - qBittorrent demande une authentification. "
-                         "Vérifiez le nom d'utilisateur et le mot de passe."
+                'error': _("❌ Accès refusé - qBittorrent demande une authentification. Vérifiez le nom d'utilisateur et le mot de passe.")
             }), 400
         return jsonify({
             'success': False,
-            'error': f"Erreur HTTP {response.status_code}: {response.text[:300] or 'Pas de détail'}"
+            'error': _('Erreur HTTP {status_code}: {value}', status_code=response.status_code, value=response.text[:300] or 'Pas de détail')
         }), 502
 
     except requests.exceptions.Timeout:
         return jsonify({
             'success': False,
-            'error': "⏱️ Timeout - Impossible de se connecter à qBittorrent.\n\nVérifiez:\n"
-                     "- L'URL et le port\n- qBittorrent est démarré et le Web UI activé"
+            'error': _("⏱️ Timeout - Impossible de se connecter à qBittorrent.\n\nVérifiez:\n- L'URL et le port\n- qBittorrent est démarré et le Web UI activé")
         }), 504
     except requests.exceptions.ConnectionError as ce:
         return jsonify({
             'success': False,
-            'error': f"🔌 Impossible de se connecter à qBittorrent ({config.get('url')}:"
-                     f"{config.get('port')}).\n\nErreur: {str(ce)[:80]}"
+            'error': _('🔌 Impossible de se connecter à qBittorrent ({url}:{port}).\n\nErreur: {value}', url=config.get('url'), port=config.get('port'), value=str(ce)[:80])
         }), 502
     except Exception as e:
-        return jsonify({'success': False, 'error': f"Erreur: {str(e)}"}), 500
+        return jsonify({'success': False, 'error': _('Erreur: {error}', error=str(e))}), 500
 
 
 @qbittorrent_bp.route('/categories_and_tags', methods=['GET'])
 @login_required
 def get_categories_and_tags():
-    """Récupère les catégories et tags disponibles dans qBittorrent"""
+    """Gets the categories and tags available in qBittorrent"""
     empty = {'categories': [], 'tags': []}
     config = load_qbittorrent_config()
     if not config.get('enabled', False):
-        return jsonify({'success': False, 'error': "qBittorrent n'est pas activé", **empty}), 400
+        return jsonify({'success': False, 'error': _("qBittorrent n'est pas activé"), **empty}), 400
 
     try:
         session, base_url, error = create_qbittorrent_session(config)
@@ -346,17 +344,17 @@ def get_categories_and_tags():
 
     except Exception as e:
         logger.error(f"qBittorrent catégories/tags : {e}")
-        return jsonify({'success': False, 'error': f"Erreur: {str(e)}", **empty}), 502
+        return jsonify({'success': False, 'error': _('Erreur: {error}', error=str(e)), **empty}), 502
 
 
 @qbittorrent_bp.route('/add', methods=['POST'])
 @login_required
 def add_torrent():
-    """Ajoute un torrent à qBittorrent (magnet ou URL de .torrent)"""
+    """Adds a torrent to qBittorrent (magnet or .torrent URL)"""
     data = request.get_json(silent=True) or {}
     torrent_url = (data.get('torrent_url') or data.get('url') or '').strip()
     if not torrent_url:
-        return jsonify({'success': False, 'error': 'URL du torrent manquante'}), 400
+        return jsonify({'success': False, 'error': _('URL du torrent manquante')}), 400
 
     success, message = add_torrent_to_qbittorrent(
         torrent_url, category=data.get('category'), tags=data.get('tags'))

@@ -11,6 +11,7 @@ from . import audit_bp
 from .analytics import ActivityAnalytics, AlertSystem, ReportGenerator
 from audit_log import read_audit_logs
 import json
+from i18n import _
 
 
 # ============================================
@@ -25,7 +26,7 @@ def dashboard():
     try:
         # Admin only
         if not current_user.is_admin:
-            return jsonify({'success': False, 'error': 'Admin access required'}), 403
+            return jsonify({'success': False, 'error': _('Admin access required')}), 403
         
         return render_template('audit-dashboard.html')
     
@@ -41,7 +42,7 @@ def monitor():
     try:
         # Admin only
         if not current_user.is_admin:
-            return jsonify({'success': False, 'error': 'Admin access required'}), 403
+            return jsonify({'success': False, 'error': _('Admin access required')}), 403
         
         return render_template('audit-monitor.html')
     
@@ -57,7 +58,7 @@ def export_page():
     try:
         # Admin only
         if not current_user.is_admin:
-            return jsonify({'success': False, 'error': 'Admin access required'}), 403
+            return jsonify({'success': False, 'error': _('Admin access required')}), 403
         
         return render_template('audit-export.html')
     
@@ -77,7 +78,7 @@ def get_dashboard_data():
     try:
         # Admin only
         if not current_user.is_admin:
-            return jsonify({'success': False, 'error': 'Admin access required'}), 403
+            return jsonify({'success': False, 'error': _('Admin access required')}), 403
         
         # Get time range from query params
         days = request.args.get('days', 7, type=int)
@@ -109,7 +110,7 @@ def get_activity_trend():
     """Get activity trend data"""
     try:
         if not current_user.is_admin:
-            return jsonify({'success': False, 'error': 'Admin access required'}), 403
+            return jsonify({'success': False, 'error': _('Admin access required')}), 403
         
         days = request.args.get('days', 7, type=int)
         action = request.args.get('action', None, type=str)
@@ -132,7 +133,7 @@ def get_ip_stats():
     """Get IP statistics"""
     try:
         if not current_user.is_admin:
-            return jsonify({'success': False, 'error': 'Admin access required'}), 403
+            return jsonify({'success': False, 'error': _('Admin access required')}), 403
         
         limit = request.args.get('limit', 10, type=int)
         
@@ -154,7 +155,7 @@ def get_quick_stats():
     """Get quick statistics"""
     try:
         if not current_user.is_admin:
-            return jsonify({'success': False, 'error': 'Admin access required'}), 403
+            return jsonify({'success': False, 'error': _('Admin access required')}), 403
         
         stats = ActivityAnalytics.get_quick_stats()
         
@@ -174,7 +175,7 @@ def get_recent_activity():
     """Get recent activity events"""
     try:
         if not current_user.is_admin:
-            return jsonify({'success': False, 'error': 'Admin access required'}), 403
+            return jsonify({'success': False, 'error': _('Admin access required')}), 403
         
         limit = request.args.get('limit', 50, type=int)
         
@@ -201,7 +202,7 @@ def check_alerts():
     """Check for active alerts"""
     try:
         if not current_user.is_admin:
-            return jsonify({'success': False, 'error': 'Admin access required'}), 403
+            return jsonify({'success': False, 'error': _('Admin access required')}), 403
         
         alerts = []
         
@@ -232,7 +233,7 @@ def alert_config():
     """Get or set alert thresholds"""
     try:
         if not current_user.is_admin:
-            return jsonify({'success': False, 'error': 'Admin access required'}), 403
+            return jsonify({'success': False, 'error': _('Admin access required')}), 403
         
         if request.method == 'GET':
             return jsonify({
@@ -253,7 +254,7 @@ def alert_config():
             
             return jsonify({
                 'success': True,
-                'message': 'Alert thresholds updated',
+                'message': _('Alert thresholds updated'),
                 'thresholds': AlertSystem.THRESHOLDS
             })
     
@@ -272,7 +273,7 @@ def get_filters():
     """Get available filters for reports"""
     try:
         if not current_user.is_admin:
-            return jsonify({'success': False, 'error': 'Admin access required'}), 403
+            return jsonify({'success': False, 'error': _('Admin access required')}), 403
         
         filters = ReportGenerator.get_available_filters()
         
@@ -292,7 +293,7 @@ def export_preview():
     """Get preview of filtered data"""
     try:
         if not current_user.is_admin:
-            return jsonify({'success': False, 'error': 'Admin access required'}), 403
+            return jsonify({'success': False, 'error': _('Admin access required')}), 403
         
         filters = (request.get_json(silent=True) or {}).get('filters', {})
         limit = request.get_json().get('limit', 100)
@@ -319,7 +320,7 @@ def export_csv():
     """Export filtered data as CSV"""
     try:
         if not current_user.is_admin:
-            return jsonify({'success': False, 'error': 'Admin access required'}), 403
+            return jsonify({'success': False, 'error': _('Admin access required')}), 403
         
         filters = (request.get_json(silent=True) or {}).get('filters', {})
         
@@ -364,7 +365,7 @@ def export_json():
     """Export filtered data as JSON"""
     try:
         if not current_user.is_admin:
-            return jsonify({'success': False, 'error': 'Admin access required'}), 403
+            return jsonify({'success': False, 'error': _('Admin access required')}), 403
         
         filters = (request.get_json(silent=True) or {}).get('filters', {})
         
@@ -397,7 +398,7 @@ def export_pdf():
     """Export filtered data as PDF"""
     try:
         if not current_user.is_admin:
-            return jsonify({'success': False, 'error': 'Admin access required'}), 403
+            return jsonify({'success': False, 'error': _('Admin access required')}), 403
         
         filters = (request.get_json(silent=True) or {}).get('filters', {})
         

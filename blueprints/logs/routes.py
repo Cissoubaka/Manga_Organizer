@@ -1,6 +1,6 @@
 """
-Routes du journal technique : page /logs, lecture filtrée, téléchargement et
-réglage du niveau de détail
+Technical log routes: /logs page, filtered reading, download and
+detail level setting
 """
 from flask import Response, jsonify, render_template, request
 from flask_login import login_required
@@ -24,8 +24,8 @@ def logs_page():
 @login_required
 @admin_required
 def logs_api():
-    """Dernières entrées. Filtres : level (liste, ex. WARNING,ERROR), logger
-    (préfixe de module), q (texte), since (horodatage, suivi en direct), limit."""
+    """Latest entries. Filters: level (list, e.g. WARNING,ERROR), logger
+    (module prefix), q (text), since (timestamp, live follow), limit."""
     levels = [lvl for lvl in request.args.get('level', '').split(',') if lvl.strip()]
     try:
         limit = max(1, min(int(request.args.get('limit', 500)), MAX_LIMIT))

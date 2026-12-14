@@ -1,7 +1,7 @@
 """
-Accès à Prowlarr partagé par la recherche manuelle, la page Prowlarr et le
-moniteur de volumes manquants : une seule façon de lire la configuration,
-de construire l'URL et d'interroger l'API.
+Prowlarr access shared by the manual search, the Prowlarr page and the
+missing volume monitor: a single way to read the settings,
+build the URL and query the API.
 """
 import json
 import os
@@ -14,6 +14,7 @@ from flask import current_app
 
 from encryption import encrypt, decrypt
 from paths import atomic_write_json
+from i18n import _
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +22,7 @@ logger = logging.getLogger(__name__)
 # ------------------------------------------------------------ Configuration
 
 def load_prowlarr_config():
-    """Charge la configuration Prowlarr (clé API déchiffrée dans api_key_decrypted)"""
+    """Loads the Prowlarr settings (decrypted API key in api_key_decrypted)"""
     config_file = current_app.config['PROWLARR_CONFIG_FILE']
     cfg = current_app.config['PROWLARR_CONFIG'].copy()
 
@@ -42,14 +43,14 @@ def load_prowlarr_config():
 
 
 def save_prowlarr_config(config):
-    """Sauvegarde la configuration Prowlarr (clé API chiffrée)"""
+    """Saves the Prowlarr settings (encrypted API key)"""
     config_file = current_app.config['PROWLARR_CONFIG_FILE']
     try:
         config_to_save = dict(config)
         new_key = config_to_save.pop('api_key_decrypted', None)
         if new_key:
             config_to_save['api_key'] = encrypt(new_key)
-        # Sinon : 'api_key' est déjà la valeur chiffrée chargée depuis le fichier
+        # Otherwise: 'api_key' is already the encrypted value loaded from the file
         atomic_write_json(config_file, config_to_save, indent=4)
         return True
     except Exception as e:
@@ -58,13 +59,13 @@ def save_prowlarr_config(config):
 
 
 def build_base_url(url, port=None):
-    """URL de base de Prowlarr.
+    """Base URL of Prowlarr.
 
-    - schéma http:// ajouté s'il manque ;
-    - un port présent dans l'URL est conservé ;
-    - sinon le champ port est ajouté, sauf s'il vaut 80/443 (port par défaut,
-      ex. Prowlarr derrière un reverse proxy en https) ;
-    - le chemin éventuel (reverse proxy sur un sous-chemin) est conservé.
+    - http:// scheme added if missing;
+    - a port present in the URL is kept;
+    - otherwise the port field is added, unless it is 80/443 (default port,
+      e.g. Prowlarr behind an https reverse proxy);
+    - a possible path (reverse proxy on a sub-path) is kept.
     """
     url = (url or '').strip().rstrip('/')
     if not url:
@@ -87,7 +88,7 @@ def build_base_url(url, port=None):
 
 
 def get_connection(config=None):
-    """Retourne (base_url, api_key) ou (None, None) si Prowlarr est inutilisable"""
+    """Returns (base_url, api_key), or (None, None) if Prowlarr cannot be used"""
     config = config or load_prowlarr_config()
     if not config.get('enabled'):
         return None, None
@@ -99,7 +100,7 @@ def get_connection(config=None):
 
 
 def prowlarr_host(config=None):
-    """Nom d'hôte de Prowlarr (pour autoriser le téléchargement des .torrent)"""
+    """Host name of Prowlarr (to allow downloading the .torrent files)"""
     config = config or load_prowlarr_config()
     base_url = build_base_url(config.get('url'), config.get('port'))
     return urlparse(base_url).hostname if base_url else None
@@ -108,7 +109,7 @@ def prowlarr_host(config=None):
 # --------------------------------------------------------------- Recherche
 
 def search_params(config, query):
-    """Paramètres de /api/v1/search : requête + indexeurs/catégories choisis"""
+    """Parameters of /api/v1/search: query + chosen indexers/categories"""
     params = {'query': query, 'type': 'search'}
     selected_indexers = config.get('selected_indexers', [])
     if selected_indexers:
@@ -124,15 +125,15 @@ def search_params(config, query):
 
 
 def raw_search(query, timeout=30, config=None):
-    """Interroge Prowlarr et retourne la liste brute des résultats.
+    """Queries Prowlarr and returns the raw list of results.
 
-    Lève requests.RequestException en cas d'erreur réseau, ValueError si
-    Prowlarr n'est pas configuré, RuntimeError si Prowlarr répond en erreur.
+    Raises requests.RequestException on a network error, ValueError if
+    Prowlarr is not configured, RuntimeError if Prowlarr answers with an error.
     """
     config = config or load_prowlarr_config()
     base_url, api_key = get_connection(config)
     if not base_url:
-        raise ValueError('Prowlarr non activé ou configuration incomplète')
+        raise ValueError(_('Prowlarr non activé ou configuration incomplète'))
 
     params = search_params(config, query)
     logger.debug(f"Recherche Prowlarr « {query} » (paramètres : {params})")
@@ -143,7 +144,7 @@ def raw_search(query, timeout=30, config=None):
     elapsed = time.monotonic() - started
     if response.status_code != 200:
         logger.warning(f"Prowlarr a répondu HTTP {response.status_code} pour « {query} » en {elapsed:.1f} s")
-        raise RuntimeError(f'Erreur Prowlarr ({response.status_code}) : {response.text[:200]}')
+        raise RuntimeError(_('Erreur Prowlarr ({status_code}) : {value}', status_code=response.status_code, value=response.text[:200]))
     data = response.json()
     results = data if isinstance(data, list) else data.get('results', [])
     logger.info(f"Recherche Prowlarr « {query} » : {len(results)} résultat(s) en {elapsed:.1f} s")
@@ -151,7 +152,7 @@ def raw_search(query, timeout=30, config=None):
 
 
 def relevance_score(query, item_title):
-    """Score de pertinence simple d'un titre de résultat par rapport à la requête"""
+    """Simple relevance score of a result title against the query"""
     query_lower = query.lower()
     title = (item_title or '').lower()
     score = 100 if query_lower in title else 0
@@ -165,7 +166,7 @@ def relevance_score(query, item_title):
 
 
 def tracker_from_url(info_url):
-    """Nom de domaine du tracker à partir de l'URL d'information"""
+    """Domain name of the tracker from the info URL"""
     if not info_url:
         return ''
     try:
@@ -176,7 +177,7 @@ def tracker_from_url(info_url):
 
 
 def format_results(query, items, source=None):
-    """Résultats triés par pertinence puis seeders (les non pertinents sont écartés)"""
+    """Results sorted by relevance then seeders (irrelevant ones are dropped)"""
     results = []
     for item in items:
         score = relevance_score(query, item.get('title'))

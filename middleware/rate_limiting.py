@@ -25,12 +25,12 @@ MAX_FAILED_ATTEMPTS = 10
 BLOCK_DURATION_MINUTES = 30
 FAILED_ATTEMPTS_FILE = RATE_LIMIT_STORAGE / 'failed_attempts.json'
 
-# Lecture-modification-écriture du fichier sous verrou (requêtes concurrentes)
+# Read-modify-write of the file under a lock (concurrent requests)
 _attempts_lock = threading.RLock()
 
 
 def _utcnow():
-    """UTC naïf (format des dates déjà enregistrées dans le fichier)"""
+    """Naive UTC (format of the dates already saved in the file)"""
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
@@ -98,7 +98,7 @@ class IPBlocker:
                 return False
 
             if _utcnow() > datetime.fromisoformat(blocked_until):
-                # Période de blocage terminée : repartir de zéro
+                # Blocking period over: start again from zero
                 del attempts[ip_address]
                 IPBlocker._save_attempts(attempts)
                 return False
@@ -135,12 +135,12 @@ class IPBlocker:
 
 
 def init_rate_limiter(app):
-    """Initialise Flask-Limiter.
+    """Initialises Flask-Limiter.
 
-    Limite globale par IP configurable via RATE_LIMIT_DEFAULT (séparateur « ; »).
-    L'interface déclenche plusieurs requêtes par page : la valeur par défaut
-    reste large, la protection anti-bruteforce repose sur la limite dédiée à
-    /auth/login et sur IPBlocker.
+    Global per-IP limit configurable through RATE_LIMIT_DEFAULT (separator ";").
+    The interface triggers several requests per page: the default value
+    stays generous, the anti-bruteforce protection relies on the limit dedicated to
+    /auth/login and on IPBlocker.
     """
     default_limits = [limit.strip() for limit in
                       os.environ.get('RATE_LIMIT_DEFAULT', '10000 per day;2000 per hour').split(';')

@@ -16,7 +16,7 @@
 
 .import-stats { margin-bottom: 18px; }
 
-/* ----- Groupes de fichiers (une série par groupe) ----- */
+/* ----- File groups (one series per group) ----- */
 .import-group {
     margin-bottom: 12px;
     background: var(--surface);

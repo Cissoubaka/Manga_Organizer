@@ -1,5 +1,5 @@
 """
-Recherche de volumes manquants sur les sources configurées
+Search for missing volumes on the configured sources
 """
 import logging
 import re
@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 def clean_series_name(name):
-    """Normalise un titre pour la recherche (minuscules, sans ponctuation inutile)"""
+    """Normalises a title for searching (lowercase, without useless punctuation)"""
     if not name:
         return ''
     cleaned = name.lower().strip()
@@ -22,37 +22,37 @@ def clean_series_name(name):
 
 
 def _name_key(name):
-    """Clé de comparaison d'un nom de série : sans accents, ponctuation ni casse"""
+    """Comparison key of a series name: without accents, punctuation or case"""
     text = unicodedata.normalize('NFKD', name or '')
     text = ''.join(c for c in text if not unicodedata.combining(c)).lower()
     return ' '.join(re.findall(r'[a-z0-9]+', text))
 
 
 def parse_result(result_title):
-    """(nom de série, numéro de volume) détectés dans le titre d'un résultat.
+    """(series name, volume number) detected in the title of a result.
 
-    Le volume vaut None pour un pack (« T01-10 », « T01 à T10 ») ou si aucun
-    numéro n'est trouvé. Les étiquettes d'équipe en tête (« [Team] ») sont ignorées.
+    The volume is None for a pack ("T01-10", "T01 à T10") or if no
+    number is found. Leading team tags ("[Team]") are ignored.
     """
     from blueprints.library.scanner import LibraryScanner
     title = re.sub(r'^(\s*[\[(][^\])]*[\])])+', '', result_title or '')
     if re.search(r'\d+\s*(?:-|à|a|to)\s*T?\d+', title, re.IGNORECASE):
         return _name_key(title), None
-    # Ajouter une fausse extension : parse_filename coupe après le dernier point
+    # Add a fake extension: parse_filename cuts after the last dot
     parsed = LibraryScanner.parse_filename(title + '.x')
     return _name_key(parsed.get('title')), parsed.get('volume')
 
 
 def result_volume(result_title):
-    """Numéro de volume détecté dans le titre d'un résultat (None si absent/ambigu)"""
+    """Volume number detected in the title of a result (None if absent/ambiguous)"""
     return parse_result(result_title)[1]
 
 
 def matches_volume(result_title, volume_num, series_title=None):
-    """True si le résultat correspond exactement au volume demandé.
+    """True if the result matches the requested volume exactly.
 
-    Avec series_title, le nom de série du résultat doit aussi être le même :
-    « Goblin Slayer Year One T10 » ne correspond pas au tome 10 de « Goblin Slayer ».
+    With series_title, the series name of the result must also be the same:
+    "Goblin Slayer Year One T10" does not match volume 10 of "Goblin Slayer".
     """
     if volume_num is None:
         return False
@@ -63,9 +63,9 @@ def matches_volume(result_title, volume_num, series_title=None):
 
 
 class MissingVolumeSearcher:
-    """Recherche les volumes manquants sur les sources disponibles"""
+    """Searches the missing volumes on the available sources"""
 
-    # Instance partagée du throttler et du cache (global)
+    # Shared throttler and cache instance (global)
     _throttler = RequestThrottler(requests_per_minute=30)
     _cache = SearchResultCache(cache_duration_minutes=60)
     _optimizer = SmartSearchOptimizer()
@@ -76,12 +76,12 @@ class MissingVolumeSearcher:
         }
 
     def search_for_volume(self, title: str, volume_num: int, sources: List[str] = None) -> List[Dict]:
-        """Recherche un volume spécifique sur les sources.
+        """Searches a specific volume on the sources.
 
-        Chaque résultat porte 'volume_match' : True si son titre désigne
-        exactement ce numéro de volume. Les correspondances exactes sont en tête.
+        Each result carries 'volume_match': True if its title designates
+        exactly this volume number. Exact matches come first.
         """
-        # Ignorer les sources retirées (ex. 'ebdz' dans d'anciennes surveillances)
+        # Skip removed sources (e.g. 'ebdz' in old monitoring settings)
         sources = [s for s in (sources or []) if s in self.sources] or list(self.sources.keys())
 
         all_results = []
@@ -95,7 +95,7 @@ class MissingVolumeSearcher:
             try:
                 results = self.sources[source](title, volume_num)
             except Exception as e:
-                # Erreur visible : ne PAS la confondre avec « aucun résultat »
+                # Visible error: do NOT mistake it for "no result"
                 logger.error(f"Erreur recherche {source} pour {title} vol {volume_num}: {e}")
                 raise
 
@@ -106,7 +106,7 @@ class MissingVolumeSearcher:
 
     def check_new_volume_on_mangabaka(self, title: str, current_max: int,
                                       mangabaka_id: Optional[int] = None) -> tuple:
-        """Vérifie sur MangaBaka si un volume plus récent que current_max existe.
+        """Checks on MangaBaka whether a volume newer than current_max exists.
 
         Returns:
             (has_new_volume: bool, mangabaka_total: int)
@@ -126,17 +126,17 @@ class MissingVolumeSearcher:
         return (False, current_max)
 
     def search_for_new_volumes(self, title: str, new_volume_num: int, sources: List[str] = None) -> List[Dict]:
-        """Recherche un nouveau volume détecté sur MangaBaka"""
+        """Searches a new volume detected on MangaBaka"""
         return self.search_for_volume(title, new_volume_num, sources)
 
     @staticmethod
     def prowlarr_queries(clean_title: str, volume_num) -> List[str]:
-        """Requêtes essayées dans l'ordre pour un volume.
+        """Queries tried in order for a volume.
 
-        Les indexeurs comparent des mots entiers : « titre 3 » ne trouve pas
-        « Titre.T03 ». Le titre seul (mis en cache pour toute la série) trouve
-        en général tous les volumes ; les variantes « T03 » et « 3 » servent
-        quand le volume n'y figure pas (séries longues, résultats tronqués).
+        Indexers compare whole words: "title 3" does not find
+        "Title.T03". The title alone (cached for the whole series) usually
+        finds every volume; the "T03" and "3" variants are used
+        when the volume is not there (long series, truncated results).
         """
         if not volume_num:
             return [clean_title]
@@ -144,8 +144,8 @@ class MissingVolumeSearcher:
         return [clean_title, f'{clean_title} T{n:02d}', f'{clean_title} {n}']
 
     def _prowlarr_items(self, query: str, config) -> List[Dict]:
-        """Résultats bruts d'une requête Prowlarr, en cache (le titre seul est
-        partagé par tous les volumes d'une série)"""
+        """Raw results of a Prowlarr query, cached (the title alone is
+        shared by every volume of a series)"""
         from blueprints.prowlarr.client import raw_search
 
         cache_key = self._cache.generate_key('prowlarr-query', query, 0)
@@ -157,7 +157,7 @@ class MissingVolumeSearcher:
         return items
 
     def _search_prowlarr(self, title: str, volume_num: int) -> List[Dict]:
-        """Recherche via Prowlarr (même configuration que la recherche manuelle)"""
+        """Search through Prowlarr (same settings as the manual search)"""
         from blueprints.prowlarr.client import load_prowlarr_config, get_connection, format_results
 
         config = load_prowlarr_config()
@@ -169,7 +169,7 @@ class MissingVolumeSearcher:
         for query in self.prowlarr_queries(clean_title, volume_num):
             found = format_results(clean_title, self._prowlarr_items(query, config), source='prowlarr')
             for result in found:
-                # Pour l'envoi automatique : lien direct de téléchargement en priorité
+                # For automatic sending: direct download link first
                 result['link'] = result.get('download_url') or result.get('link', '')
                 result['volume_match'] = matches_volume(result['title'], volume_num, title)
             results.extend(found)
@@ -180,8 +180,8 @@ class MissingVolumeSearcher:
         return results
 
     def _deduplicate_and_rank(self, results: List[Dict]) -> List[Dict]:
-        """Déduplique par lien et met les correspondances exactes de volume en tête
-        (l'ordre de pertinence/seeders fourni par la source est conservé)"""
+        """Deduplicates by link and puts the exact volume matches first
+        (the relevance/seeders order given by the source is kept)"""
         seen_links = set()
         unique_results = []
         for result in results:
@@ -190,5 +190,5 @@ class MissingVolumeSearcher:
                 seen_links.add(link)
                 unique_results.append(result)
 
-        # Tri stable : les volume_match d'abord, l'ordre d'origine ensuite
+        # Stable sort: volume_match first, then the original order
         return sorted(unique_results, key=lambda r: not r.get('volume_match'))

@@ -10,9 +10,9 @@ async function loadLibraries() {
         if (libraries.length === 0) {
             container.innerHTML = `
                 <div class="no-data">
-                    <h3>Aucune bibliothèque</h3>
-                    <p>Créez votre première bibliothèque pour commencer.</p>
-                    <button class="btn" style="margin-top: 16px" onclick="openCreateModal()">Nouvelle bibliothèque</button>
+                    <h3>${t('Aucune bibliothèque')}</h3>
+                    <p>${t('Créez votre première bibliothèque pour commencer.')}</p>
+                    <button class="btn" style="margin-top: 16px" onclick="openCreateModal()">${t('Nouvelle bibliothèque')}</button>
                 </div>
             `;
             return;
@@ -22,7 +22,7 @@ async function loadLibraries() {
     } catch (error) {
         container.innerHTML = `
             <div class="no-data">
-                <h3>Erreur de chargement</h3>
+                <h3>${t('Erreur de chargement')}</h3>
                 <p>${escapeHtml(error.message)}</p>
             </div>
         `;
@@ -34,8 +34,8 @@ function displayLibraries(libs) {
 
     const cardsHtml = libs.map(lib => {
         const scanned = lib.last_scanned
-            ? `<span class="dot"></span>Analysée le ${new Date(lib.last_scanned).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`
-            : '<span class="dot never"></span>Jamais analysée';
+            ? `<span class="dot"></span>${t('Analysée le {last_scanned}', {last_scanned: new Date(lib.last_scanned).toLocaleString(uiLocale(), { dateStyle: 'short', timeStyle: 'short' })})}`
+            : '<span class="dot never"></span>' + t('Jamais analysée') + '';
         return `
             <div class="library-card">
                 <div class="library-card-head">
@@ -49,22 +49,22 @@ function displayLibraries(libs) {
 
                 <div class="library-stats">
                     <div class="stat-item">
-                        <div class="stat-value">${lib.series_count.toLocaleString('fr-FR')}</div>
-                        <div class="stat-label">séries</div>
+                        <div class="stat-value">${lib.series_count.toLocaleString(uiLocale())}</div>
+                        <div class="stat-label">${t('séries')}</div>
                     </div>
                     <div class="stat-item">
-                        <div class="stat-value">${lib.volumes_count.toLocaleString('fr-FR')}</div>
-                        <div class="stat-label">volumes</div>
+                        <div class="stat-value">${lib.volumes_count.toLocaleString(uiLocale())}</div>
+                        <div class="stat-label">${t('volumes')}</div>
                     </div>
                 </div>
 
                 <div class="library-footer">${scanned}</div>
 
                 <div class="library-actions">
-                    <a class="btn" href="/library/${lib.id}">Ouvrir</a>
-                    <button class="btn btn-secondary" onclick="scanLibrary(${lib.id})">${uiIcon('refresh')}Scanner</button>
+                    <a class="btn" href="/library/${lib.id}">${t('Ouvrir')}</a>
+                    <button class="btn btn-secondary" onclick="scanLibrary(${lib.id})">${uiIcon('refresh')}${t('Scanner')}</button>
                     <span class="spacer"></span>
-                    <button class="btn btn-danger-ghost btn-sm" onclick="deleteLibraryConfirm(${lib.id})">Supprimer</button>
+                    <button class="btn btn-danger-ghost btn-sm" onclick="deleteLibraryConfirm(${lib.id})">${t('Supprimer')}</button>
                 </div>
             </div>
         `;
@@ -101,19 +101,19 @@ async function createLibrary(event) {
         const data = await response.json();
 
         if (data.success) {
-            alert('✅ Bibliothèque créée avec succès !');
+            alert('✅ ' + t('Bibliothèque créée avec succès !'));
             closeCreateModal();
             loadLibraries();
         } else {
-            alert('❌ Erreur: ' + (data.error || 'Erreur inconnue'));
+            alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
         }
     } catch (error) {
-        alert('❌ Erreur de connexion: ' + error.message);
+        alert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
     }
 }
 
 async function scanLibrary(libraryId) {
-    if (!confirm('Voulez-vous scanner cette bibliothèque ? Cela peut prendre du temps.')) {
+    if (!confirm(t('Voulez-vous scanner cette bibliothèque ? Cela peut prendre du temps.'))) {
         return;
     }
 
@@ -121,13 +121,13 @@ async function scanLibrary(libraryId) {
         const data = await MangaBakaAPI.startScanAndWait(libraryId);
 
         if (data.success) {
-            alert(`✅ Scan terminé ! ${data.series_count} séries trouvées.`);
+            alert('✅ ' + t('Scan terminé ! {series_count} séries trouvées.', {series_count: data.series_count}));
             loadLibraries();
         } else {
-            alert('❌ Erreur: ' + (data.error || 'Erreur inconnue'));
+            alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
         }
     } catch (error) {
-        alert('❌ Erreur: ' + error.message);
+        alert('❌ ' + t('Erreur:') + ' ' + error.message);
     }
 }
 
@@ -137,7 +137,7 @@ async function deleteLibraryConfirm(libraryId) {
     
     const libraryName = library.name;
     
-    if (!confirm(`Voulez-vous vraiment supprimer la bibliothèque "${libraryName}" ?\n\nCela supprimera toutes les données associées (séries et volumes scannés).\nLes fichiers sur votre disque ne seront PAS supprimés.`)) {
+    if (!confirm(t('Voulez-vous vraiment supprimer la bibliothèque "{libraryName}" ?\n\nCela supprimera toutes les données associées (séries et volumes scannés).\nLes fichiers sur votre disque ne seront PAS supprimés.', {libraryName}))) {
         return;
     }
 
@@ -149,13 +149,13 @@ async function deleteLibraryConfirm(libraryId) {
         const data = await response.json();
 
         if (data.success) {
-            alert('✅ Bibliothèque supprimée avec succès !');
+            alert('✅ ' + t('Bibliothèque supprimée avec succès !'));
             loadLibraries();
         } else {
-            alert('❌ Erreur: ' + (data.error || 'Erreur inconnue'));
+            alert('❌ ' + t('Erreur:') + ' ' + (data.error || t('Erreur inconnue')));
         }
     } catch (error) {
-        alert('❌ Erreur: ' + error.message);
+        alert('❌ ' + t('Erreur:') + ' ' + error.message);
     }
 }
 
@@ -187,7 +187,7 @@ let globalSearchTimer = null;
 let globalSearchSeq = 0;
 let allSeriesCache = null;
 
-// Recherche dans toutes les bibliothèques (séries chargées une fois, puis filtrées localement)
+// Search in every library (series loaded once, then filtered locally)
 function searchSeriesGlobal() {
     clearTimeout(globalSearchTimer);
     globalSearchTimer = setTimeout(runGlobalSearch, 250);
@@ -222,10 +222,10 @@ async function runGlobalSearch() {
 
     try {
         const results = (await loadAllSeries()).filter(s => s.title.toLowerCase().includes(query));
-        if (seq !== globalSearchSeq) return;  // une frappe plus récente a pris le relais
+        if (seq !== globalSearchSeq) return;  // a more recent keystroke took over
 
         if (results.length === 0) {
-            resultsContainer.innerHTML = '<div class="text-muted">Aucune série trouvée</div>';
+            resultsContainer.innerHTML = '<div class="text-muted">' + t('Aucune série trouvée') + '</div>';
             return;
         }
 
@@ -234,7 +234,7 @@ async function runGlobalSearch() {
             (grouped[series.library_name] = grouped[series.library_name] || []).push(series);
         });
 
-        let html = `<h3>${results.length} série${results.length > 1 ? 's' : ''} trouvée${results.length > 1 ? 's' : ''}</h3>`;
+        let html = `<h3>${results.length > 1 ? t('{count} séries trouvées', {count: results.length}) : t('{count} série trouvée', {count: results.length})}</h3>`;
         for (const [libraryName, seriesList] of Object.entries(grouped)) {
             html += `<h4>${escapeHtml(libraryName)}</h4><div class="search-hit-list">`;
             seriesList.slice(0, 60).forEach(series => {
@@ -246,7 +246,7 @@ async function runGlobalSearch() {
                         ${cover}
                         <span>
                             <div class="search-hit-title">${escapeHtml(series.title)}</div>
-                            <div class="search-hit-meta">${series.total_volumes} volume${series.total_volumes > 1 ? 's' : ''}</div>
+                            <div class="search-hit-meta">${series.total_volumes > 1 ? t('{count} volumes', {count: series.total_volumes}) : t('{count} volume', {count: series.total_volumes})}</div>
                         </span>
                     </button>`;
             });
@@ -255,7 +255,7 @@ async function runGlobalSearch() {
         resultsContainer.innerHTML = html;
     } catch (error) {
         console.error('Erreur recherche:', error);
-        resultsContainer.innerHTML = '<div class="error-message">Erreur lors de la recherche</div>';
+        resultsContainer.innerHTML = '<div class="error-message">' + t('Erreur lors de la recherche') + '</div>';
     }
 }
 

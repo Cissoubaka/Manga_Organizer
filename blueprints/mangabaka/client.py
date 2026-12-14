@@ -1,11 +1,11 @@
 """
-Client pour l'API publique MangaBaka (https://mangabaka.org/developers/api)
+Client for the public MangaBaka API (https://mangabaka.org/developers/api)
 
-- Pas de clé API nécessaire pour les endpoints publics /v2/series.
-- Limites : 30 req/min sur la recherche, 180 req/min sur le reste (par IP).
-  On espace donc les recherches d'au moins SEARCH_MIN_INTERVAL secondes et on
-  respecte l'en-tête Retry-After en cas de 429.
-- Données sous licence CC BY-NC-SA 4.0 (usage personnel, attribution requise).
+- No API key needed for the public /v2/series endpoints.
+- Limits: 30 req/min on search, 180 req/min on the rest (per IP).
+  Searches are therefore spaced at least SEARCH_MIN_INTERVAL seconds apart and
+  the Retry-After header is honoured on a 429.
+- Data under the CC BY-NC-SA 4.0 licence (personal use, attribution required).
 """
 import difflib
 import hashlib
@@ -21,17 +21,18 @@ import time
 import requests
 
 from paths import COVERS_DIR
+from i18n import _
 
 logger = logging.getLogger(__name__)
 
 API_BASE = 'https://api.mangabaka.org/v2'
 USER_AGENT = 'MangaOrganizer/1.0 (+https://mangabaka.org)'
 SEARCH_MIN_INTERVAL = 2.1   # 30 recherches / minute
-OTHER_MIN_INTERVAL = 0.35   # 180 requêtes / minute
-COVER_WIDTH = 360           # Largeurs supportées : 120,180,240,360,480,720,960
+OTHER_MIN_INTERVAL = 0.35   # 180 requests / minute
+COVER_WIDTH = 360           # Supported widths: 120,180,240,360,480,720,960
 
-# Statuts MangaBaka -> libellés français (les badges et le moniteur de volumes
-# manquants testent "termin..." et "en cours")
+# MangaBaka statuses -> French labels (the badges and the missing volume
+# monitor test "termin..." and "en cours")
 STATUS_LABELS = {
     'completed': 'Terminé',
     'releasing': 'En cours',
@@ -45,7 +46,7 @@ class MangaBakaError(Exception):
 
 
 class MangaBakaClient:
-    """Client HTTP minimal, partagé entre threads (routes + schedulers)"""
+    """Minimal HTTP client, shared between threads (routes + schedulers)"""
 
     _lock = threading.Lock()
     _last_call = {'search': 0.0, 'other': 0.0}
@@ -74,13 +75,13 @@ class MangaBakaClient:
                 logger.debug(f"MangaBaka GET {path} {params or ''} : HTTP {response.status_code} "
                              f"en {(time.monotonic() - started) * 1000:.0f} ms")
             except (requests.ConnectionError, requests.Timeout) as e:
-                # Coupure réseau passagère : nouvel essai après une courte pause
+                # Temporary network failure: retry after a short pause
                 network_errors += 1
                 logger.warning(f"MangaBaka injoignable (essai {attempt + 1}/3) : {type(e).__name__}")
                 if attempt < 2:
                     time.sleep(2 * (attempt + 1))
                     continue
-                raise MangaBakaError('MangaBaka injoignable (problème réseau), réessayez plus tard') from e
+                raise MangaBakaError(_('MangaBaka injoignable (problème réseau), réessayez plus tard')) from e
             if response.status_code == 429:
                 retry_after = _retry_after_seconds(response.headers.get('Retry-After'))
                 logger.warning(f"MangaBaka: limite atteinte, nouvel essai dans {retry_after}s")
@@ -89,23 +90,23 @@ class MangaBakaClient:
             if response.status_code == 404:
                 return None
             if response.status_code != 200:
-                raise MangaBakaError(f'HTTP {response.status_code} sur {path}')
+                raise MangaBakaError(_('HTTP {status_code} sur {path}', status_code=response.status_code, path=path))
             return response.json()
         if network_errors:
-            raise MangaBakaError('MangaBaka injoignable (problème réseau), réessayez plus tard')
-        raise MangaBakaError('Limite de requêtes MangaBaka dépassée')
+            raise MangaBakaError(_('MangaBaka injoignable (problème réseau), réessayez plus tard'))
+        raise MangaBakaError(_('Limite de requêtes MangaBaka dépassée'))
 
     # ------------------------------------------------------------- Public API
     def search(self, query, limit=10):
-        """Recherche des séries. Retourne une liste d'infos normalisées."""
+        """Searches series. Returns a list of normalised infos."""
         data = self._get('/series/search', {'q': query, 'limit': limit}, kind='search')
         if not data:
             return []
         return [normalize_series(s) for s in data.get('data', []) if s.get('state') != 'deleted']
 
     def get_series(self, series_id):
-        """Récupère une série par son id MangaBaka (suit les fusions)."""
-        for _ in range(3):
+        """Gets a series by its MangaBaka id (follows merges)."""
+        for _attempt in range(3):
             data = self._get(f'/series/{int(series_id)}')
             if not data or not data.get('data'):
                 return None
@@ -117,33 +118,33 @@ class MangaBakaClient:
         return None
 
     def search_best_match(self, title, exact=True):
-        """Retourne la série dont un des titres correspond à title, ou None.
+        """Returns the series one of whose titles matches title, or None.
 
-        La comparaison ignore casse, accents et ponctuation. Si le titre complet
-        ne donne rien, des variantes sont essayées (sans précision entre
-        parenthèses, sans mention d'édition : « Ranma - Édition originale »
-        -> « Ranma »). Parmi plusieurs correspondances, le manga est préféré
-        au roman.
+        The comparison ignores case, accents and punctuation. If the full title
+        gives nothing, variants are tried (without the detail in
+        parentheses, without an edition mention: "Ranma - Édition originale"
+        -> "Ranma"). Among several matches, the manga is preferred
+        to the novel.
 
-        exact=False : à défaut, renvoie le premier résultat (recherche manuelle,
-        où l'utilisateur vérifie la fiche). Les traitements automatiques
-        (enrichissement, surveillance) gardent exact=True pour ne jamais
-        rattacher une série à une autre œuvre.
+        exact=False: failing that, returns the first result (manual search,
+        where the user checks the sheet). Automatic processing
+        (enrichment, monitoring) keeps exact=True so as never to
+        link a series to another work.
         """
-        searched = []  # (variante, résultats)
+        searched = []  # (variant, results)
         for variant in title_variants(title):
             results = self.search(variant, limit=10)
             searched.append((variant, results))
             matches = [r for r in results if _same_title(variant, r)]
             if matches:
-                # Manga avant roman ; à égalité, le titre identique au caractère
-                # près (« Bastard!! » plutôt que le manhwa « Bastard »)
+                # Manga before novel; on a tie, the title identical to the
+                # character ("Bastard!!" rather than the manhwa "Bastard")
                 raw = _raw(variant)
                 return min(matches, key=lambda r: (r.get('type') in TEXT_TYPES,
                                                    raw not in {_raw(t) for t in _all_titles(r)}))
 
-        # Pas de titre identique : accepter un titre quasi identique
-        # (« La voleuse de visage » / « La Voleuse de visages »)
+        # No identical title: accept an almost identical title
+        # ("La voleuse de visage" / "La Voleuse de visages")
         best, best_score = None, 0.0
         for variant, results in searched:
             wanted = _simplify(variant)
@@ -154,9 +155,9 @@ class MangaBakaClient:
         if best is not None and best_score >= FUZZY_MIN_SIMILARITY:
             return best
 
-        # Titre qui en prolonge un autre, parmi les tout premiers résultats :
+        # Title extending another one, among the very first results:
         # « Crows Zero II » / « Crows Zero II: Suzuran × Housen »,
-        # « Bokkô - Stratège » / « Stratège »
+        # "Bokkô - Stratège" / "Stratège"
         for variant, results in searched:
             wanted = _words(variant)
             for result in results[:3]:
@@ -172,7 +173,7 @@ class MangaBakaClient:
 
     # ----------------------------------------------------------------- Covers
     def download_cover(self, info):
-        """Télécharge la couverture dans COVERS_DIR. Retourne 'covers/<fichier>' ou None."""
+        """Downloads the cover into COVERS_DIR. Returns 'covers/<file>' or None."""
         url = info.get('cover_url')
         if not url:
             return None
@@ -197,7 +198,7 @@ class MangaBakaClient:
 
 # ---------------------------------------------------------------------- Utils
 def _retry_after_seconds(value, default=10):
-    """Délai de Retry-After : nombre de secondes ou date HTTP (RFC 9110)"""
+    """Retry-After delay: number of seconds or HTTP date (RFC 9110)"""
     if not value:
         return default
     try:
@@ -215,7 +216,7 @@ def _retry_after_seconds(value, default=10):
         return default
 
 
-# Lettres que NFKD ne décompose pas
+# Letters that NFKD does not decompose
 _TRANSLIT = str.maketrans({'ø': 'o', 'Ø': 'O', 'æ': 'ae', 'Æ': 'AE', 'œ': 'oe', 'Œ': 'OE',
                            'ß': 'ss', '×': 'x', 'đ': 'd', 'Đ': 'D', 'ł': 'l', 'Ł': 'L'})
 _ARTICLES = {'le', 'la', 'les', 'l', 'the'}
@@ -223,9 +224,9 @@ _BRACKETS_RE = r'\s*[\(\[][^)\]]*[\)\]]'
 
 
 def _words(text):
-    """Mots comparables d'un titre : minuscules, sans accents ni ponctuation,
-    sans « et / and / & » ni article initial (« Enfants de la Mer (Les) » et
-    « Les Enfants de la mer » donnent les mêmes mots)"""
+    """Comparable words of a title: lowercase, without accents or punctuation,
+    without "et / and / &" or a leading article ("Enfants de la Mer (Les)" and
+    "Les Enfants de la mer" give the same words)"""
     text = unicodedata.normalize('NFKD', (text or '').translate(_TRANSLIT)).lower()
     text = ''.join(c for c in text if not unicodedata.combining(c))
     text = re.sub(r"[\(\[]\s*(?:le|la|les|l'|the)\s*[\)\]]", ' ', text)
@@ -241,13 +242,13 @@ def _simplify(text):
 
 
 def _raw(text):
-    """Titre au caractère près, hors casse et espaces"""
+    """Title character for character, ignoring case and spaces"""
     return ''.join((text or '').casefold().split())
 
 
 def _all_titles(result, brackets=False):
-    """Titres de la série ; brackets=True ajoute ces titres sans leur
-    précision entre parenthèses (« Pour le pire (Glénat) »)"""
+    """Titles of the series; brackets=True adds these titles without their
+    detail in parentheses ("Pour le pire (Glénat)")"""
     titles = [t for t in result['all_titles'] + [result.get('title')] if t]
     if brackets:
         titles += [re.sub(_BRACKETS_RE, '', t) for t in titles if re.search(_BRACKETS_RE, t)]
@@ -255,18 +256,18 @@ def _all_titles(result, brackets=False):
 
 
 def _extends(wanted, title):
-    """True si un titre MangaBaka prolonge le titre cherché (listes de mots).
+    """True if a MangaBaka title extends the searched title (word lists).
 
-    - Le titre MangaBaka commence ou finit par le titre cherché :
-      « Kaguya-sama » / « Kaguya-sama: Love is War ».
-    - Le titre cherché finit par le titre MangaBaka : « Bokkô - Stratège » /
-      « Stratège ». Pas l'inverse : « Fairy Tail - La Grande Aventure de
-      Happy » est un spin-off, pas « Fairy Tail ».
+    - The MangaBaka title starts or ends with the searched title:
+      "Kaguya-sama" / "Kaguya-sama: Love is War".
+    - The searched title ends with the MangaBaka title: "Bokkô - Stratège" /
+      "Stratège". Not the reverse: "Fairy Tail - La Grande Aventure de
+      Happy" is a spin-off, not "Fairy Tail".
 
-    Le titre le plus court doit faire au moins 8 lettres (« Shine » ne
-    suffit pas pour « Shine - Smile Down the Runway »). Le reste ne doit
-    contenir ni nombre ni mot très court : « Secret Desire Stories 2 » ou
-    « Dragon Ball Z » sont d'autres œuvres.
+    The shorter title must have at least 8 letters ("Shine" is not
+    enough for "Shine - Smile Down the Runway"). The rest must contain
+    neither a number nor a very short word: "Secret Desire Stories 2" or
+    "Dragon Ball Z" are other works.
     """
     if len(wanted) < len(title):
         short, long, allowed = wanted, title, ('start', 'end')
@@ -287,19 +288,19 @@ def _extends(wanted, title):
     return not (len(rest) == 1 and len(rest[0]) <= 3)
 
 
-# Similarité minimale pour accepter un titre quasi identique (0 à 1)
+# Minimum similarity to accept an almost identical title (0 to 1)
 FUZZY_MIN_SIMILARITY = 0.92
-# Longueur minimale (caractères comparables) d'une variante raccourcie : en
-# dessous, le titre est trop générique (« And (&) » -> « And »)
+# Minimum length (comparable characters) of a shortened variant: below
+# that, the title is too generic ("And (&)" -> "And")
 MIN_VARIANT_LENGTH = 4
 
 
 def _same_title(title, result):
-    """True si title est l'un des titres de la série MangaBaka result.
+    """True if title is one of the titles of the MangaBaka series result.
 
-    Titres très courts une fois simplifiés (« And (&) » -> « and ») : la
-    comparaison porte sur le titre complet, symboles compris, sinon
-    « ○ and × » correspondrait aussi.
+    Very short titles once simplified ("And (&)" -> "and"): the
+    comparison uses the full title, symbols included, otherwise
+    "○ and ×" would match too.
     """
     wanted = _simplify(title)
     if len(wanted) >= MIN_VARIANT_LENGTH:
@@ -313,34 +314,34 @@ def _result_titles(result):
 
 
 def _similarity(a, b):
-    """Similarité de deux titres simplifiés (0 à 1).
+    """Similarity of two simplified titles (0 to 1).
 
-    0 si l'un est trop court pour en juger, ou si leurs nombres diffèrent :
-    « Dragon Ball » / « Dragon Ball Z » ou « Foo » / « Foo 2 » sont des
-    œuvres distinctes, pas des variantes d'écriture.
+    0 if one is too short to judge, or if their numbers differ:
+    "Dragon Ball" / "Dragon Ball Z" or "Foo" / "Foo 2" are distinct
+    works, not spelling variants.
     """
     if min(len(a), len(b)) < 12 or re.findall(r'\d+', a) != re.findall(r'\d+', b):
         return 0.0
     return difflib.SequenceMatcher(None, a, b).ratio()
 
 
-# Types MangaBaka qui ne sont pas des mangas (moins prioritaires à titre égal)
+# MangaBaka types that are not manga (lower priority for an equal title)
 TEXT_TYPES = {'novel', 'other'}
 
-# Mentions d'édition qui ne font pas partie du titre de l'œuvre
+# Edition mentions that are not part of the work's title
 _EDITION_RE = (r"(?:(?:nouvelle|new)\s+)?(?:(?:(?!final\b)\w+\s+)?[ée]dition(?:\s+\w+)?|perfect(?:\s+edition)?|deluxe|"
                r"int[ée]grale?|ultimate(?:\s+edition)?|kanzenban|couleurs?|collector|remaster(?:ed)?|"
                r"bunko|omnibus|double|full\s+colou?r|vo|vf|vostfr)")
 
 
 def title_variants(title):
-    """Titres à essayer, du plus précis au plus large"""
+    """Titles to try, from the most precise to the broadest"""
     variants = [title.strip()]
-    # Précision entre parenthèses/crochets : « Sky-High Survival (Miura-Oba) »
+    # Detail in parentheses/brackets: "Sky-High Survival (Miura-Oba)"
     without_brackets = re.sub(_BRACKETS_RE, '', title).strip()
     variants.append(without_brackets)
-    # Mentions d'édition en fin de titre, éventuellement plusieurs
-    # (« Monster - Intégrale Deluxe » -> « Monster »)
+    # Edition mentions at the end of the title, possibly several
+    # ("Monster - Intégrale Deluxe" -> "Monster")
     stripped, previous = without_brackets, None
     while stripped != previous:
         previous = stripped
@@ -360,7 +361,7 @@ def title_variants(title):
 
 
 def _pick_title(titles):
-    """Titre préféré : français officiel > anglais > romanisé > premier."""
+    """Preferred title: official French > English > romanised > first."""
     def find(lang, trait=None):
         for t in titles:
             if t.get('language') == lang and (trait is None or trait in (t.get('traits') or [])):
@@ -385,7 +386,7 @@ def _to_int(value):
 
 
 def normalize_series(s):
-    """Convertit une série MangaBaka au format utilisé par l'application."""
+    """Converts a MangaBaka series to the format used by the application."""
     titles = s.get('titles') or []
     publishers = s.get('publishers') or []
     fr_publishers = [p['name'] for p in publishers if p.get('language') == 'fr' and p.get('name')]
@@ -420,7 +421,7 @@ def normalize_series(s):
 
 
 def save_series_info(db_path, series_id, info, cover_path=None):
-    """Enregistre les infos MangaBaka d'une série. Retourne True si la série existe."""
+    """Saves the MangaBaka info of a series. Returns True if the series exists."""
     conn = database.connect(db_path, timeout=30.0)
     try:
         cursor = conn.cursor()
@@ -449,13 +450,13 @@ def save_series_info(db_path, series_id, info, cover_path=None):
         conn.close()
 
 
-# Délai avant que l'enrichissement d'une bibliothèque retente une série
-# introuvable (MangaBaka ajoute des séries, la recherche s'améliore)
+# Delay before a library enrichment retries a series
+# not found (MangaBaka adds series, the search improves)
 NOT_FOUND_RETRY_DAYS = 30
 
 
 def mark_not_found(db_path, series_id):
-    """Note qu'une recherche par titre n'a rien donné pour cette série"""
+    """Records that a title search found nothing for this series"""
     conn = database.connect(db_path, timeout=30.0)
     try:
         conn.execute('UPDATE series SET mangabaka_not_found_at = CURRENT_TIMESTAMP WHERE id = ?',
@@ -466,17 +467,17 @@ def mark_not_found(db_path, series_id):
 
 
 def enrich_series(db_path, series_id, info, client=None):
-    """Télécharge la couverture puis enregistre les infos. Retourne True si OK."""
+    """Downloads the cover then saves the info. Returns True if OK."""
     client = client or MangaBakaClient()
     cover_path = client.download_cover(info)
     return save_series_info(db_path, series_id, info, cover_path)
 
 
 def enrich_many(db_path, series):
-    """Enrichit une liste de séries [(id, titre), ...] par leur titre.
+    """Enriches a list of series [(id, title), ...] by their title.
 
-    Prévu pour tourner en tâche de fond (tasks.run_in_background) : publie sa
-    progression et retourne un résumé.
+    Meant to run as a background task (tasks.run_in_background): publishes its
+    progress and returns a summary.
     """
     import tasks
 
@@ -508,16 +509,16 @@ def enrich_many(db_path, series):
     }
 
 
-# Séries qui n'évoluent plus : inutile de les remettre à jour
+# Series that no longer change: no point updating them
 FINISHED_STATUSES = ('Terminé', 'Abandonné')
-# Âge minimal des infos d'une série en cours avant mise à jour
+# Minimum age of the info of an ongoing series before an update
 REFRESH_AFTER_DAYS = 7
-# Erreurs d'affilée au-delà desquelles on considère MangaBaka injoignable
+# Consecutive errors beyond which MangaBaka is considered unreachable
 MAX_CONSECUTIVE_ERRORS = 5
 
 
 def series_to_refresh(db_path, max_age_days=REFRESH_AFTER_DAYS):
-    """Séries enrichies, pas terminées, dont les infos ont plus de max_age_days"""
+    """Enriched, unfinished series whose info is older than max_age_days"""
     conn = database.connect(db_path, timeout=30.0)
     try:
         return conn.execute(f'''
@@ -533,10 +534,10 @@ def series_to_refresh(db_path, max_age_days=REFRESH_AFTER_DAYS):
 
 
 def refresh_ongoing(db_path, max_age_days=REFRESH_AFTER_DAYS):
-    """Remet à jour les séries en cours (statut, nombre de volumes, couverture...).
+    """Updates the ongoing series (status, volume count, cover...).
 
-    Passe par l'id MangaBaka déjà connu (pas de recherche par titre). Prévu
-    pour tourner en tâche de fond ; retourne un résumé avec les changements.
+    Uses the MangaBaka id already known (no title search). Meant
+    to run as a background task; returns a summary with the changes.
     """
     import tasks
 
@@ -559,13 +560,13 @@ def refresh_ongoing(db_path, max_age_days=REFRESH_AFTER_DAYS):
                                     'status': [old_status, info.get('status')],
                                     'total_volumes': [old_total, info.get('total_volumes')]})
             else:
-                errors.append({'title': title, 'error': 'Série introuvable sur MangaBaka'})
+                errors.append({'title': title, 'error': _('Série introuvable sur MangaBaka')})
         except Exception as e:
             consecutive_errors += 1
             logger.error(f"Erreur mise à jour {title}: {e}")
             errors.append({'title': title, 'error': str(e)})
             if consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
-                errors.append({'title': '', 'error': 'Arrêt : MangaBaka ne répond plus'})
+                errors.append({'title': '', 'error': _('Arrêt : MangaBaka ne répond plus')})
                 break
         tasks.progress(done=index)
 

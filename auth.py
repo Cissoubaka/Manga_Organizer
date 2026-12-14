@@ -1,6 +1,6 @@
 """
-Module d'authentification pour l'application
-Implémente une authentification basique avec Flask-Login
+Authentication module of the application
+Implements basic authentication with Flask-Login
 """
 from flask import Blueprint, request, jsonify, render_template, redirect, url_for
 from flask_login import LoginManager, UserMixin, login_user, logout_user, login_required, current_user
@@ -13,6 +13,7 @@ from middleware import IPBlocker
 from flask_limiter.util import get_remote_address
 from paths import data_path, atomic_write_json
 import logging
+from i18n import _
 
 logger = logging.getLogger(__name__)
 
@@ -23,22 +24,23 @@ login_manager.login_message = 'Authentification requise'
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 
-# 🔒 Stockage simple des utilisateurs dans un fichier JSON
+# 🔒 Simple user storage in a JSON file
 USERS_FILE = data_path('users.json')
 
-# Mot de passe du compte admin créé au premier démarrage : public (README),
-# donc à changer obligatoirement à la première connexion
+# Password of the admin account created at first start: public (README),
+# so it must be changed at the first login
 DEFAULT_ADMIN_PASSWORD = 'admin123'
 
-# Routes accessibles tant que le mot de passe n'a pas été changé
+# Routes reachable while the password has not been changed
 PASSWORD_CHANGE_ALLOWED_ENDPOINTS = {
     'auth.change_password_page', 'auth.change_password', 'auth.logout',
     'auth.get_current_user', 'auth.login_page', 'auth.login', 'static',
+    'i18n_catalog',
 }
 
 
 class User(UserMixin):
-    """Modèle d'utilisateur pour Flask-Login"""
+    """User model for Flask-Login"""
     
     def __init__(self, id, username, password_hash=None, is_admin=False, session_version=0,
                  must_change_password=False):
@@ -50,17 +52,17 @@ class User(UserMixin):
         self.must_change_password = bool(must_change_password)
     
     def set_password(self, password):
-        """Hache le mot de passe"""
+        """Hashes the password"""
         self.password_hash = generate_password_hash(password)
     
     def check_password(self, password):
-        """Vérifie le mot de passe"""
+        """Checks the password"""
         return check_password_hash(self.password_hash, password) if self.password_hash else False
     
     def get_id(self):
-        # La version de session est incluse dans l'identifiant stocké en session
-        # et dans le cookie « se souvenir de moi » : l'incrémenter (changement
-        # de mot de passe) invalide toutes les sessions existantes.
+        # The session version is included in the identifier stored in the session
+        # and in the "remember me" cookie: incrementing it (password
+        # change) invalidates every existing session.
         return f"{self.id}|{self.session_version}"
 
 
@@ -72,10 +74,10 @@ def _user_from_data(user_id, user_data):
 
 
 def _load_users():
-    """Charge les utilisateurs depuis le fichier JSON.
+    """Loads the users from the JSON file.
 
-    En cas de fichier illisible, retourne {} (personne ne peut se connecter)
-    mais ne le recrée jamais : voir _create_default_user().
+    If the file is unreadable, returns {} (nobody can log in)
+    but never recreates it: see _create_default_user().
     """
     if os.path.exists(USERS_FILE):
         try:
@@ -88,7 +90,7 @@ def _load_users():
 
 
 def _save_users(users):
-    """Sauvegarde les utilisateurs dans le fichier JSON"""
+    """Saves the users to the JSON file"""
     try:
         atomic_write_json(USERS_FILE, users, indent=4)
         logger.debug(f"Utilisateurs sauvegardés dans {USERS_FILE}")
@@ -99,20 +101,20 @@ def _save_users(users):
 
 
 def _create_default_user():
-    """Crée l'utilisateur administrateur par défaut si le fichier n'existe pas"""
-    # Ne jamais écraser un fichier existant (même vide ou corrompu) :
-    # cela réinitialiserait l'accès avec le mot de passe par défaut.
+    """Creates the default administrator user if the file does not exist"""
+    # Never overwrite an existing file (even empty or corrupted):
+    # that would reset access with the default password.
     if os.path.exists(USERS_FILE):
         users = _load_users()
-        # L'admin principal (id 1) était admin de fait avant l'introduction de
-        # is_admin : garantir le flag pour ne jamais perdre l'accès admin.
+        # The main admin (id 1) was admin in practice before is_admin
+        # existed: enforce the flag so that admin access is never lost.
         changed = False
         if '1' in users and not users['1'].get('is_admin'):
             users['1']['is_admin'] = True
             changed = True
             logger.info("Flag is_admin restauré pour l'admin principal (id 1)")
-        # Comptes encore sur le mot de passe par défaut (installations
-        # antérieures au changement obligatoire) : l'imposer aussi
+        # Accounts still on the default password (installations
+        # older than the mandatory change): enforce it too
         for user_data in users.values():
             if (not user_data.get('must_change_password')
                     and check_password_hash(user_data.get('password_hash', ''), DEFAULT_ADMIN_PASSWORD)):
@@ -126,7 +128,7 @@ def _create_default_user():
     
     logger.warning("Aucun utilisateur trouvé. Création de l'utilisateur admin par défaut...")
     
-    # Créer un user admin avec un mot de passe par défaut
+    # Create an admin user with a default password
     admin_user = {
         'id': '1',
         'username': 'admin',
@@ -148,8 +150,8 @@ def _create_default_user():
 
 @login_manager.user_loader
 def user_loader(session_id):
-    """Charge un utilisateur depuis le fichier (refusé si sa session est périmée)"""
-    user_id, _, version = str(session_id).partition('|')
+    """Loads a user from the file (rejected if their session is outdated)"""
+    user_id, _sep, version = str(session_id).partition('|')
     users = _load_users()
     user_data = users.get(user_id)
     if not user_data:
@@ -159,15 +161,15 @@ def user_loader(session_id):
     except ValueError:
         return None
     if version != int(user_data.get('session_version', 0) or 0):
-        return None  # mot de passe changé depuis : reconnexion obligatoire
+        return None  # password changed since: new login required
     return _user_from_data(user_id, user_data)
 
 
 def admin_required(f):
-    """Restreint une route aux utilisateurs ayant is_admin=True.
+    """Restricts a route to users with is_admin=True.
 
-    À placer sous @login_required. Le flag est relu à chaque requête via
-    user_loader, donc un retrait des droits prend effet immédiatement.
+    Put it under @login_required. The flag is read again on every request through
+    user_loader, so removing the rights takes effect immediately.
     """
     @wraps(f)
     def decorated(*args, **kwargs):
@@ -176,16 +178,16 @@ def admin_required(f):
         if not getattr(current_user, 'is_admin', False):
             log_audit('USER', f'Accès admin refusé: {request.method} {request.path}',
                       username=current_user.username)
-            return jsonify({'success': False, 'error': 'Accès refusé (admin requis)'}), 403
+            return jsonify({'success': False, 'error': _('Accès refusé (admin requis)')}), 403
         return f(*args, **kwargs)
     return decorated
 
 
 def admin_required_for(*methods):
-    """Comme admin_required, mais seulement pour les méthodes HTTP données.
+    """Like admin_required, but only for the given HTTP methods.
 
-    Ex. @admin_required_for('POST', 'DELETE') : lecture ouverte à tous les
-    utilisateurs connectés, modification réservée aux admins.
+    E.g. @admin_required_for('POST', 'DELETE'): reading open to every
+    logged-in user, changes reserved to admins.
     """
     methods = {m.upper() for m in methods}
 
@@ -202,8 +204,8 @@ def admin_required_for(*methods):
 
 
 def enforce_password_change():
-    """before_request : tant que l'utilisateur connecté doit changer son mot
-    de passe, seules la page de changement et la déconnexion sont accessibles"""
+    """before_request: while the logged-in user must change their password,
+    only the change page and logout are reachable"""
     if not current_user.is_authenticated or not getattr(current_user, 'must_change_password', False):
         return None
     if request.endpoint in PASSWORD_CHANGE_ALLOWED_ENDPOINTS:
@@ -211,19 +213,19 @@ def enforce_password_change():
     if request.method == 'GET' and not request.path.startswith('/api/'):
         return redirect(url_for('auth.change_password_page'))
     return jsonify({'success': False, 'password_change_required': True,
-                    'error': 'Changez votre mot de passe avant de continuer'}), 403
+                    'error': _('Changez votre mot de passe avant de continuer')}), 403
 
 
 @auth_bp.route('/login', methods=['GET'])
 def login_page():
-    """Affiche la page de connexion"""
+    """Shows the login page"""
     return render_template('auth.html', mode='login')
 
 
 @auth_bp.route('/change-password', methods=['GET'])
 @login_required
 def change_password_page():
-    """Page de changement du mot de passe (obligatoire après réinitialisation)"""
+    """Password change page (mandatory after a reset)"""
     return render_template('auth.html', mode='change',
                            required=current_user.must_change_password,
                            username=current_user.username)
@@ -233,13 +235,13 @@ def change_password_page():
 def login():
     """Route de connexion (API JSON)"""
     try:
-        # 🔐 SÉCURITÉ: Vérifier si l'IP est bloquée
+        # 🔐 SECURITY: check whether the IP is blocked
         ip_address = get_remote_address()
         if IPBlocker.is_ip_blocked(ip_address):
             status = IPBlocker.get_block_status(ip_address)
             return jsonify({
                 'success': False,
-                'error': 'Trop de tentatives échouées. Réessayez plus tard.',
+                'error': _('Trop de tentatives échouées. Réessayez plus tard.'),
                 'details': {
                     'blocked': True,
                     'minutes_remaining': status.get('minutes_remaining', 30)
@@ -251,9 +253,9 @@ def login():
         password = data.get('password', '')
         
         if not username or not password:
-            return jsonify({'success': False, 'error': 'Username et password requis'}), 400
+            return jsonify({'success': False, 'error': _('Username et password requis')}), 400
         
-        # Charger les utilisateurs
+        # Load the users
         users = _load_users()
         
         # Chercher l'utilisateur
@@ -267,16 +269,16 @@ def login():
         
         if not user_data or not check_password_hash(user_data.get('password_hash', ''), password):
             logger.warning(f"Tentative de connexion échouée pour: {username}")
-            # 🔐 SÉCURITÉ: Enregistrer la tentative échouée
+            # 🔐 SECURITY: record the failed attempt
             attempt_count = IPBlocker.record_failed_attempt(ip_address)
             log_login(username, success=False, ip_address=ip_address, attempt_count=attempt_count)
-            return jsonify({'success': False, 'error': 'Identifiant ou mot de passe incorrect'}), 401
+            return jsonify({'success': False, 'error': _('Identifiant ou mot de passe incorrect')}), 401
         
-        # Créer l'objet User et enregistrer la session
+        # Create the User object and record the session
         user = _user_from_data(user_id, user_data)
         login_user(user, remember=True)
         
-        # 🔐 SÉCURITÉ: Nettoyer les tentatives échouées après succès
+        # 🔐 SECURITY: clear the failed attempts after a success
         IPBlocker.record_successful_attempt(ip_address)
         
         logger.info(f"Connexion réussie: {username}")
@@ -300,17 +302,17 @@ def login():
 @auth_bp.route('/logout', methods=['POST'])
 @login_required
 def logout():
-    """Route de déconnexion"""
+    """Logout route"""
     username = current_user.username
     logout_user()
     logger.info(f"Déconnexion: {username}")
     log_logout(username)
-    return jsonify({'success': True, 'message': 'Déconnecté avec succès'})
+    return jsonify({'success': True, 'message': _('Déconnecté avec succès')})
 
 
 @auth_bp.route('/current-user', methods=['GET'])
 def get_current_user():
-    """Retourne l'utilisateur actuellement connecté"""
+    """Returns the currently logged-in user"""
     if current_user.is_authenticated:
         return jsonify({
             'success': True,
@@ -321,73 +323,73 @@ def get_current_user():
             }
         })
     else:
-        return jsonify({'success': False, 'error': 'Non authentifié'}), 401
+        return jsonify({'success': False, 'error': _('Non authentifié')}), 401
 
 
 @auth_bp.route('/change-password', methods=['POST'])
 @login_required
 def change_password():
-    """Change le mot de passe de l'utilisateur connecté"""
+    """Changes the password of the logged-in user"""
     try:
         data = request.get_json(silent=True) or {}
         old_password = data.get('old_password', '')
         new_password = data.get('new_password', '')
         
         if not data.get('old_password') or not new_password:
-            return jsonify({'success': False, 'error': 'Ancien et nouveau password requis'}), 400
+            return jsonify({'success': False, 'error': _('Ancien et nouveau password requis')}), 400
         
         valid, msg = _validate_password(new_password)
         if not valid:
             return jsonify({'success': False, 'error': msg}), 400
         
-        # Charger les utilisateurs
+        # Load the users
         users = _load_users()
         user_data = users.get(current_user.id, {})
         
-        # Vérifier l'ancien mot de passe
+        # Check the old password
         if not check_password_hash(user_data.get('password_hash', ''), old_password):
-            return jsonify({'success': False, 'error': 'Ancien mot de passe incorrect'}), 401
+            return jsonify({'success': False, 'error': _('Ancien mot de passe incorrect')}), 401
         if new_password == old_password:
-            return jsonify({'success': False, 'error': "Le nouveau mot de passe doit être différent de l'ancien"}), 400
+            return jsonify({'success': False, 'error': _("Le nouveau mot de passe doit être différent de l'ancien")}), 400
         if new_password == DEFAULT_ADMIN_PASSWORD:
-            return jsonify({'success': False, 'error': 'Ce mot de passe par défaut est public : choisissez-en un autre'}), 400
+            return jsonify({'success': False, 'error': _('Ce mot de passe par défaut est public : choisissez-en un autre')}), 400
         
-        # Changer le mot de passe et invalider les autres sessions
+        # Change the password and invalidate the other sessions
         user_data['password_hash'] = generate_password_hash(new_password)
         user_data.pop('must_change_password', None)
         user_data['session_version'] = int(user_data.get('session_version', 0) or 0) + 1
         users[current_user.id] = user_data
         
-        # Sauvegarder ET vérifier le résultat
+        # Save AND check the result
         if not _save_users(users):
             logger.error(f"Erreur lors de la sauvegarde du mot de passe pour {current_user.username}")
-            return jsonify({'success': False, 'error': 'Erreur lors de la sauvegarde du mot de passe'}), 500
+            return jsonify({'success': False, 'error': _('Erreur lors de la sauvegarde du mot de passe')}), 500
         
-        # Garder la session courante active avec la nouvelle version
+        # Keep the current session alive with the new version
         login_user(_user_from_data(current_user.id, user_data), remember=True)
         
         logger.info(f"Mot de passe changé pour: {current_user.username}")
         
-        # 🔐 SÉCURITÉ: Enregistrer l'action en audit
+        # 🔐 SECURITY: record the action in the audit log
         log_audit('AUTH', f'Mot de passe changé pour {current_user.username}', level='INFO')
         
-        return jsonify({'success': True, 'message': 'Mot de passe changé avec succès'})
+        return jsonify({'success': True, 'message': _('Mot de passe changé avec succès')})
     
     except Exception as e:
         logger.exception(f"Erreur change_password: {e}")
-        return jsonify({'success': False, 'error': f'Erreur: {str(e)}'}), 500
+        return jsonify({'success': False, 'error': _('Erreur: {error}', error=str(e))}), 500
 
 
 @auth_bp.route('/audit-logs', methods=['GET'])
 @login_required
 @admin_required
 def get_audit_logs():
-    """Retourne les logs d'audit (admin only)"""
+    """Returns the audit logs (admin only)"""
     try:
         limit = request.args.get('limit', 100, type=int)
         action_filter = request.args.get('action', None, type=str)
         
-        # Récupérer les logs
+        # Get the logs
         logs = read_audit_logs(limit=limit, action_filter=action_filter)
         
         return jsonify({
@@ -404,11 +406,11 @@ def get_audit_logs():
 @login_required
 @admin_required
 def get_user_audit(username):
-    """Retourne l'activité d'un utilisateur spécifique (admin only)"""
+    """Returns the activity of a specific user (admin only)"""
     try:
         limit = request.args.get('limit', 50, type=int)
         
-        # Récupérer l'activité
+        # Get the activity
         activity = get_user_activity(username, limit=limit)
         
         return jsonify({
@@ -427,7 +429,7 @@ def get_user_audit(username):
 # ============================================================================
 
 def _generate_user_id(users):
-    """Génère un nouvel ID utilisateur unique"""
+    """Generates a new unique user ID"""
     if not users:
         return "2"
     existing_ids = [int(uid) for uid in users.keys() if uid.isdigit()]
@@ -435,24 +437,24 @@ def _generate_user_id(users):
 
 
 def _validate_username(username):
-    """Valide le format du username"""
+    """Validates the username format"""
     if not username or len(username) < 3:
-        return False, "Username doit avoir au moins 3 caractères"
+        return False, _('Username doit avoir au moins 3 caractères')
     if len(username) > 32:
-        return False, "Username doit avoir au maximum 32 caractères"
+        return False, _('Username doit avoir au maximum 32 caractères')
     if not username.islower():
-        return False, "Username doit être en minuscules"
+        return False, _('Username doit être en minuscules')
     if not all(c.isalnum() or c == '_' for c in username):
-        return False, "Username ne peut contenir que des lettres, chiffres et _"
+        return False, _('Username ne peut contenir que des lettres, chiffres et _')
     return True, ""
 
 
 def _validate_password(password):
-    """Valide la force du mot de passe"""
+    """Validates the password strength"""
     if not password or len(password) < 8:
-        return False, "Mot de passe doit avoir au moins 8 caractères"
+        return False, _('Mot de passe doit avoir au moins 8 caractères')
     if len(password) > 128:
-        return False, "Mot de passe doit avoir au maximum 128 caractères"
+        return False, _('Mot de passe doit avoir au maximum 128 caractères')
     return True, ""
 
 
@@ -460,7 +462,7 @@ def _validate_password(password):
 @login_required
 @admin_required
 def create_user():
-    """Crée un nouvel utilisateur (admin only)"""
+    """Creates a new user (admin only)"""
     try:
         data = request.get_json(silent=True) or {}
         username = data.get('username', '').strip().lower()
@@ -477,17 +479,17 @@ def create_user():
         if not valid:
             return jsonify({'success': False, 'error': msg}), 400
         
-        # Charger les utilisateurs
+        # Load the users
         users = _load_users()
         
-        # Vérifier que le username n'existe pas
+        # Check that the username does not exist
         for u in users.values():
             if u.get('username') == username:
                 log_audit('USER', f'Tentative création utilisateur dupliqué: {username}',
                          admin=current_user.username)
-                return jsonify({'success': False, 'error': 'Username déjà utilisé'}), 409
+                return jsonify({'success': False, 'error': _('Username déjà utilisé')}), 409
         
-        # Créer le nouvel utilisateur
+        # Create the new user
         user_id = _generate_user_id(users)
         new_user = {
             'id': user_id,
@@ -498,7 +500,7 @@ def create_user():
         
         users[user_id] = new_user
         if not _save_users(users):
-            return jsonify({'success': False, 'error': 'Erreur lors de la sauvegarde de l\'utilisateur'}), 500
+            return jsonify({'success': False, 'error': _("Erreur lors de la sauvegarde de l'utilisateur")}), 500
         
         # Log audit
         log_audit('USER', f'Utilisateur créé: {username}',
@@ -508,7 +510,7 @@ def create_user():
         
         return jsonify({
             'success': True,
-            'message': f'Utilisateur {username} créé',
+            'message': _('Utilisateur {username} créé', username=username),
             'user': {
                 'id': user_id,
                 'username': username,
@@ -525,11 +527,11 @@ def create_user():
 @login_required
 @admin_required
 def list_users():
-    """Liste tous les utilisateurs (admin only)"""
+    """Lists every user (admin only)"""
     try:
         users = _load_users()
         
-        # Préparer la liste sans les password hashes
+        # Prepare the list without the password hashes
         users_list = []
         for uid, user_data in users.items():
             users_list.append({
@@ -555,12 +557,12 @@ def list_users():
 @login_required
 @admin_required
 def get_user(user_id):
-    """Récupère les détails d'un utilisateur (admin only)"""
+    """Gets the details of a user (admin only)"""
     try:
         users = _load_users()
         
         if user_id not in users:
-            return jsonify({'success': False, 'error': 'Utilisateur non trouvé'}), 404
+            return jsonify({'success': False, 'error': _('Utilisateur non trouvé')}), 404
         
         user_data = users[user_id]
         
@@ -587,21 +589,21 @@ def update_user(user_id):
         users = _load_users()
         
         if user_id not in users:
-            return jsonify({'success': False, 'error': 'Utilisateur non trouvé'}), 404
+            return jsonify({'success': False, 'error': _('Utilisateur non trouvé')}), 404
         
         user_data = users[user_id]
         old_data = user_data.copy()
         
-        # Mettre à jour is_admin si fourni
+        # Update is_admin if given
         if 'is_admin' in data:
-            # Empêcher de modifier l'admin principal
+            # Prevent changes to the main admin
             if user_id == '1' and not data.get('is_admin'):
-                return jsonify({'success': False, 'error': 'Cannot remove admin status from main admin'}), 400
+                return jsonify({'success': False, 'error': _('Cannot remove admin status from main admin')}), 400
             user_data['is_admin'] = bool(data.get('is_admin'))
         
         users[user_id] = user_data
         if not _save_users(users):
-            return jsonify({'success': False, 'error': 'Erreur lors de la sauvegarde des modifications'}), 500
+            return jsonify({'success': False, 'error': _('Erreur lors de la sauvegarde des modifications')}), 500
         
         # Log audit
         log_audit('USER', f'Utilisateur modifié: {user_data["username"]}',
@@ -612,7 +614,7 @@ def update_user(user_id):
         
         return jsonify({
             'success': True,
-            'message': f'Utilisateur {user_data["username"]} modifié',
+            'message': _('Utilisateur {username} modifié', username=user_data["username"]),
             'user': {
                 'id': user_id,
                 'username': user_data.get('username'),
@@ -632,19 +634,19 @@ def update_user(user_id):
 def delete_user(user_id):
     """Supprime un utilisateur (admin only)"""
     try:
-        # Empêcher la suppression de l'admin principal
+        # Prevent deleting the main admin
         if user_id == '1':
-            return jsonify({'success': False, 'error': 'Cannot delete main admin user'}), 400
+            return jsonify({'success': False, 'error': _('Cannot delete main admin user')}), 400
         
         users = _load_users()
         
         if user_id not in users:
-            return jsonify({'success': False, 'error': 'Utilisateur non trouvé'}), 404
+            return jsonify({'success': False, 'error': _('Utilisateur non trouvé')}), 404
         
         username = users[user_id].get('username', 'unknown')
         del users[user_id]
         if not _save_users(users):
-            return jsonify({'success': False, 'error': 'Erreur lors de la suppression de l\'utilisateur'}), 500
+            return jsonify({'success': False, 'error': _("Erreur lors de la suppression de l'utilisateur")}), 500
         
         # Log audit
         log_audit('USER', f'Utilisateur supprimé: {username}',
@@ -654,7 +656,7 @@ def delete_user(user_id):
         
         return jsonify({
             'success': True,
-            'message': f'Utilisateur {username} supprimé'
+            'message': _('Utilisateur {username} supprimé', username=username)
         })
     
     except Exception as e:
@@ -667,7 +669,7 @@ def delete_user(user_id):
 @login_required
 @admin_required
 def reset_user_password(user_id):
-    """Réinitialise le mot de passe d'un utilisateur (admin only)"""
+    """Resets a user's password (admin only)"""
     try:
         data = request.get_json(silent=True) or {}
         new_password = data.get('password', '')
@@ -680,19 +682,19 @@ def reset_user_password(user_id):
         users = _load_users()
         
         if user_id not in users:
-            return jsonify({'success': False, 'error': 'Utilisateur non trouvé'}), 404
+            return jsonify({'success': False, 'error': _('Utilisateur non trouvé')}), 404
         
         user_data = users[user_id]
         username = user_data.get('username')
         
-        # Changer le mot de passe et déconnecter l'utilisateur partout ;
-        # il devra choisir le sien à la prochaine connexion
+        # Change the password and log the user out everywhere;
+        # they will choose their own at the next login
         user_data['password_hash'] = generate_password_hash(new_password)
         user_data['must_change_password'] = True
         user_data['session_version'] = int(user_data.get('session_version', 0) or 0) + 1
         users[user_id] = user_data
         if not _save_users(users):
-            return jsonify({'success': False, 'error': 'Erreur lors de la sauvegarde du mot de passe'}), 500
+            return jsonify({'success': False, 'error': _('Erreur lors de la sauvegarde du mot de passe')}), 500
         
         # Log audit
         log_audit('USER', f'Mot de passe réinitialisé: {username}',
@@ -702,7 +704,7 @@ def reset_user_password(user_id):
         
         return jsonify({
             'success': True,
-            'message': f'Mot de passe de {username} réinitialisé'
+            'message': _('Mot de passe de {username} réinitialisé', username=username)
         })
     
     except Exception as e:
@@ -715,9 +717,9 @@ def reset_user_password(user_id):
 @login_required
 @admin_required
 def get_performance_stats():
-    """Retourne les statistiques de performance (admin only)"""
+    """Returns the performance statistics (admin only)"""
     try:
-        # Statistiques de blocage d'IP (tentatives de connexion échouées)
+        # IP blocking statistics (failed login attempts)
         blocked_ips = {}
         for ip in IPBlocker._load_attempts():
             status = IPBlocker.get_block_status(ip)

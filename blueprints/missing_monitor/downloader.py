@@ -1,5 +1,5 @@
 """
-Envoi automatique des téléchargements aux clients (qBittorrent, aMule)
+Automatic sending of downloads to the clients (qBittorrent, aMule)
 """
 import logging
 from typing import Dict, List, Tuple
@@ -7,16 +7,17 @@ from typing import Dict, List, Tuple
 from flask import current_app
 
 import database
+from i18n import _
 
 logger = logging.getLogger(__name__)
 
-# Un volume envoyé avec succès n'est pas renvoyé pendant ce délai
-# (le temps qu'il soit téléchargé, importé puis détecté par un scan)
+# A volume sent successfully is not sent again during this delay
+# (time for it to be downloaded, imported, then detected by a scan)
 RESEND_AFTER_DAYS = 7
 
 
 class MissingVolumeDownloader:
-    """Envoie les téléchargements aux clients configurés"""
+    """Sends the downloads to the configured clients"""
 
     def __init__(self):
         self.clients = {
@@ -26,19 +27,19 @@ class MissingVolumeDownloader:
 
     def send_torrent_download(self, torrent_link: str, title: str, volume_num: int,
                               client: str = None, category: str = None) -> Tuple[bool, str]:
-        """Envoie un torrent (magnet, URL .torrent) ou un lien ED2K au bon client.
+        """Sends a torrent (magnet, .torrent URL) or an ED2K link to the right client.
 
         Returns:
-            Tuple (succès, message)
+            Tuple (success, message)
         """
         if not torrent_link:
-            return False, "Lien vide"
+            return False, _('Lien vide')
 
         if not client:
             client = 'amule' if torrent_link.startswith('ed2k://') else 'qbittorrent'
 
         if client not in self.clients:
-            return False, f"Client inconnu: {client}"
+            return False, _('Client inconnu: {client}', client=client)
 
         try:
             success, message = self.clients[client](torrent_link, category)
@@ -46,14 +47,14 @@ class MissingVolumeDownloader:
             success, message = False, f"Erreur {client}: {e}"
 
         if success:
-            message = f"✅ {title} Vol {volume_num} envoyé à {client}"
+            message = _('✅ {title} Vol {volume_num} envoyé à {client}', title=title, volume_num=volume_num, client=client)
         else:
-            message = f"Erreur {client}: {message}"
+            message = _('Erreur {client}: {message}', client=client, message=message)
         self._log_download(title, volume_num, client, success, message)
         return success, message
 
     def was_recently_sent(self, title: str, volume_num: int, days: int = RESEND_AFTER_DAYS) -> bool:
-        """True si ce volume a déjà été envoyé avec succès récemment"""
+        """True if this volume was already sent successfully recently"""
         try:
             conn = database.connect(current_app.config['DATABASE'])
             try:
@@ -72,19 +73,19 @@ class MissingVolumeDownloader:
 
     @staticmethod
     def _download_to_qbittorrent(torrent_link: str, category: str = None) -> Tuple[bool, str]:
-        """Appel direct de l'intégration qBittorrent (pas de requête HTTP interne)"""
+        """Direct call to the qBittorrent integration (no internal HTTP request)"""
         from blueprints.qbittorrent.routes import add_torrent_to_qbittorrent
         return add_torrent_to_qbittorrent(torrent_link, category=category)
 
     @staticmethod
     def _download_to_amule(torrent_link: str, category: str = None) -> Tuple[bool, str]:
-        """Appel direct de l'intégration aMule (aMule n'a pas de catégories)"""
+        """Direct call to the aMule integration (aMule has no categories)"""
         from blueprints.emule.routes import add_ed2k_link
         return add_ed2k_link(torrent_link)
 
     def _log_download(self, title: str, volume_num: int, client: str,
                       success: bool, message: str) -> bool:
-        """Enregistre un événement de téléchargement dans la base de données"""
+        """Records a download event in the database"""
         try:
             conn = database.connect(current_app.config['DATABASE'])
             try:
@@ -102,7 +103,7 @@ class MissingVolumeDownloader:
             return False
 
     def get_download_history(self, limit: int = 50) -> List[Dict]:
-        """Récupère l'historique des téléchargements"""
+        """Gets the download history"""
         try:
             conn = database.connect(current_app.config['DATABASE'], row_factory=True)
             try:

@@ -1,6 +1,6 @@
 /**
  * 🔐 CSRF Token & Auth Helper
- * Gère les tokens CSRF et les appels API sécurisés
+ * Handles the CSRF tokens and the secured API calls
  */
 
 // ============================================================================
@@ -8,17 +8,17 @@
 // ============================================================================
 
 /**
- * Récupère le token CSRF depuis la meta tag
- * @returns {string} Le token CSRF ou vide si absent
+ * Gets the CSRF token from the meta tag
+ * @returns {string} The CSRF token, or empty if absent
  */
 function getCsrfToken() {
     try {
-        // Chercher la meta tag csrf-token
+        // Look for the csrf-token meta tag
         const csrfMeta = document.querySelector('meta[name="csrf-token"]')
         if (csrfMeta && csrfMeta.content) {
             return csrfMeta.content
         }
-        // Alternative: chercher dans les données du DOM
+        // Alternative: look in the DOM data
         const csrfDiv = document.getElementById('csrf-token')
         if (csrfDiv && csrfDiv.textContent) {
             return csrfDiv.textContent
@@ -37,8 +37,8 @@ function getCsrfToken() {
 let currentUser = null
 
 /**
- * Récupère l'utilisateur actuellement connecté
- * @returns {Promise<Object|null>} Les infos de l'utilisateur ou null
+ * Gets the currently logged-in user
+ * @returns {Promise<Object|null>} The user info or null
  */
 async function getCurrentUser() {
     try {
@@ -58,7 +58,7 @@ async function getCurrentUser() {
 }
 
 /**
- * Vérifie si l'utilisateur est connecté
+ * Checks whether the user is logged in
  * @returns {Promise<boolean>}
  */
 async function isAuthenticated() {
@@ -71,13 +71,13 @@ async function isAuthenticated() {
 // ============================================================================
 
 /**
- * Effectue un appel API sécurisé avec gestion CSRF et 401
- * @param {string} url - L'URL à appeler
- * @param {Object} options - Options fetch (method, body, etc.)
+ * Makes a secured API call handling CSRF and 401
+ * @param {string} url - The URL to call
+ * @param {Object} options - fetch options (method, body, etc.)
  * @returns {Promise<Response>}
  */
 async function apiCall(url, options = {}) {
-    // Fusionner avec les options par défaut
+    // Merge with the default options
     const config = {
         method: 'GET',
         headers: {
@@ -87,7 +87,7 @@ async function apiCall(url, options = {}) {
         ...options
     }
 
-    // Ajouter le token CSRF pour les requêtes non-GET
+    // Add the CSRF token to non-GET requests
     if (config.method !== 'GET') {
         const csrfToken = getCsrfToken()
         if (csrfToken) {
@@ -95,28 +95,28 @@ async function apiCall(url, options = {}) {
         }
     }
 
-    // Effectuer la requête
+    // Make the request
     const response = await fetch(url, config)
 
-    // Gérer les erreurs d'authentification
+    // Handle authentication errors
     if (response.status === 401) {
         console.warn('Authentification requise!')
         handleUnauthorized()
-        throw new Error('Authentification requise')
+        throw new Error(t('Authentification requise'))
     }
 
     return response
 }
 
 /**
- * Appelé quand l'utilisateur n'est pas authentifié (401)
+ * Called when the user is not authenticated (401)
  */
 function handleUnauthorized() {
     showMessage(
-        'Votre session a expiré. Veuillez vous reconnecter.',
+        t('Votre session a expiré. Veuillez vous reconnecter.'),
         'warning'
     )
-    // Rediriger vers la page de login après 2s
+    // Redirect to the login page after 2s
     setTimeout(() => {
         window.location.href = '/auth/login?next=' + encodeURIComponent(window.location.pathname)
     }, 2000)
@@ -127,10 +127,10 @@ function handleUnauthorized() {
 // ============================================================================
 
 /**
- * Affiche un message temporaire à l'utilisateur
- * @param {string} message - Le message to afficher
+ * Shows a temporary message to the user
+ * @param {string} message - The message to show
  * @param {string} type - Type: 'success', 'error', 'warning', 'info'
- * @param {number} duration - Durée en millisecondes (0 = permanent)
+ * @param {number} duration - Duration in milliseconds (0 = permanent)
  */
 function showMessage(message, type = 'info', duration = 3000) {
     let container = document.getElementById('message-container-auth')
@@ -160,8 +160,8 @@ function showMessage(message, type = 'info', duration = 3000) {
 // ============================================================================
 
 /**
- * Affiche le menu utilisateur dans le header
- * @param {Object} user - Objet utilisateur avec propriété 'username'
+ * Shows the user menu in the header
+ * @param {Object} user - User object with a 'username' property
  */
 function setupSidebarToggle() {
     const toggle = document.getElementById('sidebar-toggle')
@@ -172,11 +172,11 @@ function setupSidebarToggle() {
 
     function apply(collapsed) {
         root.classList.toggle('sidebar-collapsed', collapsed)
-        const label = collapsed ? 'Déplier le menu' : 'Réduire le menu'
+        const label = collapsed ? t('Déplier le menu') : t('Réduire le menu')
         toggle.title = label
         toggle.setAttribute('aria-label', label)
         toggle.setAttribute('aria-expanded', String(!collapsed))
-        // Infobulle avec le nom de la page quand seul l'icône est visible
+        // Tooltip with the page name when only the icon is visible
         links.forEach(link => {
             if (collapsed) link.title = link.dataset.label
             else link.removeAttribute('title')
@@ -201,7 +201,7 @@ function showUserMenu() {
 }
 
 /**
- * Effectue la déconnexion
+ * Logs out
  */
 async function logout() {
     try {
@@ -211,32 +211,32 @@ async function logout() {
         
         if (response.ok) {
             console.log('✓ Déconnexion réussie')
-            showMessage('Vous avez été déconnecté', 'success', 2000)
+            showMessage(t('Vous avez été déconnecté'), 'success', 2000)
             
-            // Rediriger vers la page de login après 1s
+            // Redirect to the login page after 1s
             setTimeout(() => {
                 window.location.href = '/auth/login'
             }, 1000)
         } else {
-            showMessage('Erreur lors de la déconnexion', 'error')
+            showMessage(t('Erreur lors de la déconnexion'), 'error')
         }
     } catch (error) {
         console.error('Erreur lors de la déconnexion:', error)
-        showMessage('Erreur serveur', 'error')
+        showMessage(t('Erreur serveur'), 'error')
     }
 }
 
 /**
- * Icône SVG du jeu défini dans templates/_icons.html
+ * SVG icon from the set defined in templates/_icons.html
  */
 function uiIcon(name, cls = 'icon') {
     return `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`
 }
 
 /**
- * Échappe les caractères HTML pour éviter les injections XSS
- * @param {string} text - Texte à échapper
- * @returns {string} Texte échappé
+ * Escapes HTML characters to avoid XSS injections
+ * @param {string} text - Text to escape
+ * @returns {string} Escaped text
  */
 function escapeHtml(text) {
     const map = {
@@ -250,17 +250,17 @@ function escapeHtml(text) {
 }
 
 // ============================================================================
-// CSRF TOKEN SETUP (À l'initialisation de la page)
+// CSRF TOKEN SETUP (on page initialisation)
 // ============================================================================
 
 /**
- * Conservé pour compatibilité : le menu utilisateur est rendu par le serveur
+ * Kept for compatibility: the user menu is rendered by the server
  */
 function initAuthSystem() {
     showUserMenu()
 }
 
-// Le bouton de déconnexion de la barre latérale
+// The logout button of the sidebar
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', showUserMenu)
 } else {

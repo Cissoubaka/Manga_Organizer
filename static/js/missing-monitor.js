@@ -1,5 +1,5 @@
 /**
- * Gestion de la surveillance des volumes manquants
+ * Missing volume monitoring
  */
 
 // Variables globales
@@ -29,7 +29,7 @@ document.addEventListener('DOMContentLoaded', function() {
     
     try {
         loadLibraries();
-        // Initialiser le filtre par défaut
+        // Initialise the default filter
         document.getElementById('filter-all-series')?.classList.add('active');
         console.log('✅ Libraries loaded');
     } catch (e) {
@@ -46,7 +46,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Configuration moved to /settings - no longer loading here
     console.log('✅ Configuration is now managed in /settings');
     
-    // Événements de recherche avec vérifications
+    // Search events with checks
     const seriesSearch = document.getElementById('series-search');
     if (seriesSearch) {
         seriesSearch.addEventListener('input', filterSeries);
@@ -102,11 +102,11 @@ function initializeTabs() {
             const tabName = this.getAttribute('data-tab');
             console.log('Tab clicked:', tabName);
             
-            // Supprimer active de tous les boutons et panes
+            // Remove active from every button and pane
             tabButtons.forEach(btn => btn.classList.remove('active'));
             tabPanes.forEach(pane => pane.classList.remove('active'));
             
-            // Ajouter active au bouton et pane cliqué
+            // Add active to the clicked button and pane
             this.classList.add('active');
             const targetPane = document.getElementById(tabName);
             console.log('Target pane:', targetPane ? 'Found' : 'Not found');
@@ -129,7 +129,7 @@ async function loadStats() {
             document.getElementById('missing-count').textContent = data.total_missing_volumes || 0;
             document.getElementById('download-count').textContent = data.recent_downloads.length || 0;
             
-            // Afficher les téléchargements récents
+            // Show the recent downloads
             displayRecentDownloads(data.recent_downloads);
         }
     } catch (error) {
@@ -141,17 +141,17 @@ function displayRecentDownloads(downloads) {
     const container = document.getElementById('recent-downloads');
     
     if (!downloads || downloads.length === 0) {
-        container.innerHTML = '<p class="no-data">Aucun téléchargement pour le moment</p>';
+        container.innerHTML = '<p class="no-data">' + t('Aucun téléchargement pour le moment') + '</p>';
         return;
     }
     
     container.innerHTML = downloads.map(dl => {
-        const date = new Date(dl.created_at).toLocaleDateString('fr-FR');
+        const date = new Date(dl.created_at).toLocaleDateString(uiLocale());
         return `
             <div class="download-item ${dl.success ? 'success' : 'error'}">
-                <div class="result-title">${escapeHtml(dl.title)} — vol. ${escapeHtml(dl.volume_number)}</div>
+                <div class="result-title">${t('{title} — vol. {volume_number}', {title: escapeHtml(dl.title), volume_number: escapeHtml(dl.volume_number)})}</div>
                 <div class="result-meta">
-                    <span class="badge ${dl.success ? 'badge-success' : 'badge-danger'}">${dl.success ? 'Envoyé' : 'Échec'}</span>
+                    <span class="badge ${dl.success ? 'badge-success' : 'badge-danger'}">${dl.success ? t('Envoyé') : t('Échec')}</span>
                     <span>${escapeHtml(dl.client)}</span>
                     <span>${date}</span>
                 </div>
@@ -162,7 +162,7 @@ function displayRecentDownloads(downloads) {
 }
 
 function refreshStats() {
-    showMessage('Rafraîchissement en cours...', 'info');
+    showMessage(t('Rafraîchissement en cours...'), 'info');
     loadStats();
     loadLibraries();
     loadDownloadHistory();
@@ -178,14 +178,14 @@ async function loadLibraries() {
         if (data.success) {
             currentLibrariesData = data.libraries;
             
-            // Récupérer les bibliothèques sélectionnées
+            // Get the selected libraries
             selectedLibraries = data.libraries
                 .filter(lib => lib.monitored === 1)
                 .map(lib => lib.id);
             
             displayLibrariesSelection();
             
-            // Charger les séries des bibliothèques sélectionnées
+            // Load the series of the selected libraries
             await loadSeriesForSelectedLibraries();
         }
     } catch (error) {
@@ -197,7 +197,7 @@ function displayLibrariesSelection() {
     const container = document.getElementById('libraries-selection');
     
     if (currentLibrariesData.length === 0) {
-        container.innerHTML = '<p class="no-data">Aucune bibliothèque trouvée</p>';
+        container.innerHTML = '<p class="no-data">' + t('Aucune bibliothèque trouvée') + '</p>';
         return;
     }
     
@@ -211,7 +211,7 @@ function displayLibrariesSelection() {
                        onchange="toggleLibrarySelection(${lib.id})">
                 <span>
                     <span class="library-name">${escapeHtml(lib.name)}</span>
-                    <span class="library-info">${lib.total_series} série(s)</span>
+                    <span class="library-info">${t('{count} série(s)', {count: lib.total_series})}</span>
                 </span>
             </label>
         `;
@@ -224,7 +224,7 @@ async function toggleLibrarySelection(libraryId) {
     const newState = !isCurrentlySelected;
     
     try {
-        // Appeler l'API pour mettre à jour l'état de surveillance
+        // Call the API to update the monitoring state
         const response = await fetch(`/api/missing-monitor/libraries/${libraryId}/monitor`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -233,7 +233,7 @@ async function toggleLibrarySelection(libraryId) {
         
         const result = await response.json();
         if (result.success) {
-            // Mettre à jour la liste locale
+            // Update the local list
             if (newState) {
                 if (!selectedLibraries.includes(libraryId)) {
                     selectedLibraries.push(libraryId);
@@ -244,27 +244,27 @@ async function toggleLibrarySelection(libraryId) {
                 }
             }
             
-            // Recharger les séries
+            // Reload the series
             await loadSeriesForSelectedLibraries();
             
-            // Rafraîchir l'affichage des bibliothèques
+            // Refresh the library display
             displayLibrariesSelection();
             
-            showMessage(`Bibliothèque ${newState ? 'sélectionnée' : 'désélectionnée'}`, 'success');
+            showMessage(newState ? t('Bibliothèque sélectionnée') : t('Bibliothèque désélectionnée'), 'success');
         }
     } catch (error) {
         console.error('Erreur modification bibliothèque:', error);
-        showMessage('Erreur lors de la mise à jour', 'error');
+        showMessage(t('Erreur lors de la mise à jour'), 'error');
     }
 }
 
-// Choix de suivi faits sur cette page ({id série: 0|1}) : réappliqués à chaque
-// chargement, pour qu'une réponse lue avant l'enregistrement ne les annule pas
+// Monitoring choices made on this page ({series id: 0|1}): applied again on each
+// load, so that a response read before the save does not undo them
 const monitorChoices = new Map();
 let seriesLoadToken = 0;
 
 async function loadSeriesForSelectedLibraries() {
-    // Seul le dernier chargement lancé met la liste à jour
+    // Only the latest load started updates the list
     const token = ++seriesLoadToken;
     if (selectedLibraries.length === 0) {
         currentSeriesData = [];
@@ -294,8 +294,8 @@ async function loadSeriesForSelectedLibraries() {
 // ========== MONITORED SERIES ==========
 
 async function loadMonitoredSeries() {
-    // Fonction héritée - maintenant remplacée par loadLibraries() et selectiveloading
-    // Garder pour la compatibilité
+    // Legacy function - now replaced by loadLibraries() and selective loading
+    // Kept for compatibility
     await loadLibraries();
 }
 
@@ -306,15 +306,15 @@ function filterSeries() {
     
     let filtered = currentSeriesData;
     
-    // Filtre par recherche
+    // Search filter
     if (searchTerm) {
         filtered = filtered.filter(s => 
             s.title.toLowerCase().includes(searchTerm)
         );
     }
     
-    // Filtre par état : volumes manquants (trous + volumes annoncés par
-    // MangaBaka après le dernier possédé), complètes, ou parution en cours
+    // State filter: missing volumes (gaps + volumes announced by
+    // MangaBaka after the last owned one), complete, or still publishing
     if (statusFilter === 'missing') {
         filtered = filtered.filter(s => missingVolumesOf(s).length > 0);
     } else if (statusFilter === 'complete') {
@@ -323,7 +323,7 @@ function filterSeries() {
         filtered = filtered.filter(s => (s.mangabaka_status || '').toLowerCase() === 'en cours');
     }
     
-    // Filtre par statut monitored
+    // Monitored status filter
     if (monitoredFilter === 'monitored') {
         filtered = filtered.filter(s => s.enabled !== 0);
     } else if (monitoredFilter === 'not-monitored') {
@@ -336,7 +336,7 @@ function filterSeries() {
 function filterByMonitoredStatus(status) {
     sessionStorage.setItem('monitoredFilter', status);
     
-    // Mettre à jour les styles des boutons
+    // Update the button styles
     document.getElementById('filter-all-series')?.classList.remove('active');
     document.getElementById('filter-monitored')?.classList.remove('active');
     document.getElementById('filter-not-monitored')?.classList.remove('active');
@@ -352,8 +352,8 @@ function filterByMonitoredStatus(status) {
     filterSeries();
 }
 
-// Fiche de la série dans une fenêtre, sans quitter la page (Ctrl/clic milieu :
-// le lien ouvre la bibliothèque dans un nouvel onglet)
+// Series sheet in a window, without leaving the page (Ctrl/middle click:
+// the link opens the library in a new tab)
 function openSeriesSheet(event, seriesId) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return true;
     event.preventDefault();
@@ -361,7 +361,7 @@ function openSeriesSheet(event, seriesId) {
     return false;
 }
 
-// À la fermeture de la fiche, rafraîchir la liste (volumes, scan, one-shot…)
+// When the sheet closes, refresh the list (volumes, scan, one-shot…)
 const closeSeriesSheet = closeModal;
 closeModal = function () {
     closeSeriesSheet();
@@ -384,7 +384,7 @@ function displaySeriesGrid(series) {
     const grid = document.getElementById('monitor-series-list');
     
     if (series.length === 0) {
-        grid.innerHTML = '<p class="no-data">Aucune série trouvée</p>';
+        grid.innerHTML = '<p class="no-data">' + t('Aucune série trouvée') + '</p>';
         return;
     }
     
@@ -394,23 +394,23 @@ function displaySeriesGrid(series) {
         const missingCount = missingVols.length;
         const isMonitored = s.enabled !== 0; // 0 = non suivi, 1 = suivi
         const volumes = s.mangabaka_total_volumes
-            ? `${s.total_local} / ${s.mangabaka_total_volumes} volumes`
-            : `${s.total_local} volume(s)`;
+            ? t('{count} / {total} volumes', {count: s.total_local, total: s.mangabaka_total_volumes})
+            : t('{count} volume(s)', {count: s.total_local});
 
         return `
             <div class="monitor-row${isMonitored ? '' : ' off'}">
                 <div class="monitor-row-info">
                     <a class="series-title" href="/library/${Number(s.library_id)}?series=${Number(s.id)}"
-                       title="Ouvrir la fiche" onclick="return openSeriesSheet(event, ${Number(s.id)})">${escapeHtml(s.title)}</a>
+                       title="${t('Ouvrir la fiche')}" onclick="return openSeriesSheet(event, ${Number(s.id)})">${escapeHtml(s.title)}</a>
                     <div class="series-info">
                         ${volumes}
-                        ${missingCount > 0 ? ` · <span class="series-missing">${missingCount} manquant(s) : ${escapeHtml(missingVolsStr)}</span>` : ''}
+                        ${missingCount > 0 ? ` · <span class="series-missing">${t('{missingCount} manquant(s) : {missingVolsStr}', {missingCount, missingVolsStr: escapeHtml(missingVolsStr)})}</span>` : ''}
                     </div>
                 </div>
                 <button type="button" class="switch" role="switch" aria-checked="${isMonitored}"
-                        title="${isMonitored ? 'Arrêter la surveillance' : 'Surveiller cette série'}"
+                        title="${isMonitored ? t('Arrêter la surveillance') : t('Surveiller cette série')}"
                         onclick="configureSeriesMonitor(${s.id})">
-                    <span class="switch-label">${isMonitored ? 'Suivie' : 'Non suivie'}</span>
+                    <span class="switch-label">${isMonitored ? t('Suivie') : t('Non suivie')}</span>
                 </button>
             </div>
         `;
@@ -421,7 +421,7 @@ async function configureSeriesMonitor(seriesId) {
     const series = currentSeriesData.find(s => s.id === seriesId);
     if (!series) return;
 
-    // Bascule immédiate de l'interrupteur, annulée si l'enregistrement échoue
+    // Toggle the switch at once, undone if the save fails
     const previous = series.enabled;
     const newState = series.enabled === 0;
     setMonitorState(seriesId, newState ? 1 : 0);
@@ -438,18 +438,18 @@ async function configureSeriesMonitor(seriesId) {
         });
         const data = await response.json();
         if (!data.success) throw new Error(data.error || `HTTP ${response.status}`);
-        showMessage(`Surveillance ${newState ? 'activée' : 'désactivée'} pour ${series.title}`, 'success');
+        showMessage(newState ? t('Surveillance activée pour {title}', {title: series.title}) : t('Surveillance désactivée pour {title}', {title: series.title}), 'success');
         loadStats();
     } catch (error) {
         console.error('Erreur:', error);
         setMonitorState(seriesId, previous);
-        showMessage('Erreur de configuration : ' + error.message, 'error');
+        showMessage(t('Erreur de configuration :') + ' ' + error.message, 'error');
     }
 }
 
 function setMonitorState(seriesId, enabled) {
     monitorChoices.set(seriesId, enabled);
-    // La liste a pu être rechargée entre-temps : chercher la série à jour
+    // The list may have been reloaded meanwhile: look for the up-to-date series
     const series = currentSeriesData.find(s => s.id === seriesId);
     if (series) series.enabled = enabled;
     filterSeries();
@@ -462,7 +462,7 @@ async function searchVolume() {
     const volume = document.getElementById('search-volume').value;
     
     if (!title || !volume) {
-        showMessage('Veuillez remplir tous les champs', 'error');
+        showMessage(t('Veuillez remplir tous les champs'), 'error');
         return;
     }
     
@@ -470,11 +470,11 @@ async function searchVolume() {
         .map(el => el.value);
     
     if (sources.length === 0) {
-        showMessage('Sélectionnez au moins une source', 'error');
+        showMessage(t('Sélectionnez au moins une source'), 'error');
         return;
     }
     
-    showMessage('Recherche en cours...', 'info');
+    showMessage(t('Recherche en cours...'), 'info');
     
     try {
         const response = await fetch('/api/missing-monitor/search', {
@@ -492,13 +492,13 @@ async function searchVolume() {
         if (data.success) {
             currentSearchResults = data.results;
             displaySearchResults(data.results, data.query);
-            showMessage(`${data.results_count} résultat(s) trouvé(s)`, 'success');
+            showMessage(t('{results_count} résultat(s) trouvé(s)', {results_count: data.results_count}), 'success');
         } else {
-            showMessage('Erreur: ' + data.error, 'error');
+            showMessage(t('Erreur:') + ' ' + data.error, 'error');
         }
     } catch (error) {
         console.error('Erreur recherche:', error);
-        showMessage('Erreur de recherche', 'error');
+        showMessage(t('Erreur de recherche'), 'error');
     }
 }
 
@@ -510,7 +510,7 @@ function displaySearchResults(results, query) {
     if (!results || results.length === 0) {
         section.style.display = 'none';
         if (noResults) noResults.style.display = 'block';
-        showMessage('Aucun résultat trouvé', 'info');
+        showMessage(t('Aucun résultat trouvé'), 'info');
         return;
     }
     
@@ -519,14 +519,14 @@ function displaySearchResults(results, query) {
     
     displaySortedResults(results);
     
-    // Vérifier le statut aMule pour afficher/cacher les boutons
+    // Check the aMule status to show/hide the buttons
     checkEmuleStatus();
 }
 
 function displaySortedResults(results) {
     const container = document.getElementById('search-results');
     
-    // Grouper par source
+    // Group by source
     const grouped = {};
     results.forEach(result => {
         const source = result.source || 'autre';
@@ -536,24 +536,24 @@ function displaySortedResults(results) {
         grouped[source].push(result);
     });
     
-    // Ordre de priorité standard
+    // Standard priority order
     const sourceOrder = ['prowlarr'];
     
     let html = '';
     
-    // Afficher en ordre de priorité
+    // Show in priority order
     sourceOrder.forEach(source => {
         if (!grouped[source] || grouped[source].length === 0) return;
         
         const sourceResults = grouped[source];
-        html += `<div class="source-group"><div class="source-title">${escapeHtml(source)} · ${sourceResults.length} résultat(s)</div>`;
+        html += `<div class="source-group"><div class="source-title">${t('{source} · {count} résultat(s)', {source: escapeHtml(source), count: sourceResults.length})}</div>`;
 
         sourceResults.forEach(result => {
             const seeders = result.seeders ? `${result.seeders} seeders` : '';
             const size = result.size ? `${(result.size / 1073741824).toFixed(2)} Go` : '';
-            // Lien passé par un attribut data- : jamais interprété comme du code
+            // Link passed through a data- attribute: never interpreted as code
             const actionButtons = result.source === 'prowlarr' ? `
-                <a href="${safeUrl(result.link)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Torrent</a>
+                <a href="${safeUrl(result.link)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${t('Torrent')}</a>
                 <button class="btn btn-sm" data-link="${escapeHtml(result.link)}"
                         onclick="addTorrentToQbittorrent(this.dataset.link, this)">qBittorrent</button>
             ` : '';
@@ -574,7 +574,7 @@ function displaySortedResults(results) {
         html += '</div>';
     });
 
-    // Afficher les autres sources si elles existent
+    // Show the other sources if there are any
     Object.keys(grouped).forEach(source => {
         if (!sourceOrder.includes(source)) {
             html += `<div class="source-title">${escapeHtml(source)}</div>`;
@@ -609,11 +609,11 @@ async function confirmDownload() {
     const volume = document.getElementById('modal-volume').value;
     
     if (!link) {
-        showMessage('Veuillez fournir un lien', 'error');
+        showMessage(t('Veuillez fournir un lien'), 'error');
         return;
     }
     
-    showMessage('Envoi du téléchargement...', 'info');
+    showMessage(t('Envoi du téléchargement...'), 'info');
     
     try {
         const response = await fetch('/api/missing-monitor/download', {
@@ -629,15 +629,15 @@ async function confirmDownload() {
         const data = await response.json();
         
         if (data.success) {
-            showMessage(data.message || 'Téléchargement envoyé', 'success');
+            showMessage(data.message || t('Téléchargement envoyé'), 'success');
             closeDownloadModal();
             loadStats();
         } else {
-            showMessage('Erreur: ' + data.message, 'error');
+            showMessage(t('Erreur:') + ' ' + data.message, 'error');
         }
     } catch (error) {
         console.error('Erreur:', error);
-        showMessage('Erreur envoi téléchargement', 'error');
+        showMessage(t('Erreur envoi téléchargement'), 'error');
     }
 }
 
@@ -675,12 +675,12 @@ function displayHistory(history) {
     const container = document.getElementById('history-list');
     
     if (!history || history.length === 0) {
-        container.innerHTML = '<p class="no-data">Aucun historique disponible</p>';
+        container.innerHTML = '<p class="no-data">' + t('Aucun historique disponible') + '</p>';
         return;
     }
     
     container.innerHTML = history.map(item => {
-        const date = new Date(item.created_at).toLocaleDateString('fr-FR', {
+        const date = new Date(item.created_at).toLocaleDateString(uiLocale(), {
             year: 'numeric',
             month: 'long',
             day: 'numeric',
@@ -691,7 +691,7 @@ function displayHistory(history) {
         return `
             <div class="history-item ${item.success ? 'success' : 'error'}">
                 <div class="history-info">
-                    <div class="history-title">${escapeHtml(item.title)} — vol. ${escapeHtml(item.volume_number)}</div>
+                    <div class="history-title">${t('{title} — vol. {volume_number}', {title: escapeHtml(item.title), volume_number: escapeHtml(item.volume_number)})}</div>
                     <div class="history-meta">
                         ${escapeHtml(item.client)} • ${escapeHtml(item.message)}
                     </div>
@@ -709,7 +709,7 @@ async function loadConfig() {
         const response = await fetch('/api/missing-monitor/config');
         const config = await response.json();
         
-        // Vérifications de sécurité avant d'accéder aux éléments
+        // Safety checks before accessing the elements
         const configEnabled = document.getElementById('config-enabled');
         const configAutoCheck = document.getElementById('config-auto-check');
         const configInterval = document.getElementById('config-interval');
@@ -723,33 +723,33 @@ async function loadConfig() {
         const configNewAutoDownload = document.getElementById('config-new-auto-download');
         const configMangaBakaCheck = document.getElementById('config-mangabaka-check');
         
-        // Configuration générale
+        // General settings
         if (configEnabled) configEnabled.checked = config.enabled || false;
         if (configAutoCheck) configAutoCheck.checked = config.auto_check_enabled || false;
         if (configInterval) configInterval.value = config.auto_check_interval || 60;
-        if (configIntervalUnit) configIntervalUnit.value = config.auto_check_interval_unit || 'minutes';
+        if (configIntervalUnit) configIntervalUnit.value = config.auto_check_interval_unit || t('minutes');
         if (configClient) configClient.value = config.preferred_client || 'qbittorrent';
         
-        // Cocher les sources
+        // Check the sources
         (config.search_sources || ['prowlarr']).forEach(source => {
             const el = document.querySelector(`input[name="source"][value="${source}"]`);
             if (el) el.checked = true;
         });
 
-        // Configuration des volumes manquants
+        // Missing volume settings
         const missingVolumeConfig = config.monitor_missing_volumes || {};
         if (configMonitorMissing) configMonitorMissing.checked = missingVolumeConfig.enabled !== false;
         if (configMissingSearch) configMissingSearch.checked = missingVolumeConfig.search_enabled !== false;
         if (configMissingAutoDownload) configMissingAutoDownload.checked = missingVolumeConfig.auto_download_enabled || false;
 
-        // Configuration des nouveaux volumes
+        // New volume settings
         const newVolumeConfig = config.monitor_new_volumes || {};
         if (configMonitorNew) configMonitorNew.checked = newVolumeConfig.enabled || false;
         if (configNewSearch) configNewSearch.checked = newVolumeConfig.search_enabled !== false;
         if (configNewAutoDownload) configNewAutoDownload.checked = newVolumeConfig.auto_download_enabled || false;
         if (configMangaBakaCheck) configMangaBakaCheck.checked = newVolumeConfig.check_mangabaka_updates !== false;
 
-        // Mettre à jour l'affichage des sections
+        // Update the display of the sections
         updateAutoCheckUI();
         updateNewVolumesUI();
     } catch (error) {
@@ -795,7 +795,7 @@ async function saveConfig() {
             enabled: configEnabled?.checked || false,
             auto_check_enabled: configAutoCheck?.checked || false,
             auto_check_interval: parseInt(configInterval?.value) || 60,
-            auto_check_interval_unit: configIntervalUnit?.value || 'minutes',
+            auto_check_interval_unit: configIntervalUnit?.value || t('minutes'),
             search_sources: sources,
             preferred_client: configClient?.value || 'qbittorrent',
             monitor_missing_volumes: {
@@ -820,30 +820,30 @@ async function saveConfig() {
         const data = await response.json();
         
         if (data.success) {
-            showMessage('Configuration sauvegardée', 'success');
+            showMessage(t('Configuration sauvegardée'), 'success');
         } else {
-            showMessage('Erreur: ' + data.error, 'error');
+            showMessage(t('Erreur:') + ' ' + data.error, 'error');
         }
     } catch (error) {
         console.error('Erreur sauvegarde config:', error);
-        showMessage('Erreur sauvegarde configuration', 'error');
+        showMessage(t('Erreur sauvegarde configuration'), 'error');
     }
 }
 
 // ========== MANUAL CHECK ==========
 
 async function waitForBackgroundTask() {
-    // Suit la tâche de fond jusqu'à sa fin ; s'arrête si la session expire
+    // Follows the background task until it ends; stops if the session expires
     while (true) {
         await new Promise(resolve => setTimeout(resolve, 2000));
         let response;
         try {
             response = await fetch('/api/tasks/status');
         } catch (error) {
-            continue; // coupure réseau passagère
+            continue; // temporary network failure
         }
         if (response.status === 401) {
-            throw new Error('Session expirée, reconnectez-vous');
+            throw new Error(t('Session expirée, reconnectez-vous'));
         }
         if (!response.ok) continue;
         const state = await response.json();
@@ -852,45 +852,45 @@ async function waitForBackgroundTask() {
 }
 
 async function runManualCheck() {
-    showMessage('Vérification en cours...', 'info');
+    showMessage(t('Vérification en cours...'), 'info');
     
     try {
         const response = await fetch('/api/missing-monitor/run-check', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            // Envoi automatique : selon la configuration enregistrée
+            // Automatic sending: according to the saved settings
             body: JSON.stringify({ search_enabled: true })
         });
         
         const data = await response.json();
         if (!data.success) {
-            showMessage('Erreur: ' + data.error, 'error');
+            showMessage(t('Erreur:') + ' ' + data.error, 'error');
             return;
         }
         
         const state = await waitForBackgroundTask();
         if (state.error) {
-            showMessage('Erreur: ' + state.error, 'error');
+            showMessage(t('Erreur:') + ' ' + state.error, 'error');
             return;
         }
         const stats = state.result || {};
         const errors = (stats.errors || []).length;
         showMessage(
-            `Vérification terminée:\n` +
-            `• ${stats.total_series} séries analysées\n` +
-            `• ${stats.total_missing} volumes manquants trouvés\n` +
-            `• ${stats.searches_performed} recherches effectuées\n` +
-            `• ${stats.results_found} résultats trouvés\n` +
-            `• ${stats.downloads_sent || 0} envoi(s) au client de téléchargement` +
-            (stats.skipped_already_sent ? `\n• ${stats.skipped_already_sent} déjà envoyé(s) récemment` : '') +
-            (errors ? `\n• ⚠️ ${errors} erreur(s) de recherche` : ''),
+            t('Vérification terminée:') + '\n' +
+            '• ' + t('{total_series} séries analysées', {total_series: stats.total_series}) + '\n' +
+            '• ' + t('{total_missing} volumes manquants trouvés', {total_missing: stats.total_missing}) + '\n' +
+            '• ' + t('{searches_performed} recherches effectuées', {searches_performed: stats.searches_performed}) + '\n' +
+            '• ' + t('{results_found} résultats trouvés', {results_found: stats.results_found}) + '\n' +
+            '• ' + t('{downloads_sent} envoi(s) au client de téléchargement', {downloads_sent: stats.downloads_sent || 0}) +
+            (stats.skipped_already_sent ? '\n• ' + t('{skipped_already_sent} déjà envoyé(s) récemment', {skipped_already_sent: stats.skipped_already_sent}) : '') +
+            (errors ? '\n• ⚠️ ' + t('{errors} erreur(s) de recherche', {errors}) : ''),
             errors ? 'warning' : 'success'
         );
         loadStats();
         loadDownloadHistory();
     } catch (error) {
         console.error('Erreur vérification:', error);
-        showMessage('Erreur lors de la vérification: ' + error.message, 'error');
+        showMessage(t('Erreur lors de la vérification:') + ' ' + error.message, 'error');
     }
 }
 
@@ -911,7 +911,7 @@ function escapeHtml(text) {
 
 async function addToEmule(link, button) {
     const originalText = button.textContent;
-    button.textContent = 'Envoi…';
+    button.textContent = t('Envoi…');
     button.disabled = true;
 
     try {
@@ -924,24 +924,24 @@ async function addToEmule(link, button) {
         const data = await response.json();
         
         if (data.success) {
-            flashButton(button, 'Ajouté', true, originalText);
-            showMessage('Lien ajouté à aMule', 'success');
+            flashButton(button, t('Ajouté'), true, originalText);
+            showMessage(t('Lien ajouté à aMule'), 'success');
         } else {
-            throw new Error(data.error || 'Erreur inconnue');
+            throw new Error(data.error || t('Erreur inconnue'));
         }
     } catch (error) {
-        flashButton(button, 'Erreur', false, originalText);
-        showMessage('Erreur : ' + error.message, 'error');
+        flashButton(button, t('Erreur'), false, originalText);
+        showMessage(t('Erreur :') + ' ' + error.message, 'error');
     }
 }
 
 async function addTorrentToQbittorrent(torrentUrl, button) {
     const originalText = button.textContent;
-    button.textContent = 'Envoi…';
+    button.textContent = t('Envoi…');
     button.disabled = true;
 
     try {
-        // La catégorie par défaut est appliquée par le serveur
+        // The default category is applied by the server
         const payload = { torrent_url: torrentUrl };
         
         const response = await fetch('/api/qbittorrent/add', {
@@ -953,18 +953,18 @@ async function addTorrentToQbittorrent(torrentUrl, button) {
         const data = await response.json();
         
         if (data.success) {
-            flashButton(button, 'Ajouté', true, originalText);
-            showMessage('Torrent ajouté à qBittorrent', 'success');
+            flashButton(button, t('Ajouté'), true, originalText);
+            showMessage(t('Torrent ajouté à qBittorrent'), 'success');
         } else {
-            throw new Error(data.error || 'Erreur inconnue');
+            throw new Error(data.error || t('Erreur inconnue'));
         }
     } catch (error) {
-        flashButton(button, 'Erreur', false, originalText);
-        showMessage('Erreur : ' + error.message, 'error');
+        flashButton(button, t('Erreur'), false, originalText);
+        showMessage(t('Erreur :') + ' ' + error.message, 'error');
     }
 }
 
-// Retour visuel temporaire sur un bouton (succès / erreur)
+// Temporary visual feedback on a button (success / error)
 function flashButton(button, text, ok, originalText) {
     button.textContent = text;
     button.classList.add(ok ? 'btn-feedback-ok' : 'btn-feedback-error');
@@ -991,9 +991,9 @@ async function checkEmuleStatus() {
 
 // ========== UTILITIES ==========
 
-// Maj perodique des stats
+// Periodic stats update
 setInterval(() => {
-    // Refresh stats silencieusement toutes les minutes
+    // Refresh the stats silently every minute
     fetch('/api/missing-monitor/stats')
         .then(r => r.json())
         .then(data => {
@@ -1002,10 +1002,10 @@ setInterval(() => {
                 document.getElementById('missing-count').textContent = data.total_missing_volumes || 0;
             }
         })
-        .catch(() => {}); // Ignorer les erreurs silencieusement
+        .catch(() => {}); // Ignore errors silently
 }, 60000);
 
 function safeUrl(url) {
-    // N'autorise que les liens http(s)/magnet (jamais javascript:)
+    // Only allows http(s)/magnet links (never javascript:)
     return /^(https?:\/\/|magnet:)/i.test(url || '') ? escapeHtml(url) : '#';
 }

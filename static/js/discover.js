@@ -1,6 +1,6 @@
 /**
- * Page Découvrir : chercher une série sur MangaBaka, l'ajouter à une bibliothèque,
- * puis chercher ses volumes sur Prowlarr (affichage partagé avec search.js).
+ * Discover page: search a series on MangaBaka, add it to a library,
+ * then search its volumes on Prowlarr (display shared with search.js).
  */
 
 const currentState = {
@@ -30,13 +30,13 @@ function goToStep(n) {
 }
 
 // ============================================
-// Étape 1 : recherche sur MangaBaka
+// Step 1: search on MangaBaka
 // ============================================
 
 async function searchMangaBaka() {
     const seriesName = document.getElementById('seriesNameInput').value.trim();
     if (!seriesName) {
-        showError(1, 'Entrez un nom de série');
+        showError(1, t('Entrez un nom de série'));
         return;
     }
 
@@ -49,13 +49,13 @@ async function searchMangaBaka() {
         const data = await response.json();
 
         if (!data.success) {
-            showError(1, data.error || 'Erreur lors de la recherche');
+            showError(1, data.error || t('Erreur lors de la recherche'));
             return;
         }
 
         const results = data.results || [];
         if (results.length === 0) {
-            showError(1, 'Aucune série trouvée. Essayez d\'autres mots-clés.');
+            showError(1, t('Aucune série trouvée. Essayez d\'autres mots-clés.'));
             return;
         }
 
@@ -63,7 +63,7 @@ async function searchMangaBaka() {
         displayMangaBakaResults(results);
         showElement('mangabaka-results');
     } catch (error) {
-        showError(1, 'Erreur lors de la recherche : ' + error.message);
+        showError(1, t('Erreur lors de la recherche :') + ' ' + error.message);
     } finally {
         showLoading(1, false);
     }
@@ -82,7 +82,7 @@ function displayMangaBakaResults(results) {
         const meta = [];
         if (result.total_volumes) meta.push(`${result.total_volumes} vol.`);
         if (result.year_start) meta.push(`${result.year_start}${result.year_end ? '–' + result.year_end : ''}`);
-        if (result.status) meta.push(escapeHtml(result.status));
+        if (result.status) meta.push(escapeHtml(t(result.status)));
         if (result.type && result.type !== 'manga') meta.push(escapeHtml(result.type));
 
         return `
@@ -98,7 +98,7 @@ function displayMangaBakaResults(results) {
     }).join('');
 }
 
-// Un titre devient un nom de dossier : retirer les caractères interdits
+// A title becomes a folder name: remove the forbidden characters
 function toFolderName(title) {
     return (title || '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
 }
@@ -131,8 +131,8 @@ function displaySelectedSeries() {
             <div>
                 <p class="selected-title">${escapeHtml(series.title)}</p>
                 ${series.mangaka ? `<p class="discover-sub">${escapeHtml(series.mangaka)}</p>` : ''}
-                ${series.volumes ? `<p class="discover-sub">${series.volumes} volumes</p>` : ''}
-                ${series.url ? `<a href="${safeUrl(series.url)}" target="_blank" rel="noopener">Voir sur MangaBaka</a>` : ''}
+                ${series.volumes ? `<p class="discover-sub">${t('{volumes} volumes', {volumes: series.volumes})}</p>` : ''}
+                ${series.url ? `<a href="${safeUrl(series.url)}" target="_blank" rel="noopener">${t('Voir sur MangaBaka')}</a>` : ''}
             </div>
         </div>`;
 }
@@ -147,7 +147,7 @@ function resetToStep1() {
 }
 
 // ============================================
-// Étape 2 : choix de la bibliothèque
+// Step 2: choice of the library
 // ============================================
 
 async function loadLibraries() {
@@ -160,7 +160,7 @@ async function loadLibraries() {
         currentState.libraries = await response.json();
         displayLibraries(currentState.libraries);
     } catch (error) {
-        showError(2, 'Erreur lors du chargement des bibliothèques');
+        showError(2, t('Erreur lors du chargement des bibliothèques'));
     } finally {
         showLoading(2, false);
     }
@@ -170,7 +170,7 @@ function displayLibraries(libraries) {
     const list = document.getElementById('libraries-list');
 
     if (libraries.length === 0) {
-        list.innerHTML = '<p class="hint">Aucune bibliothèque. <a href="/">En créer une</a>.</p>';
+        list.innerHTML = '<p class="hint">' + t('Aucune bibliothèque.') + ' <a href="/">' + t('En créer une') + '</a>.</p>';
         return;
     }
 
@@ -181,7 +181,7 @@ function displayLibraries(libraries) {
                 <span class="library-name">${escapeHtml(lib.name)}</span>
                 <span class="library-path mono">${escapeHtml(lib.path)}</span>
             </span>
-            <span class="library-stats">${lib.series_count} séries · ${lib.volumes_count} vol.</span>
+            <span class="library-stats">${t('{series_count} séries · {volumes_count} vol.', {series_count: lib.series_count, volumes_count: lib.volumes_count})}</span>
         </button>`).join('');
 }
 
@@ -213,28 +213,28 @@ async function createSeriesDirectory() {
         hideElement('series-verification-loading');
 
         if (!data.success) {
-            showError(2, 'Impossible de créer la série : ' + (data.error || 'erreur inconnue'));
+            showError(2, t('Impossible de créer la série :') + ' ' + (data.error || t('erreur inconnue')));
             return;
         }
 
-        // Enregistrer les métadonnées MangaBaka de la série (en arrière-plan)
+        // Save the MangaBaka metadata of the series (in the background)
         enrichCreatedSeries(data.series_id);
 
         if (data.exists) {
-            let warning = 'Cette série existe déjà :\n';
-            if (data.series_exists_in_db) warning += '• elle est déjà dans la base de données\n';
-            if (data.directory_exists) warning += '• son dossier existe déjà sur le disque\n';
-            warning += '\nContinuer quand même ?';
+            let warning = t('Cette série existe déjà :') + '\n';
+            if (data.series_exists_in_db) warning += '• ' + t('elle est déjà dans la base de données') + '\n';
+            if (data.directory_exists) warning += '• ' + t('son dossier existe déjà sur le disque') + '\n';
+            warning += '\n' + t('Continuer quand même ?');
             if (!confirm(warning)) return;
         } else {
-            showMessage(`Dossier « ${seriesName} » créé`, 'success');
+            showMessage(t('Dossier « {seriesName} » créé', {seriesName}), 'success');
         }
 
         goToStep(3);
         displaySourceSelection();
     } catch (error) {
         hideElement('series-verification-loading');
-        showError(2, 'Impossible de créer la série : ' + error.message);
+        showError(2, t('Impossible de créer la série :') + ' ' + error.message);
     }
 }
 
@@ -258,7 +258,7 @@ function displaySourceSelection() {
         ${coverHtml(series.cover, 'summary-cover')}
         <div>
             <p class="selected-title">${escapeHtml(series.title)}</p>
-            <p class="discover-sub">Ajoutée à <strong>${escapeHtml(library.name)}</strong></p>
+            <p class="discover-sub">${t('Ajoutée à')} <strong>${escapeHtml(library.name)}</strong></p>
         </div>`;
 }
 
@@ -274,12 +274,12 @@ function resetToStep2() {
 }
 
 // ============================================
-// Étape 3 : recherche des volumes sur Prowlarr
+// Step 3: search the volumes on Prowlarr
 // ============================================
 
 async function searchSources() {
     if (!currentState.selectedSeries) {
-        showError(3, 'Aucune série choisie');
+        showError(3, t('Aucune série choisie'));
         return;
     }
 
@@ -291,15 +291,15 @@ async function searchSources() {
 
     try {
         let url = `/api/search/prowlarr?q=${encodeURIComponent(currentState.selectedSeries.title)}`;
-        if (volume) url += `&volume=${encodeURIComponent(volume)}`;
+        if (volume) url += '&volume=' + encodeURIComponent(volume);
 
         const response = await fetch(url);
         const data = await response.json();
-        if (!data.success) throw new Error(data.error || 'Prowlarr indisponible');
+        if (!data.success) throw new Error(data.error || t('Prowlarr indisponible'));
 
         const results = data.results || [];
         if (results.length === 0) {
-            showError(3, 'Aucun résultat sur Prowlarr');
+            showError(3, t('Aucun résultat sur Prowlarr'));
             return;
         }
 
@@ -307,7 +307,7 @@ async function searchSources() {
         document.getElementById('prowlarr-list').innerHTML = results.map(prowlarrResultHtml).join('');
         showElement('sources-results');
     } catch (error) {
-        showError(3, 'Erreur lors de la recherche : ' + error.message);
+        showError(3, t('Erreur lors de la recherche :') + ' ' + error.message);
     } finally {
         showLoading(3, false);
     }

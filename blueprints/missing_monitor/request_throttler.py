@@ -1,5 +1,5 @@
 """
-Gestionnaire de throttling pour limiter les requêtes aux sources externes (Prowlarr, etc.)
+Throttling manager limiting the requests to external sources (Prowlarr, etc.)
 """
 import time
 from typing import Any, Dict, List
@@ -8,29 +8,29 @@ import threading
 
 
 class RequestThrottler:
-    """Limite le nombre de requêtes vers les sources externes"""
+    """Limits the number of requests to external sources"""
     
     def __init__(self, requests_per_minute: int = 6):
         """
-        Initialise le throttler
-        
+        Initialises the throttler
+
         Args:
-            requests_per_minute: Nombre maximal de requêtes par minute
+            requests_per_minute: Maximum number of requests per minute
         """
         self.requests_per_minute = requests_per_minute
-        self.min_interval = 60.0 / requests_per_minute  # Délai minimum entre requêtes
-        self.last_request_time = {}  # Par source
-        self.request_queue = {}  # Requêtes en attente par source
+        self.min_interval = 60.0 / requests_per_minute  # Minimum delay between requests
+        self.last_request_time = {}  # Per source
+        self.request_queue = {}  # Pending requests per source
         self.lock = threading.Lock()
     
     def wait_if_needed(self, source: str):
-        """Attend si nécessaire avant d'effectuer une requête.
+        """Waits if needed before making a request.
 
-        Le créneau est réservé sous verrou, mais l'attente se fait HORS verrou :
-        un appel en attente ne bloque pas les autres sources.
+        The slot is reserved under the lock, but the wait happens OUTSIDE the lock:
+        a waiting call does not block the other sources.
 
         Args:
-            source: Nom de la source (prowlarr, etc.)
+            source: Name of the source (prowlarr, etc.)
         """
         with self.lock:
             now = time.time()
@@ -41,13 +41,13 @@ class RequestThrottler:
             time.sleep(wait_time)
 
     def can_request(self, source: str) -> bool:
-        """Vérifie si on peut faire une requête sans throttling
-        
+        """Checks whether a request can be made without throttling
+
         Args:
-            source: Nom de la source
-            
+            source: Name of the source
+
         Returns:
-            True si on peut faire une requête
+            True if a request can be made
         """
         with self.lock:
             current_time = time.time()
@@ -61,11 +61,11 @@ class RequestThrottler:
             return time_since_last >= self.min_interval
     
     def set_request_rate(self, source: str, requests_per_minute: int):
-        """Configure le taux de requêtes pour une source spécifique
-        
+        """Sets the request rate for a specific source
+
         Args:
-            source: Nom de la source
-            requests_per_minute: Taux pour cette source
+            source: Name of the source
+            requests_per_minute: Rate for this source
         """
         with self.lock:
             if source not in self.request_queue:
@@ -78,40 +78,40 @@ class RequestThrottler:
 
 
 class SearchResultCache:
-    """Cache simple pour les résultats de recherche"""
+    """Simple cache for the search results"""
     
     def __init__(self, cache_duration_minutes: int = 60):
         """
-        Initialise le cache
-        
+        Initialises the cache
+
         Args:
-            cache_duration_minutes: Durée de vie du cache en minutes
+            cache_duration_minutes: Lifetime of the cache in minutes
         """
         self.cache_duration = timedelta(minutes=cache_duration_minutes)
         self.cache = {}  # {cache_key: (results, timestamp)}
         self.lock = threading.Lock()
     
     def generate_key(self, source: str, title: str, volume_num: int) -> str:
-        """Génère une clé de cache
-        
+        """Generates a cache key
+
         Args:
-            source: Source de recherche
-            title: Titre du manga
-            volume_num: Numéro du volume
-            
+            source: Search source
+            title: Manga title
+            volume_num: Volume number
+
         Returns:
-            Clé de cache
+            Cache key
         """
         return f"{source}:{title.lower()}:vol{volume_num}"
     
     def get(self, key: str) -> Any:
-        """Récupère une valeur du cache
-        
+        """Gets a value from the cache
+
         Args:
-            key: Clé de cache
-            
+            key: Cache key
+
         Returns:
-            Résultats ou None si expiré/non trouvé
+            Results, or None if expired/not found
         """
         with self.lock:
             if key not in self.cache:
@@ -126,27 +126,27 @@ class SearchResultCache:
             return results
     
     def set(self, key: str, results: List[Dict]):
-        """Stocke une valeur dans le cache
-        
+        """Stores a value in the cache
+
         Args:
-            key: Clé de cache
-            results: Résultats à cacher
+            key: Cache key
+            results: Results to cache
         """
         with self.lock:
             now = datetime.now()
-            # Purger les entrées expirées pour que le cache ne grossisse pas sans fin
+            # Purge the expired entries so the cache does not grow forever
             expired = [k for k, (_, ts) in self.cache.items() if now - ts > self.cache_duration]
             for k in expired:
                 del self.cache[k]
             self.cache[key] = (results, now)
     
     def clear(self):
-        """Vide le cache"""
+        """Clears the cache"""
         with self.lock:
             self.cache.clear()
     
     def stats(self) -> Dict:
-        """Retourne des stats sur le cache"""
+        """Returns stats about the cache"""
         with self.lock:
             return {
                 'total_entries': len(self.cache),
@@ -157,26 +157,26 @@ class SearchResultCache:
 
 
 class SmartSearchOptimizer:
-    """Optimise les requêtes de recherche en regroupant les termes similaires"""
+    """Optimises the search queries by grouping similar terms"""
     
     @staticmethod
     def should_prioritize_source(series_count: int, total_volumes: int, preferred_sources: List[str]) -> List[str]:
-        """Détermine l'ordre optimal des sources selon la volumétrie
-        
+        """Decides the best order of the sources based on the volume of work
+
         Args:
-            series_count: Nombre de séries à surveiller
-            total_volumes: Nombre total de volumes manquants
-            preferred_sources: Sources préférées
-            
+            series_count: Number of series to monitor
+            total_volumes: Total number of missing volumes
+            preferred_sources: Preferred sources
+
         Returns:
-            Sources triées par priorité
+            Sources sorted by priority
         """
-        # Si peu de requêtes, on peut utiliser toutes les sources
+        # With few requests, every source can be used
         if total_volumes < 20:
             return preferred_sources
         
-        # Si beaucoup de requêtes, ne garder que les sources de téléchargement
-        # connues, et éviter les surcharges sur les services externes
+        # With many requests, keep only the known download sources
+        # and avoid overloading the external services
         priority = []
         
         # Prowlarr : rate-limited
@@ -187,18 +187,18 @@ class SmartSearchOptimizer:
     
     @staticmethod
     def batch_search_queries(series_list: List[Dict]) -> Dict[str, List[Dict]]:
-        """Regroupe les séries par rangées pour optimiser les requêtes
-        
+        """Groups the series in ranges to optimise the requests
+
         Args:
-            series_list: Liste des séries avec volumes manquants
-            
+            series_list: List of the series with missing volumes
+
         Returns:
-            Dict: {source: [requêtes optimisées]}
+            Dict: {source: [optimised queries]}
         """
         batches = {
             'series_with_few_volumes': [],  # 1-2 volumes
             'series_with_many_volumes': [],  # 3+ volumes
-            'series_missing_entire_range': []  # Bande manquante complète
+            'series_missing_entire_range': []  # Full missing range
         }
         
         for series in series_list:
@@ -209,7 +209,7 @@ class SmartSearchOptimizer:
             elif missing_count <= 2:
                 batches['series_with_few_volumes'].append(series)
             else:
-                # Vérifier si c'est une bande continue
+                # Check whether it is a continuous range
                 missing_vols = sorted(series['missing_volumes'])
                 is_continuous_range = (
                     missing_vols[-1] - missing_vols[0] + 1 == len(missing_vols)

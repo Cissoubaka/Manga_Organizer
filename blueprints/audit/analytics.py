@@ -7,6 +7,7 @@ import os
 from datetime import datetime, timedelta
 from collections import defaultdict, Counter
 from audit_log import read_audit_logs
+from i18n import _
 
 
 class ActivityAnalytics:
@@ -217,7 +218,7 @@ class AlertSystem:
                     'alert': True,
                     'type': 'failed_login_spike',
                     'severity': 'HIGH',
-                    'message': f'Multiple failed login attempts detected: {recent_failures}',
+                    'message': _('Multiple failed login attempts detected: {recent_failures}', recent_failures=recent_failures),
                     'count': recent_failures
                 }
             
@@ -247,7 +248,7 @@ class AlertSystem:
                     'alert': True,
                     'type': 'multiple_blocked_ips',
                     'severity': 'MEDIUM',
-                    'message': f'{blocked_count} IP addresses are currently blocked',
+                    'message': _('{blocked_count} IP addresses are currently blocked', blocked_count=blocked_count),
                     'count': blocked_count
                 }
             
@@ -288,7 +289,7 @@ class ReportGenerator:
             try:
                 date_to = datetime.fromisoformat(filters['date_to'])
                 if len(filters['date_to']) <= 10:
-                    # Date seule (AAAA-MM-JJ) : inclure toute la journée
+                    # Date only (YYYY-MM-DD): include the whole day
                     date_to += timedelta(days=1) - timedelta(microseconds=1)
                 filtered = [l for l in filtered
                            if datetime.fromisoformat(l.get('timestamp', '')) <= date_to]

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Script d'entrée pour l'application Manga Organizer en mode production
+Entry script for the Manga Organizer application in production mode
 Usage: python run.py
 """
 import os
 from dotenv import load_dotenv
 
-# Charger les variables d'environnement depuis .env (dans le répertoire de l'app)
+# Load the environment variables from .env (in the app folder)
 env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
 load_dotenv(env_path)
 
@@ -27,8 +27,8 @@ if __name__ == '__main__':
     print("=" * 60)
 
     try:
-        # Serveur WSGI de production, mono-processus multi-threads : compatible
-        # avec l'état en mémoire des tâches de fond (tasks.py) et des schedulers
+        # Production WSGI server, single process with several threads: compatible
+        # with the in-memory state of the background tasks (tasks.py) and schedulers
         from waitress import serve
         serve(app, host=host, port=port, threads=int(os.environ.get('THREADS', 8)))
     except ImportError:

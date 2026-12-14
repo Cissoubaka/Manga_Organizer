@@ -1,5 +1,5 @@
 """
-Routes pour la gestion des bibliothèques
+Routes for managing the libraries
 """
 from flask import render_template, request, jsonify, current_app
 from flask_login import login_required
@@ -18,18 +18,19 @@ import shutil
 import tasks
 from blueprints.mangabaka.client import NOT_FOUND_RETRY_DAYS
 import logging
+from i18n import _
 
 logger = logging.getLogger(__name__)
 
 
 def busy_response(error):
-    """Réponse 409 quand une autre tâche lourde est en cours"""
+    """409 response when another heavy task is running"""
     return jsonify({'success': False, 'busy': True, 'error': str(error),
                     'task': tasks.status()}), 409
 
 
 def get_db_connection():
-    """Retourne une connexion à la base de données"""
+    """Returns a database connection"""
     conn = database.connect(current_app.config['DATABASE'], timeout=120.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn
@@ -47,14 +48,14 @@ def mangabaka_page():
 @library_bp.route('/')
 @login_required
 def index():
-    """Page d'accueil - Liste des bibliothèques"""
+    """Home page - list of libraries"""
     return render_template('index.html')
 
 
 @library_bp.route('/library/<int:library_id>')
 @login_required
 def library_detail(library_id):
-    """Détails d'une bibliothèque"""
+    """Details of a library"""
     return render_template('library.html', library_id=library_id)
 
 
@@ -70,14 +71,14 @@ def import_page():
 @login_required
 @admin_required
 def transfer_page():
-    """Page de transfert de séries entre bibliothèques"""
+    """Page for transferring series between libraries"""
     return render_template('transfer.html')
 
 
 @library_bp.route('/missing-monitor')
 @login_required
 def missing_monitor_page():
-    """Page de surveillance des volumes manquants"""
+    """Missing volume monitoring page"""
     return render_template('missing-monitor.html')
 
 
@@ -87,10 +88,10 @@ def missing_monitor_page():
 @login_required
 @admin_required_for('POST')
 def libraries():
-    """Liste ou crée des bibliothèques"""
+    """Lists or creates libraries"""
     
     if request.method == 'GET':
-        # Lister toutes les bibliothèques
+        # List every library
         conn = get_db_connection()
         cursor = conn.cursor()
         
@@ -128,14 +129,14 @@ def libraries():
         return jsonify(libraries)
     
     else:  # POST
-        # Créer une nouvelle bibliothèque
+        # Create a new library
         data = request.get_json()
         name = data.get('name')
         path = data.get('path')
         description = data.get('description', '')
         
         if not name or not path:
-            return jsonify({'success': False, 'error': 'Nom et chemin requis'}), 400
+            return jsonify({'success': False, 'error': _('Nom et chemin requis')}), 400
         
         try:
             conn = get_db_connection()
@@ -153,7 +154,7 @@ def libraries():
             return jsonify({'success': True, 'id': library_id})
         
         except sqlite3.IntegrityError:
-            return jsonify({'success': False, 'error': 'Une bibliothèque avec ce nom existe déjà'}), 400
+            return jsonify({'success': False, 'error': _('Une bibliothèque avec ce nom existe déjà')}), 400
         except Exception as e:
             return jsonify({'success': False, 'error': str(e)}), 500
 
@@ -162,10 +163,10 @@ def libraries():
 @login_required
 @admin_required_for('DELETE')
 def library_operations(library_id):
-    """Récupère ou supprime une bibliothèque"""
+    """Gets or deletes a library"""
     
     if request.method == 'GET':
-        # Détails de la bibliothèque
+        # Library details
         conn = get_db_connection()
         cursor = conn.cursor()
         
@@ -174,9 +175,9 @@ def library_operations(library_id):
         
         if not library:
             conn.close()
-            return jsonify({'error': 'Bibliothèque non trouvée'}), 404
+            return jsonify({'error': _('Bibliothèque non trouvée')}), 404
         
-        # Récupérer les séries
+        # Get the series
         cursor.execute('''
             SELECT * FROM series WHERE library_id = ?
             ORDER BY title
@@ -213,7 +214,7 @@ def library_operations(library_id):
 
 
 def _scan_library_task(db_path, library_id, library_path):
-    """Tâche de fond : scan d'une bibliothèque (résultat lu via /api/tasks/status)"""
+    """Background task: scan of a library (result read through /api/tasks/status)"""
     scanner = LibraryScanner(db_path)
     return {'series_count': scanner.scan_directory(library_id, library_path)}
 
@@ -221,9 +222,9 @@ def _scan_library_task(db_path, library_id, library_path):
 @library_bp.route('/api/scan/<int:library_id>', methods=['POST'])
 @login_required
 def scan_library(library_id):
-    """Lance le scan d'une bibliothèque en tâche de fond (202).
+    """Starts the scan of a library as a background task (202).
 
-    Suivi et résultat ({'series_count': n}) via GET /api/tasks/status.
+    Progress and result ({'series_count': n}) through GET /api/tasks/status.
     """
     try:
         conn = get_db_connection()
@@ -231,7 +232,7 @@ def scan_library(library_id):
         conn.close()
 
         if not result:
-            return jsonify({'success': False, 'error': 'Bibliothèque non trouvée'}), 404
+            return jsonify({'success': False, 'error': _('Bibliothèque non trouvée')}), 404
 
         library_name = result['name']
         library_path = result['path']
@@ -239,10 +240,10 @@ def scan_library(library_id):
         if not os.path.isdir(library_path):
             return jsonify({
                 'success': False,
-                'error': f'Le dossier de la bibliothèque "{library_name}" n\'existe pas ou n\'est pas accessible.\nChemin: {library_path}'
+                'error': _('Le dossier de la bibliothèque "{library_name}" n\'existe pas ou n\'est pas accessible.\nChemin: {library_path}', library_name=library_name, library_path=library_path)
             }), 400
 
-        tasks.run_in_background('scan', f'Scan de la bibliothèque « {library_name} »',
+        tasks.run_in_background('scan', _('Scan de la bibliothèque « {library_name} »', library_name=library_name),
                                 _scan_library_task, current_app.config['DATABASE'],
                                 library_id, library_path,
                                 task_context={'library_id': library_id})
@@ -252,16 +253,16 @@ def scan_library(library_id):
         return busy_response(e)
     except Exception as e:
         logger.exception(f"Erreur lors du lancement du scan de la bibliothèque {library_id}: {e}")
-        return jsonify({'success': False, 'error': f'Erreur lors du scan: {e}'}), 500
+        return jsonify({'success': False, 'error': _('Erreur lors du scan: {error}', error=e)}), 500
 
 
 @library_bp.route('/api/scan/series/<int:series_id>', methods=['POST'])
 @login_required
 def scan_series(series_id):
-    """Scanne une seule série (met à jour ses volumes)"""
+    """Scans a single series (updates its volumes)"""
     
     try:
-        with tasks.exclusive('scan', f'Scan de la série #{series_id}'):
+        with tasks.exclusive('scan', _('Scan de la série #{series_id}', series_id=series_id)):
             scanner = LibraryScanner()
             volumes_count = scanner.scan_single_series(series_id)
 
@@ -274,25 +275,25 @@ def scan_series(series_id):
         logger.exception(f"Erreur lors du scan de la série {series_id}: {error_msg}")
         return jsonify({
             'success': False, 
-            'error': f'Erreur lors du scan: {error_msg}'
+            'error': _('Erreur lors du scan: {error_msg}', error_msg=error_msg)
         }), 500
 
 
 @library_bp.route('/api/library/<int:library_id>/enrich', methods=['POST'])
 @login_required
 def enrich_library(library_id):
-    """Enrichit toutes les séries sans infos MangaBaka d'une bibliothèque.
+    """Enriches every series of a library without MangaBaka info.
 
-    Les séries introuvables lors d'un passage de moins de NOT_FOUND_RETRY_DAYS
-    jours sont ignorées (inutile de les rechercher à chaque fois), sauf avec
-    le body {"retry_not_found": true}.
+    Series not found during a pass less than NOT_FOUND_RETRY_DAYS days old
+    are skipped (no point searching them every time), unless the
+    body is {"retry_not_found": true}.
     """
     try:
         retry_not_found = bool((request.get_json(silent=True) or {}).get('retry_not_found'))
         conn = get_db_connection()
         cursor = conn.cursor()
         
-        # Séries sans infos MangaBaka, en distinguant les introuvables récentes
+        # Series without MangaBaka info, telling apart the ones recently not found
         cursor.execute('''
             SELECT id, title,
                    mangabaka_not_found_at IS NOT NULL
@@ -310,17 +311,17 @@ def enrich_library(library_id):
         if not series_list:
             return jsonify({
                 'success': True,
-                'message': 'Aucune série à enrichir',
+                'message': _('Aucune série à enrichir'),
                 'enriched_count': 0,
                 'skipped_not_found': skipped,
             })
         
         from blueprints.mangabaka.client import enrich_many
 
-        # ~2 s par série (limite de l'API MangaBaka) : tâche de fond, suivie
-        # via GET /api/tasks/status, plutôt qu'une requête HTTP de plusieurs minutes
+        # ~2 s per series (MangaBaka API limit): background task, followed
+        # through GET /api/tasks/status, rather than an HTTP request lasting minutes
         tasks.run_in_background(
-            'enrich', f'Enrichissement MangaBaka ({len(series_list)} séries)',
+            'enrich', _('Enrichissement MangaBaka ({count} séries)', count=len(series_list)),
             enrich_many, current_app.config['DATABASE'],
             [(row['id'], row['title']) for row in series_list],
             task_context={'library_id': library_id}
@@ -331,7 +332,7 @@ def enrich_library(library_id):
             'started': True,
             'total': len(series_list),
             'skipped_not_found': skipped,
-            'message': f'Enrichissement lancé pour {len(series_list)} séries'
+            'message': _('Enrichissement lancé pour {count} séries', count=len(series_list))
         }), 202
 
     except tasks.TaskBusy as e:
@@ -341,14 +342,14 @@ def enrich_library(library_id):
         logger.exception(f"Erreur enrichissement bibliothèque {library_id}: {error_msg}")
         return jsonify({
             'success': False,
-            'error': f'Erreur lors de l\'enrichissement: {error_msg}'
+            'error': _("Erreur lors de l'enrichissement: {error_msg}", error_msg=error_msg)
         }), 500
 
 
 @library_bp.route('/api/series/<int:series_id>/volumes', methods=['GET'])
 @login_required
 def get_series_volumes(series_id):
-    """Récupère tous les volumes d'une série"""
+    """Gets every volume of a series"""
     
     conn = get_db_connection()
     cursor = conn.cursor()
@@ -374,7 +375,7 @@ def get_library_series(library_id):
         conn = database.connect(current_app.config['DATABASE'])
         cursor = conn.cursor()
 
-        # Récupérer toutes les séries avec les données MangaBaka
+        # Get every series with the MangaBaka data
         cursor.execute('''
             SELECT id, title, path, total_volumes, missing_volumes, has_parts, last_scanned,
                    mangabaka_status, mangabaka_total_volumes, mangabaka_url, mangabaka_cover_path,
@@ -400,7 +401,7 @@ def get_library_series(library_id):
                 'mangabaka_total_volumes': row[8],
                 'mangabaka_url': row[9],
                 'mangabaka_cover_path': row[10],
-                # Introuvable lors d'un enrichissement récent (non retentée en lot)
+                # Not found during a recent enrichment (not retried in batch)
                 'mangabaka_not_found': bool(row[11]),
             })
 
@@ -417,7 +418,7 @@ def get_series_details(series_id):
         conn = database.connect(current_app.config['DATABASE'])
         cursor = conn.cursor()
 
-        # Récupérer les infos de la série avec les données MangaBaka
+        # Get the series info with the MangaBaka data
         cursor.execute('''
             SELECT s.id, s.title, s.path, s.total_volumes, s.missing_volumes, s.has_parts,
                    l.id, l.name,
@@ -432,11 +433,11 @@ def get_series_details(series_id):
         series_row = cursor.fetchone()
 
         if not series_row:
-            return jsonify({'error': 'Série introuvable'}), 404
+            return jsonify({'error': _('Série introuvable')}), 404
 
         missing_volumes = json.loads(series_row[4]) if series_row[4] else []
 
-        # Récupérer tous les volumes
+        # Get every volume
         cursor.execute('''
             SELECT id, part_number, part_name, volume_number, filename, filepath,
                    author, year, resolution, file_size, page_count, format
@@ -464,8 +465,8 @@ def get_series_details(series_id):
 
         conn.close()
 
-        # Même liste que la Surveillance : trous + volumes annoncés par
-        # MangaBaka après le dernier volume possédé
+        # Same list as Monitoring: gaps + volumes announced by
+        # MangaBaka after the last owned volume
         from blueprints.missing_monitor.detector import volumes_to_search
         owned = [v['volume_number'] for v in volumes if v['volume_number']]
         missing_volumes = volumes_to_search(missing_volumes, max(owned, default=0),
@@ -504,32 +505,32 @@ def get_series_details(series_id):
 @library_bp.route('/api/series/<int:series_id>/toggle-oneshot', methods=['POST'])
 @login_required
 def toggle_series_oneshot(series_id):
-    """Bascule le statut one-shot d'une série"""
+    """Toggles the one-shot status of a series"""
     try:
         conn = database.connect(current_app.config['DATABASE'])
         cursor = conn.cursor()
 
-        # Récupérer le statut actuel
+        # Get the current status
         cursor.execute('SELECT is_oneshot FROM series WHERE id = ?', (series_id,))
         result = cursor.fetchone()
         
         if not result:
             conn.close()
-            return jsonify({'error': 'Série introuvable'}), 404
+            return jsonify({'error': _('Série introuvable')}), 404
 
         current_oneshot = result[0] or 0
-        new_oneshot = 1 - current_oneshot  # Basculer entre 0 et 1
+        new_oneshot = 1 - current_oneshot  # Toggle between 0 and 1
 
-        # Si on marque comme one-shot, vider les volumes manquants et les numéros de volume
+        # When marking as one-shot, clear the missing volumes and the volume numbers
         if new_oneshot == 1:
             cursor.execute(
                 'UPDATE series SET is_oneshot = ?, missing_volumes = ? WHERE id = ?', 
                 (new_oneshot, None, series_id)
             )
-            # Vider aussi les numéros de volume pour les volumes existants
+            # Also clear the volume numbers of the existing volumes
             cursor.execute('UPDATE volumes SET volume_number = NULL WHERE series_id = ?', (series_id,))
         else:
-            # Si on démarque le one-shot, juste mettre à jour le statut
+            # When unmarking the one-shot, just update the status
             cursor.execute('UPDATE series SET is_oneshot = ? WHERE id = ?', (new_oneshot, series_id))
         
         conn.commit()
@@ -538,7 +539,7 @@ def toggle_series_oneshot(series_id):
         return jsonify({
             'success': True,
             'is_oneshot': bool(new_oneshot),
-            'message': 'One-shot marqué' if new_oneshot else 'One-shot démarqué'
+            'message': _('One-shot marqué') if new_oneshot else _('One-shot démarqué')
         })
 
     except Exception as e:
@@ -547,12 +548,12 @@ def toggle_series_oneshot(series_id):
 @library_bp.route('/api/library/<int:library_id>/stats')
 @login_required
 def get_library_stats_route(library_id):
-    """Récupère les statistiques détaillées d'une bibliothèque"""
+    """Gets the detailed statistics of a library"""
     try:
         conn = database.connect(current_app.config['DATABASE'])
         cursor = conn.cursor()
 
-        # Nombre total de séries
+        # Total number of series
         cursor.execute('''
             SELECT COUNT(*) FROM series WHERE library_id = ?
         ''', (library_id,))
@@ -603,12 +604,12 @@ def get_library_stats_route(library_id):
 @login_required
 @admin_required
 def scan_import_directory():
-    """Scanne un répertoire pour trouver les fichiers à importer"""
+    """Scans a folder to find the files to import"""
     data = request.get_json(silent=True) or {}
     import_path = data.get('path', '')
 
     if not import_path or not os.path.isdir(import_path):
-        return jsonify({'error': 'Chemin invalide ou inexistant'}), 400
+        return jsonify({'error': _('Chemin invalide ou inexistant')}), 400
 
     try:
         files_found = importer.list_import_files(import_path)
@@ -623,9 +624,9 @@ def scan_import_directory():
 @login_required
 @admin_required
 def execute_import():
-    """Exécute l'import des fichiers (une seule tâche lourde à la fois)"""
+    """Runs the file import (one heavy task at a time)"""
     try:
-        with tasks.exclusive('import', 'Import de fichiers'):
+        with tasks.exclusive('import', _('Import de fichiers')):
             return _execute_import_unlocked()
     except tasks.TaskBusy as e:
         return busy_response(e)
@@ -634,18 +635,18 @@ def execute_import():
 @library_bp.route('/api/tasks/status', methods=['GET'])
 @login_required
 def task_status():
-    """État de la tâche lourde en cours (ou de la dernière terminée)"""
+    """State of the running heavy task (or of the last finished one)"""
     return jsonify(tasks.status())
 
 
 def _execute_import_unlocked():
-    """Exécute l'import des fichiers vers leurs destinations"""
+    """Imports the files to their destinations"""
     data = request.get_json(silent=True) or {}
     files_to_import = data.get('files') or []
     import_base_path = data.get('import_path', '')
 
     if not isinstance(files_to_import, list) or not files_to_import:
-        return jsonify({'error': 'Aucun fichier à importer'}), 400
+        return jsonify({'error': _('Aucun fichier à importer')}), 400
 
     try:
         stats = importer.run_import(files_to_import, import_base_path, 'manual_import')
@@ -659,13 +660,13 @@ def _execute_import_unlocked():
     return jsonify({'success': True, **stats})
 
 
-# ========== ROUTES DE TRANSFERT DE SÉRIES ==========
+# ========== SERIES TRANSFER ROUTES ==========
 
 @library_bp.route('/api/transfer/series/<int:library_id>', methods=['GET'])
 @login_required
 @admin_required
 def get_transfer_series(library_id):
-    """Récupère les séries d'une bibliothèque pour le transfert"""
+    """Gets the series of a library for the transfer"""
     conn = get_db_connection()
     cursor = conn.cursor()
     
@@ -674,7 +675,7 @@ def get_transfer_series(library_id):
     
     if not library:
         conn.close()
-        return jsonify({'error': 'Bibliothèque non trouvée'}), 404
+        return jsonify({'error': _('Bibliothèque non trouvée')}), 404
     
     cursor.execute('''
         SELECT 
@@ -692,7 +693,7 @@ def get_transfer_series(library_id):
     
     series_list = []
     for row in cursor.fetchall():
-        # Parsage des tags (JSON array stocké en texte)
+        # Parse the tags (JSON array stored as text)
         tags = []
         if row['tags']:
             try:
@@ -700,7 +701,7 @@ def get_transfer_series(library_id):
             except (json.JSONDecodeError, TypeError):
                 tags = []
         
-        # Parsage du missing_volumes (JSON array)
+        # Parse missing_volumes (JSON array)
         missing_volumes = []
         if row['missing_volumes']:
             try:
@@ -731,17 +732,17 @@ def get_transfer_series(library_id):
 @login_required
 @admin_required
 def move_series():
-    """Transfère une série d'une bibliothèque à une autre (fichiers + BD)"""
+    """Transfers a series from one library to another (files + database)"""
     data = request.get_json(silent=True) or {}
     try:
         series_id = int(data.get('series_id'))
         from_library_id = int(data.get('from_library_id'))
         to_library_id = int(data.get('to_library_id'))
     except (TypeError, ValueError):
-        return jsonify({'error': 'Paramètres manquants ou invalides'}), 400
+        return jsonify({'error': _('Paramètres manquants ou invalides')}), 400
 
     if from_library_id == to_library_id:
-        return jsonify({'error': 'Les bibliothèques doivent être différentes'}), 400
+        return jsonify({'error': _('Les bibliothèques doivent être différentes')}), 400
 
     conn = get_db_connection()
     try:
@@ -749,32 +750,32 @@ def move_series():
         cursor.execute('SELECT id, library_id, title, path FROM series WHERE id = ?', (series_id,))
         series = cursor.fetchone()
         if not series:
-            return jsonify({'error': 'Série non trouvée'}), 404
+            return jsonify({'error': _('Série non trouvée')}), 404
         if series['library_id'] != from_library_id:
-            return jsonify({'error': "La série n'appartient pas à cette bibliothèque"}), 400
+            return jsonify({'error': _("La série n'appartient pas à cette bibliothèque")}), 400
 
         cursor.execute('SELECT id, path FROM libraries WHERE id IN (?, ?)', (from_library_id, to_library_id))
         libraries = {lib['id']: lib['path'] for lib in cursor.fetchall()}
         if len(libraries) != 2:
-            return jsonify({'error': "Une ou plusieurs bibliothèques n'existent pas"}), 404
+            return jsonify({'error': _("Une ou plusieurs bibliothèques n'existent pas")}), 404
 
         from_lib_path = libraries[from_library_id]
         to_lib_path = libraries[to_library_id]
         if not is_safe_component(series['title']):
-            return jsonify({'error': 'Nom de série invalide'}), 400
+            return jsonify({'error': _('Nom de série invalide')}), 400
 
         old_series_path = series['path'] or os.path.join(from_lib_path, series['title'])
         old_series_path = os.path.normpath(old_series_path)
         new_series_path = os.path.normpath(os.path.join(to_lib_path, series['title']))
 
         if not is_within(old_series_path, from_lib_path) or old_series_path == os.path.normpath(from_lib_path):
-            return jsonify({'error': "Le dossier de la série n'est pas dans sa bibliothèque"}), 400
+            return jsonify({'error': _("Le dossier de la série n'est pas dans sa bibliothèque")}), 400
         if not os.path.isdir(old_series_path):
-            return jsonify({'error': f"Le dossier de la série n'existe pas: {old_series_path}"}), 400
+            return jsonify({'error': _("Le dossier de la série n'existe pas: {old_series_path}", old_series_path=old_series_path)}), 400
         if not os.path.isdir(to_lib_path):
-            return jsonify({'error': f"Le dossier de la bibliothèque destination n'existe pas: {to_lib_path}"}), 400
+            return jsonify({'error': _("Le dossier de la bibliothèque destination n'existe pas: {to_lib_path}", to_lib_path=to_lib_path)}), 400
         if os.path.exists(new_series_path):
-            return jsonify({'error': 'Une série avec ce nom existe déjà dans la destination'}), 400
+            return jsonify({'error': _('Une série avec ce nom existe déjà dans la destination')}), 400
 
         shutil.move(old_series_path, new_series_path)
         try:
@@ -790,14 +791,14 @@ def move_series():
                                    (new_volume_path, volume['id']))
             conn.commit()
         except Exception:
-            # La base n'a pas suivi : remettre les fichiers où la base les attend
+            # The database did not follow: put the files back where the database expects them
             conn.rollback()
             shutil.move(new_series_path, old_series_path)
             raise
 
         return jsonify({
             'success': True,
-            'message': f'Série transférée avec succès vers la bibliothèque {to_library_id}',
+            'message': _('Série transférée avec succès vers la bibliothèque {to_library_id}', to_library_id=to_library_id),
             'new_path': new_series_path
         })
 
@@ -805,7 +806,7 @@ def move_series():
         logger.exception(f"Erreur transfert série: {e}")
         import traceback
         traceback.print_exc()
-        return jsonify({'error': f'Erreur lors du transfert : {e}'}), 500
+        return jsonify({'error': _('Erreur lors du transfert : {error}', error=e)}), 500
     finally:
         conn.close()
 
@@ -813,19 +814,19 @@ def move_series():
 @library_bp.route('/api/series/<int:series_id>/tags', methods=['GET', 'PUT'])
 @login_required
 def manage_series_tags(series_id):
-    """Récupère ou met à jour les tags d'une série"""
+    """Gets or updates the tags of a series"""
     
     conn = get_db_connection()
     cursor = conn.cursor()
     
     if request.method == 'GET':
-        # Récupérer les tags
+        # Get the tags
         cursor.execute('SELECT tags FROM series WHERE id = ?', (series_id,))
         result = cursor.fetchone()
         conn.close()
         
         if not result:
-            return jsonify({'error': 'Série non trouvée'}), 404
+            return jsonify({'error': _('Série non trouvée')}), 404
         
         tags = []
         if result['tags']:
@@ -837,19 +838,19 @@ def manage_series_tags(series_id):
         return jsonify({'tags': tags})
     
     elif request.method == 'PUT':
-        # Mettre à jour les tags
+        # Update the tags
         data = request.get_json()
         tags = data.get('tags', [])
         
-        # Valider que c'est une liste de strings
+        # Check that it is a list of strings
         if not isinstance(tags, list):
             conn.close()
-            return jsonify({'error': 'Les tags doivent être une liste'}), 400
+            return jsonify({'error': _('Les tags doivent être une liste')}), 400
         
         tags_list = [str(tag).strip() for tag in tags if tag]
         
         try:
-            # Mettre à jour les tags comme JSON
+            # Update the tags as JSON
             cursor.execute(
                 'UPDATE series SET tags = ? WHERE id = ?',
                 (json.dumps(tags_list), series_id)
@@ -861,7 +862,7 @@ def manage_series_tags(series_id):
             return jsonify({
                 'success': True,
                 'tags': tags_list,
-                'message': 'Tags mis à jour avec succès'
+                'message': _('Tags mis à jour avec succès')
             })
         
         except Exception as e:
@@ -869,7 +870,7 @@ def manage_series_tags(series_id):
             return jsonify({'error': str(e)}), 500
 
 def _allowed_cleanup_roots():
-    """Répertoires où le nettoyage est permis : import configuré et bibliothèques"""
+    """Folders where cleanup is allowed: configured import folder and libraries"""
     roots = []
     import_path = load_library_import_config().get('import_path')
     if import_path:
@@ -886,16 +887,15 @@ def _allowed_cleanup_roots():
 @login_required
 @admin_required
 def cleanup_import_directory():
-    """Nettoie les répertoires vides du répertoire d'import"""
+    """Cleans the empty folders of the import folder"""
     data = request.get_json(silent=True) or {}
     import_path = data.get('path', '')
 
     if not import_path or not os.path.isdir(import_path):
-        return jsonify({'error': 'Chemin invalide ou inexistant'}), 400
+        return jsonify({'error': _('Chemin invalide ou inexistant')}), 400
 
     if not any(is_within(import_path, root) for root in _allowed_cleanup_roots()):
-        return jsonify({'error': "Nettoyage limité au répertoire d'import configuré "
-                                 "et aux bibliothèques"}), 403
+        return jsonify({'error': _("Nettoyage limité au répertoire d'import configuré et aux bibliothèques")}), 403
 
     try:
         cleaned_count = importer.cleanup_empty_directories(import_path)
@@ -909,11 +909,11 @@ def cleanup_import_directory():
 # ========== RENOMMAGE DE FICHIERS ==========
 
 def _rename_plan(series_id, pattern):
-    """(série, plan) pour le renommage, ou (None, (réponse d'erreur, code))"""
+    """(series, plan) for renaming, or (None, (error response, code))"""
     from rename_handler import RenamePattern, build_rename_plan
 
     if not pattern or not pattern.strip():
-        return None, ({'error': 'Pattern vide'}, 400)
+        return None, ({'error': _('Pattern vide')}, 400)
     is_valid, error = RenamePattern(pattern).validate()
     if not is_valid:
         return None, ({'error': error}, 400)
@@ -922,7 +922,7 @@ def _rename_plan(series_id, pattern):
     try:
         series = conn.execute('SELECT id, title, path FROM series WHERE id = ?', (series_id,)).fetchone()
         if not series:
-            return None, ({'error': 'Série introuvable'}, 404)
+            return None, ({'error': _('Série introuvable')}, 404)
         rows = conn.execute('''
             SELECT filename, filepath, volume_number, part_number
             FROM volumes WHERE series_id = ?
@@ -932,7 +932,7 @@ def _rename_plan(series_id, pattern):
         conn.close()
 
     series_path = os.path.normpath(series['path']) if series['path'] else None
-    # Seuls les fichiers directement dans le dossier de la série sont renommables
+    # Only files directly in the series folder can be renamed
     volumes = [{
         'filename': row['filename'],
         'volume_number': row['volume_number'],
@@ -943,14 +943,14 @@ def _rename_plan(series_id, pattern):
         and os.path.dirname(os.path.normpath(row['filepath'] or '')) == series_path]
 
     if not volumes:
-        return None, ({'error': 'Aucun volume trouvé'}, 404)
+        return None, ({'error': _('Aucun volume trouvé')}, 404)
     return series, build_rename_plan(pattern, volumes)
 
 
 @library_bp.route('/api/series/<int:series_id>/rename/preview', methods=['POST'])
 @login_required
 def preview_rename(series_id):
-    """Génère un aperçu du renommage avant de l'effectuer"""
+    """Generates a preview of the renaming before applying it"""
     data = request.get_json(silent=True) or {}
     try:
         series, plan = _rename_plan(series_id, data.get('pattern', ''))
@@ -974,7 +974,7 @@ def preview_rename(series_id):
 @login_required
 @admin_required
 def execute_rename(series_id):
-    """Effectue le renommage : exactement le plan montré par l'aperçu"""
+    """Applies the renaming: exactly the plan shown by the preview"""
     from rename_handler import FileRenamer
 
     data = request.get_json(silent=True) or {}
@@ -984,14 +984,14 @@ def execute_rename(series_id):
             body, code = plan
             return jsonify(body), code
 
-        # Le client peut restreindre la liste (noms d'origine), jamais l'élargir
+        # The client can narrow the list (original names), never widen it
         requested = data.get('files')
         if isinstance(requested, list) and requested:
             wanted = {str(name) for name in requested}
             plan = [item for item in plan if item['old_name'] in wanted]
 
         if not series['path'] or not os.path.isdir(series['path']):
-            return jsonify({'error': f"Le dossier de la série n'existe pas: {series['path']}"}), 400
+            return jsonify({'error': _("Le dossier de la série n'existe pas: {path}", path=series['path'])}), 400
 
         results = FileRenamer.execute_plan(series['path'], plan)
     except Exception as e:
@@ -999,7 +999,7 @@ def execute_rename(series_id):
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
-    # Remettre la base en accord avec les nouveaux noms
+    # Bring the database back in line with the new names
     try:
         LibraryScanner().scan_single_series(series_id)
     except Exception as e:
@@ -1012,19 +1012,19 @@ def execute_rename(series_id):
 @login_required
 @admin_required
 def create_series_directory(library_id):
-    """Crée un répertoire pour une nouvelle série dans une bibliothèque"""
+    """Creates a folder for a new series in a library"""
     try:
         data = request.get_json()
         series_name = data.get('series_name', '').strip()
         
         if not series_name:
-            return jsonify({'error': 'Le nom de la série est requis'}), 400
+            return jsonify({'error': _('Le nom de la série est requis')}), 400
         
-        # 🔐 Le nom devient un nom de dossier : interdire les séparateurs de chemin
+        # 🔐 The name becomes a folder name: forbid path separators
         if '/' in series_name or '\\' in series_name or series_name in ('.', '..'):
-            return jsonify({'error': 'Le nom de la série ne peut pas contenir / ou \\'}), 400
+            return jsonify({'error': _('Le nom de la série ne peut pas contenir / ou \\')}), 400
         
-        # Récupérer les infos de la bibliothèque
+        # Get the library info
         conn = get_db_connection()
         cursor = conn.cursor()
         
@@ -1033,30 +1033,30 @@ def create_series_directory(library_id):
         
         if not library:
             conn.close()
-            return jsonify({'error': 'Bibliothèque non trouvée'}), 404
+            return jsonify({'error': _('Bibliothèque non trouvée')}), 404
         
         library_path = library['path']
         
-        # Vérifier si la série existe déjà dans la base de données
+        # Check whether the series already exists in the database
         cursor.execute('''
             SELECT id FROM series WHERE library_id = ? AND title = ?
         ''', (library_id, series_name))
         existing_series = cursor.fetchone()
         series_exists_in_db = existing_series is not None
         
-        # Construire le chemin du répertoire de la série
+        # Build the series folder path
         series_path = os.path.join(library_path, series_name)
         
-        # Vérifier si le répertoire existe déjà
+        # Check whether the folder already exists
         directory_exists = os.path.exists(series_path)
         
-        # Si TOUT existe déjà, retourner sans rien faire
+        # If EVERYTHING already exists, return without doing anything
         if series_exists_in_db and directory_exists:
             conn.close()
             return jsonify({
                 'success': True,
                 'path': series_path,
-                'message': 'La série existe déjà',
+                'message': _('La série existe déjà'),
                 'series_id': existing_series['id'],
                 'series_exists_in_db': True,
                 'directory_exists': True,
@@ -1064,11 +1064,11 @@ def create_series_directory(library_id):
             })
         
         try:
-            # Créer le répertoire s'il n'existe pas
+            # Create the folder if it does not exist
             if not directory_exists:
                 os.makedirs(series_path, exist_ok=True)
             
-            # Ajouter la série à la base de données si elle n'existe pas
+            # Add the series to the database if it does not exist
             if not series_exists_in_db:
                 cursor.execute('''
                     INSERT INTO series (library_id, title, path, total_volumes, missing_volumes, has_parts)
@@ -1084,7 +1084,7 @@ def create_series_directory(library_id):
             return jsonify({
                 'success': True,
                 'path': series_path,
-                'message': f'Répertoire créé et série ajoutée : {series_path}',
+                'message': _('Répertoire créé et série ajoutée : {series_path}', series_path=series_path),
                 'series_id': series_id,
                 'series_exists_in_db': series_exists_in_db,
                 'directory_exists': directory_exists,
@@ -1094,12 +1094,12 @@ def create_series_directory(library_id):
         except PermissionError:
             conn.close()
             return jsonify({
-                'error': f'Permission refusée pour créer le répertoire : {series_path}'
+                'error': _('Permission refusée pour créer le répertoire : {series_path}', series_path=series_path)
             }), 403
         
         except OSError as e:
             conn.close()
-            return jsonify({'error': f'Erreur lors de la création du répertoire : {str(e)}'}), 500
+            return jsonify({'error': _('Erreur lors de la création du répertoire : {error}', error=str(e))}), 500
     
     except Exception as e:
         import traceback
@@ -1110,7 +1110,7 @@ def create_series_directory(library_id):
 # ========== FONCTIONS D'IMPORT AUTOMATIQUE ==========
 
 def load_library_import_config():
-    """Charge la configuration d'import automatique (valeurs par défaut complétées)"""
+    """Loads the automatic import settings (missing defaults filled in)"""
     config = current_app.config['LIBRARY_IMPORT_CONFIG'].copy()
     config_file = current_app.config['LIBRARY_IMPORT_CONFIG_FILE']
     if os.path.exists(config_file):
@@ -1125,7 +1125,7 @@ def load_library_import_config():
 
 
 def save_library_import_config(config):
-    """Sauvegarde la configuration d'import automatique (écriture atomique)"""
+    """Saves the automatic import settings (atomic write)"""
     try:
         atomic_write_json(current_app.config['LIBRARY_IMPORT_CONFIG_FILE'], config, indent=4)
         return True
@@ -1135,20 +1135,20 @@ def save_library_import_config(config):
 
 
 def can_auto_assign(parsed, config):
-    """Détermine si un fichier peut être auto-assigné
-    
+    """Tells whether a file can be assigned automatically
+
     Args:
-        parsed: Dictionnaire de données parsées du nom de fichier
-        config: Configuration d'import
-        
+        parsed: Data parsed from the file name
+        config: Import settings
+
     Returns:
-        True si le fichier peut être auto-assigné, False sinon
+        True if the file can be assigned automatically, False otherwise
     """
     if not config.get('auto_assign_enabled', True):
         return False
     
-    # Vérifier que les informations minimales sont disponibles
-    # On doit avoir au moins le titre du manga et le numéro de volume
+    # Check that the minimal information is available
+    # We need at least the manga title and the volume number
     if not parsed.get('title') or parsed.get('volume') is None:
         return False
     
@@ -1156,14 +1156,14 @@ def can_auto_assign(parsed, config):
 
 
 def find_auto_assign_destination(parsed, config):
-    """Trouve la destination automatique pour un fichier
-    
+    """Finds the automatic destination of a file
+
     Args:
-        parsed: Dictionnaire de données parsées du nom de fichier
-        config: Configuration d'import
-        
+        parsed: Data parsed from the file name
+        config: Import settings
+
     Returns:
-        Dictionnaire avec destination ou None
+        Dictionary with the destination, or None
     """
     try:
         conn = get_db_connection()
@@ -1171,8 +1171,8 @@ def find_auto_assign_destination(parsed, config):
         
         title = parsed.get('title', '').strip()
         
-        # Rechercher une série existante avec un titre similaire
-        # Faire une recherche case-insensitive et avec tolérance
+        # Look for an existing series with a similar title
+        # Case-insensitive search, with some tolerance
         cursor.execute('''
             SELECT s.id, s.library_id, l.path, s.title
             FROM series s
@@ -1194,7 +1194,7 @@ def find_auto_assign_destination(parsed, config):
                 'is_new_series': False
             }
         
-        # Pas de série existante encontrée, et création auto désactivée
+        # No existing series found, and automatic creation disabled
         return None
         
     except Exception as e:
@@ -1203,7 +1203,7 @@ def find_auto_assign_destination(parsed, config):
 
 
 def execute_auto_import(files_to_import, import_base_path):
-    """Exécute l'import automatique des fichiers.
+    """Runs the automatic import of the files.
 
     Returns:
         Tuple (success: bool, stats: dict)
@@ -1224,7 +1224,7 @@ def execute_auto_import(files_to_import, import_base_path):
 @login_required
 @admin_required
 def import_config():
-    """Récupère ou met à jour la configuration d'import automatique"""
+    """Gets or updates the automatic import settings"""
     from .scheduler import library_import_scheduler
     from blueprints.missing_monitor.scheduler import make_trigger
 
@@ -1240,7 +1240,7 @@ def import_config():
     if 'import_path' in data:
         import_path = str(data['import_path'] or '').strip()
         if import_path and not os.path.isdir(import_path):
-            return jsonify({'error': f"Répertoire d'import inexistant : {import_path}"}), 400
+            return jsonify({'error': _("Répertoire d'import inexistant : {import_path}", import_path=import_path)}), 400
         config['import_path'] = import_path
     if 'auto_import_interval' in data:
         config['auto_import_interval'] = data['auto_import_interval']
@@ -1254,10 +1254,10 @@ def import_config():
     config['auto_import_interval'] = int(config['auto_import_interval'])
 
     if config['auto_import_enabled'] and not config.get('import_path'):
-        return jsonify({'error': "Indiquez un répertoire d'import pour activer l'import automatique"}), 400
+        return jsonify({'error': _("Indiquez un répertoire d'import pour activer l'import automatique")}), 400
 
     if not save_library_import_config(config):
-        return jsonify({'error': 'Erreur lors de la sauvegarde'}), 500
+        return jsonify({'error': _('Erreur lors de la sauvegarde')}), 500
 
     if config['auto_import_enabled']:
         library_import_scheduler.add_job(config['auto_import_interval'], config['auto_import_interval_unit'])
@@ -1273,7 +1273,7 @@ def import_config():
 @login_required
 @admin_required
 def import_history():
-    """Récupère l'historique des imports"""
+    """Gets the import history"""
     try:
         from .import_history import get_import_history
         
@@ -1289,14 +1289,14 @@ def import_history():
 @login_required
 @admin_required
 def import_operation_details(operation_id):
-    """Récupère les détails d'une opération d'import"""
+    """Gets the details of an import operation"""
     try:
         from .import_history import get_operation_details
         
         details = get_operation_details(operation_id)
         
         if not details:
-            return jsonify({'error': 'Opération non trouvée'}), 404
+            return jsonify({'error': _('Opération non trouvée')}), 404
         
         return jsonify({'success': True, 'details': details})
     except Exception as e:
@@ -1307,10 +1307,10 @@ def import_operation_details(operation_id):
 @login_required
 @admin_required
 def undo_import_operation(operation_id):
-    """Annule une opération d'import (les fichiers retournent à leur place d'origine)"""
+    """Undoes an import operation (the files go back to their original location)"""
     from .import_history import undo_import_operation as do_undo
     try:
-        with tasks.exclusive('import', "Annulation d'import"):
+        with tasks.exclusive('import', _("Annulation d'import")):
             success, message, errors = do_undo(operation_id)
     except tasks.TaskBusy as e:
         return busy_response(e)

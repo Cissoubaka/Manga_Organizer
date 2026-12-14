@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 
-{% block title %}Journal d'audit · Export{% endblock %}
-{% block page_title %}Journal d'audit{% endblock %}
-{% block subtitle %}Filtrer les événements et les exporter en CSV, JSON ou PDF{% endblock %}
+{% block title %}{{ _("Journal d'audit · Export") }}{% endblock %}
+{% block page_title %}{{ _("Journal d'audit") }}{% endblock %}
+{% block subtitle %}{{ _('Filtrer les événements et les exporter en CSV, JSON ou PDF') }}{% endblock %}
 
 {% block styles %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/audit.css') }}">
@@ -14,43 +14,43 @@
 
 <div class="export-layout">
     <section class="card export-filters">
-        <h3>Filtres</h3>
+        <h3>{{ _('Filtres') }}</h3>
         <div class="form-row">
             <div class="form-group">
-                <label for="date-from">Du</label>
+                <label for="date-from">{{ _('Du') }}</label>
                 <input type="date" id="date-from">
             </div>
             <div class="form-group">
-                <label for="date-to">Au</label>
+                <label for="date-to">{{ _('Au') }}</label>
                 <input type="date" id="date-to">
             </div>
         </div>
         <div class="form-group">
-            <label for="user-filter">Utilisateur</label>
-            <select id="user-filter"><option value="">Tous</option></select>
+            <label for="user-filter">{{ _('Utilisateur') }}</label>
+            <select id="user-filter"><option value="">{{ _('Tous') }}</option></select>
         </div>
         <div class="form-group">
-            <label for="action-filter">Action</label>
-            <select id="action-filter"><option value="">Toutes</option></select>
+            <label for="action-filter">{{ _('Action') }}</label>
+            <select id="action-filter"><option value="">{{ _('Toutes') }}</option></select>
         </div>
         <div class="form-row">
             <div class="form-group">
-                <label for="ip-filter">Adresse IP</label>
-                <select id="ip-filter"><option value="">Toutes</option></select>
+                <label for="ip-filter">{{ _('Adresse IP') }}</label>
+                <select id="ip-filter"><option value="">{{ _('Toutes') }}</option></select>
             </div>
             <div class="form-group">
-                <label for="level-filter">Niveau</label>
+                <label for="level-filter">{{ _('Niveau') }}</label>
                 <select id="level-filter">
-                    <option value="">Tous</option>
-                    <option value="INFO">INFO</option>
-                    <option value="WARNING">WARNING</option>
-                    <option value="ERROR">ERROR</option>
+                    <option value="">{{ _('Tous') }}</option>
+                    <option value="INFO">{{ _('INFO') }}</option>
+                    <option value="WARNING">{{ _('WARNING') }}</option>
+                    <option value="ERROR">{{ _('ERROR') }}</option>
                 </select>
             </div>
         </div>
 
         <div class="form-group">
-            <label>Format</label>
+            <label>{{ _('Format') }}</label>
             <div class="segmented format-choice">
                 <label><input type="radio" name="format" value="csv" checked><span>CSV</span></label>
                 <label><input type="radio" name="format" value="json"><span>JSON</span></label>
@@ -59,42 +59,42 @@
         </div>
 
         <div class="form-actions">
-            <button onclick="previewData()" class="btn btn-secondary">Aperçu</button>
-            <button onclick="downloadReport()" class="btn btn-primary">Télécharger</button>
+            <button onclick="previewData()" class="btn btn-secondary">{{ _('Aperçu') }}</button>
+            <button onclick="downloadReport()" class="btn btn-primary">{{ _('Télécharger') }}</button>
         </div>
-        <div id="loading-spinner" class="loading hidden"><div class="spinner"></div>Traitement…</div>
+        <div id="loading-spinner" class="loading hidden"><div class="spinner"></div>{{ _('Traitement…') }}</div>
     </section>
 
     <div class="export-main">
         <div class="stats export-stats">
             <div class="stat-card">
                 <div class="stat-value" id="stat-records">0</div>
-                <div class="stat-label">Enregistrements</div>
+                <div class="stat-label">{{ _('Enregistrements') }}</div>
             </div>
             <div class="stat-card">
                 <div class="stat-value" id="stat-users">0</div>
-                <div class="stat-label">Utilisateurs</div>
+                <div class="stat-label">{{ _('Utilisateurs') }}</div>
             </div>
             <div class="stat-card">
                 <div class="stat-value" id="stat-ips">0</div>
-                <div class="stat-label">Adresses IP</div>
+                <div class="stat-label">{{ _('Adresses IP') }}</div>
             </div>
             <div class="stat-card">
                 <div class="stat-value" id="stat-duration">–</div>
-                <div class="stat-label">Période couverte</div>
+                <div class="stat-label">{{ _('Période couverte') }}</div>
             </div>
         </div>
 
         <section id="preview-section" class="hidden">
             <div class="section-heading">
-                <h2>Aperçu</h2>
-                <span class="hint"><strong id="preview-count">0</strong> premiers sur <strong id="record-count">0</strong></span>
-                <button onclick="closePreview()" class="btn btn-ghost btn-sm">Fermer</button>
+                <h2>{{ _('Aperçu') }}</h2>
+                <span class="hint">{{ _('{shown} premiers sur {total}', shown='<strong id="preview-count">0</strong>', total='<strong id="record-count">0</strong>')|safe }}</span>
+                <button onclick="closePreview()" class="btn btn-ghost btn-sm">{{ _('Fermer') }}</button>
             </div>
             <div class="card card-flush preview-scroll">
                 <table id="preview-table" class="table">
                     <thead>
-                        <tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>IP</th><th>Niveau</th></tr>
+                        <tr><th>{{ _('Date') }}</th><th>{{ _('Utilisateur') }}</th><th>{{ _('Action') }}</th><th>IP</th><th>{{ _('Niveau') }}</th></tr>
                     </thead>
                     <tbody id="preview-body"></tbody>
                 </table>
@@ -102,10 +102,10 @@
         </section>
 
         <section>
-            <div class="section-heading"><h2>Exports récents</h2></div>
+            <div class="section-heading"><h2>{{ _('Exports récents') }}</h2></div>
             <div class="card">
                 <div class="downloads-list" id="downloads-list">
-                    <p class="hint">Aucun export récent</p>
+                    <p class="hint">{{ _('Aucun export récent') }}</p>
                 </div>
             </div>
         </section>

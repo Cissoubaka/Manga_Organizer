@@ -105,7 +105,7 @@ function addEventToFeed(activity) {
     rerenderFeed();
     updateLiveStats();
     
-    // Notifier seulement les événements arrivés après le premier chargement
+    // Only notify the events that arrived after the first load
     if (state.initialized) showNotification(activity);
 }
 
@@ -116,21 +116,21 @@ function rerenderFeed() {
     const feedContainer = document.getElementById('live-feed');
 
     if (state.feed.length === 0) {
-        feedContainer.innerHTML = '<div class="no-data">En attente d\'événements…</div>';
+        feedContainer.innerHTML = '<div class="no-data">' + t('En attente d\'événements…') + '</div>';
         return;
     }
 
     const displayFeed = state.feed.slice(0, CONFIG.MAX_FEED_ITEMS);
 
     feedContainer.innerHTML = displayFeed.map(activity => {
-        const timestamp = new Date(activity.timestamp).toLocaleTimeString('fr-FR');
+        const timestamp = new Date(activity.timestamp).toLocaleTimeString(uiLocale());
         const level = activity.level || 'INFO';
 
         return `
             <div class="feed-item level-${escapeHtml(level.toLowerCase())}">
                 <span class="feed-time mono">${timestamp}</span>
-                <span class="feed-action">${escapeHtml(activity.action || 'Inconnu')}</span>
-                <span class="feed-user">${escapeHtml(activity.username || 'système')}</span>
+                <span class="feed-action">${escapeHtml(activity.action ? t(activity.action) : t('Inconnu'))}</span>
+                <span class="feed-user">${escapeHtml(activity.username || t('système'))}</span>
                 <span class="feed-ip mono">${escapeHtml(activity.ip_address || '–')}</span>
                 ${levelBadge(level)}
             </div>`;
@@ -161,7 +161,7 @@ function updateLiveStats() {
         .sort((a, b) => b[1] - a[1])
         .slice(0, 5);
     
-    userStatsContainer.innerHTML = topUsers.length ? '' : '<p class="hint">Aucune donnée</p>';
+    userStatsContainer.innerHTML = topUsers.length ? '' : '<p class="hint">' + t('Aucune donnée') + '</p>';
     userStatsContainer.innerHTML += topUsers.map(([user, count]) => `
         <div class="stat-item">
             <span>${escapeHtml(user)}</span>
@@ -175,7 +175,7 @@ function updateLiveStats() {
         .sort((a, b) => b[1] - a[1])
         .slice(0, 5);
     
-    actionStatsContainer.innerHTML = topActions.length ? '' : '<p class="hint">Aucune donnée</p>';
+    actionStatsContainer.innerHTML = topActions.length ? '' : '<p class="hint">' + t('Aucune donnée') + '</p>';
     actionStatsContainer.innerHTML += topActions.map(([action, count]) => `
         <div class="stat-item">
             <span>${escapeHtml(action)}</span>
@@ -238,7 +238,7 @@ function loadInitialAlerts() {
 function showNotification(activity) {
     const level = activity.level || 'INFO';
     const type = level === 'ERROR' ? 'error' : level === 'WARNING' ? 'warning' : 'info';
-    showMessage(activity.action || 'Nouvel événement', type);
+    showMessage(activity.action ? t(activity.action) : t('Nouvel événement'), type);
 }
 
 /**
@@ -247,14 +247,14 @@ function showNotification(activity) {
 function toggleAutoScroll() {
     CONFIG.AUTO_SCROLL = !CONFIG.AUTO_SCROLL;
     document.getElementById('auto-scroll-btn').textContent = 
-        CONFIG.AUTO_SCROLL ? 'Défilement auto : activé' : 'Défilement auto : désactivé';
+        CONFIG.AUTO_SCROLL ? t('Défilement auto : activé') : t('Défilement auto : désactivé');
 }
 
 /**
  * Clear live feed
  */
 function clearFeed() {
-    if (confirm('Vider le flux ?')) {
+    if (confirm(t('Vider le flux ?'))) {
         state.feed = [];
         state.eventCount = 0;
         state.loginCount = 0;
@@ -271,7 +271,7 @@ function clearFeed() {
 function pauseMonitoring() {
     CONFIG.PAUSED = !CONFIG.PAUSED;
     const btn = document.getElementById('pause-btn');
-    btn.textContent = CONFIG.PAUSED ? 'Reprendre' : 'Pause';
+    btn.textContent = CONFIG.PAUSED ? t('Reprendre') : t('Pause');
 }
 
 /**
@@ -282,11 +282,11 @@ function updateConnectionStatus(connected) {
     if (connected) {
         status.classList.remove('disconnected');
         status.classList.add('connected');
-        status.textContent = 'En direct';
+        status.textContent = t('En direct');
     } else {
         status.classList.add('disconnected');
         status.classList.remove('connected');
-        status.textContent = 'Hors ligne';
+        status.textContent = t('Hors ligne');
     }
 }
 
@@ -296,10 +296,10 @@ function updateConnectionStatus(connected) {
 function simplifyAction(action) {
     if (!action) return 'Unknown';
     
-    if (action.includes('connexion')) return 'Tentative connexion';
-    if (action.includes('déconnexion')) return 'Déconnexion';
-    if (action.includes('Utilisateur')) return 'Gestion utilisateur';
-    if (action.includes('mot de passe')) return 'Changement mot de passe';
+    if (action.includes('connexion')) return t('Tentative connexion');
+    if (action.includes('déconnexion')) return t('Déconnexion');
+    if (action.includes('Utilisateur')) return t('Gestion utilisateur');
+    if (action.includes('mot de passe')) return t('Changement mot de passe');
     
     return action.substring(0, 30);
 }

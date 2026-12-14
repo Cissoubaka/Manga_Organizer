@@ -3,7 +3,7 @@ name: Tests
 on:
   push:
   pull_request:
-  workflow_call:  # réutilisé avant la publication de l'image Docker
+  workflow_call:  # reused before publishing the Docker image
 
 jobs:
   tests:
@@ -13,7 +13,7 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.13'  # version de l'image Docker (Debian trixie)
+          python-version: '3.13'  # version of the Docker image (Debian trixie)
           cache: pip
           cache-dependency-path: requirements*.txt
 

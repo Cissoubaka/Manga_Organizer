@@ -1,18 +1,18 @@
 /* ==========================================================================
-   Surveillance des volumes manquants
+   Missing volume monitoring
    ========================================================================== */
 
 .tab-pane { display: none; animation: pane-in 0.2s ease; }
 .tab-pane.active { display: block; }
 @keyframes pane-in { from { opacity: 0; transform: translateY(4px); } }
 
-/* ----- Bibliothèques surveillées ----- */
+/* ----- Monitored libraries ----- */
 .libraries-selection {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     gap: 10px;
 }
-/* library.css est aussi chargé (fiche des séries) : redéfinir ce qu'il change */
+/* library.css is loaded too (series sheet): redefine what it changes */
 .library-card {
     display: flex;
     flex-direction: row;
@@ -30,7 +30,7 @@
 .library-name { font-size: inherit; font-weight: 600; color: inherit; }
 .library-info { font-size: 0.8rem; color: var(--text-faint); }
 
-/* ----- Séries ----- */
+/* ----- Series ----- */
 .monitor-list {
     background: var(--surface);
     border: 1px solid var(--border);

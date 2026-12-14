@@ -1,5 +1,5 @@
 /**
- * Gestion du transfert de séries entre bibliothèques
+ * Transfer of series between libraries
  */
 
 let leftLibraryId = null;
@@ -12,13 +12,13 @@ let rightBadgeFilter = 'all';
 let leftSeriesData = [];
 let rightSeriesData = [];
 
-// Initialisation au chargement de la page
+// Initialisation when the page loads
 document.addEventListener('DOMContentLoaded', () => {
     loadLibraries();
 });
 
 /**
- * Charge la liste des bibliothèques disponibles
+ * Loads the list of available libraries
  */
 async function loadLibraries() {
     try {
@@ -28,26 +28,26 @@ async function loadLibraries() {
         const leftSelect = document.getElementById('left-library-select');
         const rightSelect = document.getElementById('right-library-select');
 
-        // Remplir les sélecteurs
+        // Fill the selectors
         libraries.forEach(lib => {
             const option1 = document.createElement('option');
             option1.value = lib.id;
-            option1.textContent = `${lib.name} (${lib.series_count || 0} séries)`;
+            option1.textContent = t('{name} ({series_count} séries)', {name: lib.name, series_count: lib.series_count || 0});
             leftSelect.appendChild(option1);
 
             const option2 = document.createElement('option');
             option2.value = lib.id;
-            option2.textContent = `${lib.name} (${lib.series_count || 0} séries)`;
+            option2.textContent = t('{name} ({series_count} séries)', {name: lib.name, series_count: lib.series_count || 0});
             rightSelect.appendChild(option2);
         });
     } catch (error) {
         console.error('Erreur lors du chargement des bibliothèques:', error);
-        showNotification('Erreur lors du chargement des bibliothèques', 'error');
+        showNotification(t('Erreur lors du chargement des bibliothèques'), 'error');
     }
 }
 
 /**
- * Charge les séries de la bibliothèque gauche
+ * Loads the series of the left library
  */
 async function loadLeftLibrary() {
     const select = document.getElementById('left-library-select');
@@ -67,7 +67,7 @@ async function loadLeftLibrary() {
 }
 
 /**
- * Charge les séries de la bibliothèque droite
+ * Loads the series of the right library
  */
 async function loadRightLibrary() {
     const select = document.getElementById('right-library-select');
@@ -87,16 +87,16 @@ async function loadRightLibrary() {
 }
 
 /**
- * Charge les séries d'une bibliothèque donnée
+ * Loads the series of a given library
  */
 async function loadLibrarySeries(libraryId, side) {
     try {
         const response = await fetch(`/api/transfer/series/${libraryId}`);
         const data = await response.json();
 
-        // Ajouter la propriété isComplete à chaque série
+        // Add the isComplete property to each series
         data.series.forEach(series => {
-            // Gérer missing_volumes qui peut être un array ou un JSON string
+            // Handle missing_volumes, which can be an array or a JSON string
             let missingVolumes = [];
             if (series.missing_volumes) {
                 if (Array.isArray(series.missing_volumes)) {
@@ -112,7 +112,7 @@ async function loadLibrarySeries(libraryId, side) {
             series.missing_volumes = missingVolumes;
             series.isComplete = !series.missing_volumes || series.missing_volumes.length === 0;
             
-            // Assurer que tags est un array
+            // Make sure tags is an array
             if (!series.tags) {
                 series.tags = [];
             } else if (typeof series.tags === 'string') {
@@ -124,23 +124,23 @@ async function loadLibrarySeries(libraryId, side) {
             }
         });
 
-        // Stocker les données brutes
+        // Store the raw data
         if (side === 'left') {
             leftSeriesData = data.series;
         } else {
             rightSeriesData = data.series;
         }
 
-        // Afficher les séries filtrées
+        // Show the filtered series
         displayFilteredSeries(side);
     } catch (error) {
         console.error(`Erreur lors du chargement des séries du côté ${side}:`, error);
-        showNotification('Erreur lors du chargement des séries', 'error');
+        showNotification(t('Erreur lors du chargement des séries'), 'error');
     }
 }
 
 /**
- * Calcule le badge d'une série (même logique que dans library.js)
+ * Computes the badge of a series (same logic as in library.js)
  */
 function calculateSeriesBadge(series) {
     const colors = {
@@ -161,33 +161,33 @@ function calculateSeriesBadge(series) {
     const volumesMatch = hasMangaBakaInfo && series.total_volumes === series.mangabaka_total_volumes;
     const volumesDontMatch = hasMangaBakaInfo && series.total_volumes !== series.mangabaka_total_volumes;
     
-    // Logique des badges - IMPORTANT: Checker "Manquant" AVANT "Finie" pour donner la priorité aux volumes manquants
-    // 2. "Manquant" : série terminée sur MangaBaka ET volumes manquants
+    // Badge logic - IMPORTANT: check "Missing" BEFORE "Finished" to give priority to missing volumes
+    // 2. "Missing": series finished on MangaBaka AND missing volumes
     if (isMangaBakaComplete && hasMissingVolumes) {
         return 'missing';
     }
     
-    // 1. "Finie" : volumes locaux = volumes MangaBaka ET série terminée sur MangaBaka ET pas de manquants
+    // 1. "Finished": local volumes = MangaBaka volumes AND series finished on MangaBaka AND nothing missing
     if (volumesMatch && isMangaBakaComplete && !hasMissingVolumes) {
         return 'complete';
     }
     
-    // 3. "Incomplet" : volumes manquants ET série pas terminée sur MangaBaka
+    // 3. "Incomplete": missing volumes AND series not finished on MangaBaka
     if (hasMissingVolumes && !isMangaBakaComplete) {
         return 'incomplete';
     }
     
-    // 4. "En cours" : (volumes ne correspondent pas) OU (série en cours sur MangaBaka)
+    // 4. "Ongoing": (volumes do not match) OR (series ongoing on MangaBaka)
     if (volumesDontMatch || isMangaBakaOngoing) {
         return 'ongoing';
     }
     
-    // Pas de badge si pas d'info MangaBaka
+    // No badge without MangaBaka info
     return 'none';
 }
 
 /**
- * Affiche les séries filtrées pour un panneau donné
+ * Shows the filtered series of a given panel
  */
 function displayFilteredSeries(side) {
     const seriesData = side === 'left' ? leftSeriesData : rightSeriesData;
@@ -196,22 +196,22 @@ function displayFilteredSeries(side) {
     const container = document.getElementById(containerId);
 
     if (seriesData.length === 0) {
-        container.innerHTML = '<p class="placeholder">Aucune série dans cette bibliothèque</p>';
+        container.innerHTML = '<p class="placeholder">' + t('Aucune série dans cette bibliothèque') + '</p>';
         return;
     }
 
-    // Appliquer le filtre de badge
+    // Apply the badge filter
     let filteredSeries = seriesData;
     if (currentBadgeFilter !== 'all') {
         filteredSeries = filteredSeries.filter(s => calculateSeriesBadge(s) === currentBadgeFilter);
     }
 
     if (filteredSeries.length === 0) {
-        container.innerHTML = '<p class="placeholder">Aucune série avec ce statut</p>';
+        container.innerHTML = '<p class="placeholder">' + t('Aucune série avec ce statut') + '</p>';
         return;
     }
 
-    // Créer la liste des séries
+    // Build the series list
     const list = document.createElement('ul');
     list.className = 'series-list';
 
@@ -237,20 +237,20 @@ function displayFilteredSeries(side) {
         details.className = 'series-details';
         const volumes = series.total_volumes || '?';
         const missingList = Array.isArray(series.missing_volumes) ? series.missing_volumes : [];
-        const missing = missingList.length ? ` · manquants : ${missingList.join(', ')}` : '';
-        details.textContent = `${volumes} volume${volumes > 1 ? 's' : ''}${missing}`;
+        const missing = missingList.length ? ' · ' + t('manquants : {missingList}', {missingList: missingList.join(', ')}) : '';
+        details.textContent = (volumes > 1 ? t('{count} volumes', {count: volumes}) : t('{count} volume', {count: volumes})) + missing;
 
         info.appendChild(title);
         info.appendChild(details);
 
-        // Ajouter le badge
+        // Add the badge
         const badgeType = calculateSeriesBadge(series);
         if (badgeType !== 'none') {
             const badgeTexts = {
-                complete: 'Finie',
-                ongoing: 'En cours',
-                incomplete: 'Incomplet',
-                missing: 'Manquant'
+                complete: t('Finie'),
+                ongoing: t('En cours'),
+                incomplete: t('Incomplet'),
+                missing: t('Manquant')
             };
             const badge = document.createElement('span');
             badge.className = `status-badge status-${badgeType}`;
@@ -258,7 +258,7 @@ function displayFilteredSeries(side) {
             title.appendChild(badge);
         }
 
-        // Ajouter les tags s'ils existent
+        // Add the tags if any
         if (series.tags && series.tags.length > 0) {
             const tagsDiv = document.createElement('div');
             tagsDiv.className = 'series-tags';
@@ -268,7 +268,7 @@ function displayFilteredSeries(side) {
                 tagBadge.className = 'tag-badge';
                 tagBadge.textContent = tag;
                 
-                // Ajouter une classe basée sur le tag pour les couleurs
+                // Add a class based on the tag for the colours
                 const tagClass = tag.toLowerCase().replace(/\s+/g, '-') + '-tag';
                 tagBadge.classList.add(tagClass);
                 
@@ -278,7 +278,7 @@ function displayFilteredSeries(side) {
             info.appendChild(tagsDiv);
         }
 
-        // Toute la ligne est cliquable
+        // The whole row is clickable
         item.addEventListener('click', (e) => {
             if (e.target === checkbox) return;
             checkbox.checked = !checkbox.checked;
@@ -296,7 +296,7 @@ function displayFilteredSeries(side) {
 }
 
 /**
- * Gère la sélection/déselection d'une série
+ * Handles selecting/deselecting a series
  */
 function handleSeriesSelection(seriesId, side, isSelected) {
     const selectedSet = side === 'left' ? leftSelectedSeries : rightSelectedSeries;
@@ -316,7 +316,7 @@ function handleSeriesSelection(seriesId, side, isSelected) {
 }
 
 /**
- * Met à jour le compteur de séries sélectionnées
+ * Updates the counter of selected series
  */
 function updateSelectionCount(side) {
     const selectedSet = side === 'left' ? leftSelectedSeries : rightSelectedSeries;
@@ -325,7 +325,7 @@ function updateSelectionCount(side) {
 }
 
 /**
- * Met à jour l'état des boutons de transfert
+ * Updates the state of the transfer buttons
  */
 function updateMoveButtons() {
     const rightBtn = document.getElementById('move-right-btn');
@@ -336,7 +336,7 @@ function updateMoveButtons() {
 }
 
 /**
- * Déplace les séries sélectionnées de gauche à droite
+ * Moves the selected series from left to right
  */
 async function moveSelectedRight() {
     if (leftSelectedSeries.size === 0 || !rightLibraryId) return;
@@ -346,7 +346,7 @@ async function moveSelectedRight() {
 }
 
 /**
- * Déplace les séries sélectionnées de droite à gauche
+ * Moves the selected series from right to left
  */
 async function moveSelectedLeft() {
     if (rightSelectedSeries.size === 0 || !leftLibraryId) return;
@@ -356,7 +356,7 @@ async function moveSelectedLeft() {
 }
 
 /**
- * Effectue le transfert d'une ou plusieurs séries
+ * Transfers one or more series
  */
 async function transferSeries(seriesIds, fromLibraryId, toLibraryId, fromSide, toSide) {
     try {
@@ -381,7 +381,7 @@ async function transferSeries(seriesIds, fromLibraryId, toLibraryId, fromSide, t
                     successCount++;
                     transferCount++;
                     
-                    // Retirer l'élément de l'affichage
+                    // Remove the element from the display
                     const itemId = `${fromSide}-series-${seriesId}`;
                     const item = document.getElementById(itemId);
                     if (item) {
@@ -389,7 +389,7 @@ async function transferSeries(seriesIds, fromLibraryId, toLibraryId, fromSide, t
                         setTimeout(() => item.remove(), 300);
                     }
                     
-                    // Mettre à jour les sélections
+                    // Update the selections
                     if (fromSide === 'left') {
                         leftSelectedSeries.delete(seriesId);
                     } else {
@@ -406,10 +406,10 @@ async function transferSeries(seriesIds, fromLibraryId, toLibraryId, fromSide, t
             }
         }
 
-        // Afficher le résultat
+        // Show the result
         if (successCount > 0) {
             showNotification(
-                `${successCount} série(s) transférée(s) avec succès!`,
+                t('{successCount} série(s) transférée(s) avec succès!', {successCount}),
                 'success'
             );
             updateCompletionStat();
@@ -417,16 +417,16 @@ async function transferSeries(seriesIds, fromLibraryId, toLibraryId, fromSide, t
 
         if (failureCount > 0) {
             showNotification(
-                `${failureCount} série(s) n'ont pas pu être transférée(s)`,
+                t('{failureCount} série(s) n\'ont pas pu être transférée(s)', {failureCount}),
                 'error'
             );
         }
 
-        // Mettre à jour l'affichage
+        // Update the display
         updateSelectionCount(fromSide);
         updateMoveButtons();
 
-        // Recharger les deux bibliothèques pour synchroniser
+        // Reload both libraries to synchronise
         if (leftLibraryId) {
             await loadLibrarySeries(leftLibraryId, 'left');
         }
@@ -435,22 +435,22 @@ async function transferSeries(seriesIds, fromLibraryId, toLibraryId, fromSide, t
         }
     } catch (error) {
         console.error('Erreur lors du transfert:', error);
-        showNotification('Erreur lors du transfert de séries', 'error');
+        showNotification(t('Erreur lors du transfert de séries'), 'error');
     }
 }
 
 /**
- * Met à jour le compteur de transferts réussis
+ * Updates the counter of successful transfers
  */
 function updateCompletionStat() {
     document.getElementById('transfer-success-count').textContent = transferCount;
 }
 
 /**
- * Bascule le filtre du panneau gauche
+ * Toggles the filter of the left panel
  */
 /**
- * Bascule le filtre de badge du panneau gauche
+ * Toggles the badge filter of the left panel
  */
 function toggleLeftBadgeFilter(badgeType) {
     leftBadgeFilter = badgeType;
@@ -459,7 +459,7 @@ function toggleLeftBadgeFilter(badgeType) {
 }
 
 /**
- * Bascule le filtre de badge du panneau droite
+ * Toggles the badge filter of the right panel
  */
 function toggleRightBadgeFilter(badgeType) {
     rightBadgeFilter = badgeType;
@@ -468,7 +468,7 @@ function toggleRightBadgeFilter(badgeType) {
 }
 
 /**
- * Met à jour l'état visuel des boutons de filtre de badge
+ * Updates the visual state of the badge filter buttons
  */
 function updateBadgeFilterButtons(side) {
     const panelClass = side === 'left' ? '.left-panel' : '.right-panel';
@@ -490,18 +490,18 @@ function updateBadgeFilterButtons(side) {
 
 
 /**
- * Affiche une notification temporaire
+ * Shows a temporary notification
  */
 function showNotification(message, type = 'info') {
     showMessage(message, type);
 }
 
 /**
- * Efface le contenu du panneau gauche
+ * Clears the content of the left panel
  */
 function clearPanelLeft() {
     document.getElementById('left-series-container').innerHTML = 
-        '<p class="placeholder">Sélectionnez une bibliothèque source</p>';
+        '<p class="placeholder">' + t('Sélectionnez une bibliothèque source') + '</p>';
     leftLibraryId = null;
     leftSelectedSeries.clear();
     leftSeriesData = [];
@@ -512,11 +512,11 @@ function clearPanelLeft() {
 }
 
 /**
- * Efface le contenu du panneau droit
+ * Clears the content of the right panel
  */
 function clearPanelRight() {
     document.getElementById('right-series-container').innerHTML = 
-        '<p class="placeholder">Sélectionnez une bibliothèque destination</p>';
+        '<p class="placeholder">' + t('Sélectionnez une bibliothèque destination') + '</p>';
     rightLibraryId = null;
     rightSelectedSeries.clear();
     rightSeriesData = [];
@@ -527,7 +527,7 @@ function clearPanelRight() {
 }
 
 /**
- * Sélectionne tous les éléments filtrés du côté spécifié
+ * Selects every filtered item of the given side
  */
 function selectAllFiltered(side) {
     const seriesData = side === 'left' ? leftSeriesData : rightSeriesData;
@@ -536,13 +536,13 @@ function selectAllFiltered(side) {
     const containerId = `${side}-series-container`;
     const container = document.getElementById(containerId);
 
-    // Filtrer les séries selon le filtre actuel
+    // Filter the series with the current filter
     let filteredSeries = seriesData;
     if (currentBadgeFilter !== 'all') {
         filteredSeries = filteredSeries.filter(s => calculateSeriesBadge(s) === currentBadgeFilter);
     }
 
-    // Sélectionner toutes les séries filtrées
+    // Select every filtered series
     filteredSeries.forEach(series => {
         selectedSet.add(series.id);
         const itemId = `${side}-series-${series.id}`;

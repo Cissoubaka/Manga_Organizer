@@ -6,7 +6,7 @@
 // Chart instances
 let charts = {};
 
-// Couleurs du thème sombre (voir app.css)
+// Dark theme colours (see app.css)
 const THEME = {
     accent: '#8b7cf6',
     accentSoft: 'rgba(139, 124, 246, 0.18)',
@@ -55,7 +55,7 @@ function refreshDashboard() {
         })
         .catch(error => {
             console.error('❌ Fetch error:', error);
-            showError('Erreur lors du chargement des données');
+            showError(t('Erreur lors du chargement des données'));
         })
         .finally(() => showLoadingSpinner(false));
 }
@@ -112,7 +112,7 @@ function updateActivityTrendChart(trend) {
             data: {
                 labels: dates,
                 datasets: [{
-                    label: 'Événements d\'activité',
+                    label: t('Événements d\'activité'),
                     data: values,
                     borderColor: THEME.accent,
                     backgroundColor: THEME.accentSoft,
@@ -155,7 +155,7 @@ function updateFailedLoginChart(trend) {
             data: {
                 labels: dates,
                 datasets: [{
-                    label: 'Tentatives échouées',
+                    label: t('Tentatives échouées'),
                     data: values,
                     backgroundColor: THEME.danger,
                     borderRadius: 4
@@ -182,7 +182,7 @@ function updateActionDistributionChart(distribution) {
     const ctx = document.getElementById('action-distribution-chart');
     if (!ctx) return;
     
-    const labels = Object.keys(distribution);
+    const labels = Object.keys(distribution).map(label => t(label));
     const values = Object.values(distribution);
     
     const colors = THEME.palette;
@@ -234,7 +234,7 @@ function updateUserActivityChart(userActivity) {
             data: {
                 labels: users,
                 datasets: [{
-                    label: 'Nombre d\'événements',
+                    label: t('Nombre d\'événements'),
                     data: counts,
                     backgroundColor: THEME.accent,
                     borderRadius: 4
@@ -276,7 +276,7 @@ function updateIPStatsTable(ipStats) {
     const total = Object.values(ipStats).reduce((a, b) => a + b, 0);
     
     if (ips.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="3" class="no-data">Aucune donnée</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="3" class="no-data">' + t('Aucune donnée') + '</td></tr>';
         return;
     }
     
@@ -307,18 +307,18 @@ function updateActivityTable(activities) {
     if (!tbody) return;
     
     if (activities.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="no-data">Aucune activité</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="no-data">' + t('Aucune activité') + '</td></tr>';
         return;
     }
     
     tbody.innerHTML = activities.slice(0, 50).map(activity => {
-        const timestamp = new Date(activity.timestamp).toLocaleString('fr-FR');
+        const timestamp = new Date(activity.timestamp).toLocaleString(uiLocale());
         const level = activity.level || 'INFO';
         return `
             <tr>
                 <td class="nowrap text-muted">${escapeHtml(timestamp)}</td>
                 <td>${escapeHtml(activity.username || '–')}</td>
-                <td>${escapeHtml(activity.action || '–')}</td>
+                <td>${escapeHtml(activity.action ? t(activity.action) : '–')}</td>
                 <td class="mono">${escapeHtml(activity.ip_address || '–')}</td>
                 <td>${levelBadge(level)}</td>
             </tr>
@@ -347,11 +347,11 @@ function showLoadingSpinner(show) {
  * Show error message
  */
 function showError(message) {
-    showMessage('Erreur : ' + message, 'error', 6000);
+    showMessage(t('Erreur :') + ' ' + message, 'error', 6000);
 }
 
 /**
- * Badge de niveau (INFO, WARNING, ERROR) — partagé avec l'export
+ * Level badge (INFO, WARNING, ERROR) — shared with the export
  */
 function levelBadge(level) {
     const cls = level === 'ERROR' ? 'badge-danger' : level === 'WARNING' ? 'badge-warning' : 'badge-info';

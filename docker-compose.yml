@@ -5,23 +5,23 @@ services:
     ports:
       - "5000:5000"
     volumes:
-      # Persistance des données
+      # Data persistence
       - ./data:/app/data
       - ./data/covers:/app/data/covers
-      # Bibliothèque
+      # Library
       - /path/to/library/:/library
     environment:
-      # Clé de session : laissez vide pour qu'une clé aléatoire soit générée
-      # et conservée dans data/.secret_key (les valeurs d'exemple sont refusées)
+      # Session key: leave empty to have a random key generated
+      # and kept in data/.secret_key (example values are rejected)
       - SECRET_KEY=${SECRET_KEY:-}
-      # Configuration aMule - adresse IP de la machine aMule
+      # aMule settings - IP address of the aMule machine
       - AMULE_HOST=${AMULE_HOST:-host.docker.internal}
-      # Derrière un reverse proxy (nginx, Traefik, Caddy...) : nombre de proxys
+      # Behind a reverse proxy (nginx, Traefik, Caddy...): number of proxies
       - TRUST_PROXY=${TRUST_PROXY:-0}
-      # true si l'application est servie en HTTPS (cookies « Secure »)
+      # true if the application is served over HTTPS ("Secure" cookies)
       - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-false}
     restart: unless-stopped
-    # Optionnel : limiter les ressources
+    # Optional: limit the resources
     # deploy:
     #   resources:
     #     limits:

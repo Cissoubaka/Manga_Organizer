@@ -2,8 +2,8 @@
 .git
 .gitignore
 
-# 🔐 SÉCURITÉ : secrets et données locales (jamais dans l'image)
-# Les données sont montées au runtime via le volume ./data:/app/data
+# 🔐 SECURITY: secrets and local data (never in the image)
+# Data is mounted at runtime through the ./data:/app/data volume
 .env
 .env.*
 !.env.example
@@ -36,18 +36,18 @@ build/
 .DS_Store
 Thumbs.db
 
-# Autres
+# Other
 .dockerignore
 Dockerfile
 docker-compose*.yml
 *.md
 *.log
 
-# Tests et intégration continue (inutiles dans l'image)
+# Tests and continuous integration (useless in the image)
 tests/
 .github/
 pytest.ini
 requirements-dev.txt
 
-# Documentation (captures du README)
+# Documentation (README screenshots)
 docs/

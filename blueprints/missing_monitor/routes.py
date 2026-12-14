@@ -1,5 +1,5 @@
 """
-Routes API pour la surveillance des volumes manquants
+API routes for the missing volume monitoring
 """
 from flask import request, jsonify, current_app
 from flask_login import login_required
@@ -15,34 +15,35 @@ from .scheduler import missing_volume_scheduler, monitor_manager
 from paths import atomic_write_json
 import tasks
 import logging
+from i18n import _
 
 logger = logging.getLogger(__name__)
 
 
 def get_db_connection():
-    """Retourne une connexion à la base de données"""
+    """Returns a database connection"""
     conn = database.connect(current_app.config['DATABASE'], timeout=30.0)
     conn.row_factory = sqlite3.Row
     return conn
 
 
 def get_detector():
-    """Crée une instance du détecteur"""
+    """Creates a detector instance"""
     return MissingVolumeDetector()
 
 
 def get_searcher():
-    """Crée une instance du chercheur"""
+    """Creates a searcher instance"""
     return MissingVolumeSearcher()
 
 
 def get_downloader():
-    """Crée une instance du downloader"""
+    """Creates a downloader instance"""
     return MissingVolumeDownloader()
 
 
 def load_monitor_config():
-    """Charge la configuration de surveillance"""
+    """Loads the monitoring settings"""
     config_file = current_app.config.get('MISSING_MONITOR_CONFIG_FILE')
     
     if not config_file:
@@ -59,7 +60,7 @@ def load_monitor_config():
 
 
 def _migrate_monitor_config(config):
-    """Adapte une configuration enregistrée avant le retrait d'EBDZ et de Nautiljon"""
+    """Adapts settings saved before EBDZ and Nautiljon were removed"""
     def clean_sources(sources):
         cleaned = [s for s in (sources or []) if s not in ('ebdz', 'nautiljon')]
         return cleaned or ['prowlarr']
@@ -77,7 +78,7 @@ def _migrate_monitor_config(config):
 
 
 def get_default_monitor_config():
-    """Configuration par défaut"""
+    """Default settings"""
     return {
         'enabled': False,
         'auto_check_enabled': False,
@@ -88,8 +89,8 @@ def get_default_monitor_config():
             'search_enabled': True,
             'auto_download_enabled': False,
             'search_sources': ['prowlarr'],
-            'check_interval': 12,  # Par défaut 12 heures
-            'check_interval_unit': 'hours'  # Par défaut en heures
+            'check_interval': 12,  # Default 12 hours
+            'check_interval_unit': 'hours'  # Default in hours
         },
         'monitor_new_volumes': {
             'enabled': False,
@@ -97,8 +98,8 @@ def get_default_monitor_config():
             'auto_download_enabled': False,
             'check_mangabaka_updates': True,
             'search_sources': ['prowlarr'],
-            'check_interval': 6,  # Par défaut 6 heures
-            'check_interval_unit': 'hours'  # Par défaut en heures
+            'check_interval': 6,  # Default 6 hours
+            'check_interval_unit': 'hours'  # Default in hours
         },
         'search_sources': ['prowlarr'],
         'auto_download_enabled': False,
@@ -107,7 +108,7 @@ def get_default_monitor_config():
 
 
 def save_monitor_config(config):
-    """Sauvegarde la configuration (écriture atomique)"""
+    """Saves the settings (atomic write)"""
     config_file = current_app.config.get('MISSING_MONITOR_CONFIG_FILE')
     if not config_file:
         return False
@@ -126,13 +127,13 @@ def save_monitor_config(config):
 @missing_monitor_bp.route('/libraries', methods=['GET'])
 @login_required
 def get_libraries():
-    """Liste les bibliothèques avec leur statut de surveillance"""
+    """Lists the libraries with their monitoring status"""
     
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
         
-        # Récupérer toutes les bibliothèques
+        # Get every library
         cursor.execute('''
             SELECT 
                 l.id, 
@@ -163,7 +164,7 @@ def get_libraries():
 @login_required
 @admin_required
 def configure_library_monitor(library_id):
-    """Configure la surveillance pour une bibliothèque"""
+    """Sets up the monitoring of a library"""
     
     try:
         data = request.get_json()
@@ -172,25 +173,25 @@ def configure_library_monitor(library_id):
         conn = get_db_connection()
         cursor = conn.cursor()
         
-        # Vérifier que la bibliothèque existe
+        # Check that the library exists
         cursor.execute('SELECT id FROM libraries WHERE id = ?', (library_id,))
         if not cursor.fetchone():
             conn.close()
-            return jsonify({'success': False, 'error': 'Bibliothèque introuvable'}), 404
+            return jsonify({'success': False, 'error': _('Bibliothèque introuvable')}), 404
         
-        # Vérifier si un monitor existe déjà
+        # Check whether a monitor already exists
         cursor.execute('SELECT id FROM missing_volume_library WHERE library_id = ?', (library_id,))
         existing = cursor.fetchone()
         
         if existing:
-            # Mettre à jour
+            # Update
             cursor.execute('''
                 UPDATE missing_volume_library
                 SET enabled = ?
                 WHERE library_id = ?
             ''', (1 if enabled else 0, library_id))
         else:
-            # Créer
+            # Create
             cursor.execute('''
                 INSERT INTO missing_volume_library (library_id, enabled, created_at)
                 VALUES (?, ?, CURRENT_TIMESTAMP)
@@ -208,19 +209,19 @@ def configure_library_monitor(library_id):
 @missing_monitor_bp.route('/libraries/<int:library_id>/series', methods=['GET'])
 @login_required
 def get_library_series(library_id):
-    """Récupère les séries d'une bibliothèque"""
+    """Gets the series of a library"""
     
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
         
-        # Vérifier que la bibliothèque existe
+        # Check that the library exists
         cursor.execute('SELECT id FROM libraries WHERE id = ?', (library_id,))
         if not cursor.fetchone():
             conn.close()
-            return jsonify({'success': False, 'error': 'Bibliothèque introuvable'}), 404
+            return jsonify({'success': False, 'error': _('Bibliothèque introuvable')}), 404
         
-        # Récupérer les séries de cette bibliothèque
+        # Get the series of this library
         cursor.execute('''
             SELECT 
                 s.id,
@@ -264,7 +265,7 @@ def get_library_series(library_id):
 @login_required
 @admin_required_for('POST')
 def monitor_config():
-    """Configuration générale de la surveillance"""
+    """General monitoring settings"""
     
     if request.method == 'GET':
         config = load_monitor_config()
@@ -275,7 +276,7 @@ def monitor_config():
             data = request.get_json()
             config = load_monitor_config()
             
-            # Mettre à jour les paramètres généraux
+            # Update the general settings
             config['enabled'] = data.get('enabled', False)
             config['auto_check_enabled'] = data.get('auto_check_enabled', False)
             config['auto_check_interval'] = int(data.get('auto_check_interval', 60))
@@ -283,7 +284,7 @@ def monitor_config():
             config['search_sources'] = data.get('search_sources', ['prowlarr'])
             config['preferred_client'] = data.get('preferred_client', 'qbittorrent')
             
-            # Mettre à jour la configuration des volumes manquants
+            # Update the missing volume settings
             missing_config = data.get('monitor_missing_volumes', {})
             config['monitor_missing_volumes'] = {
                 'enabled': missing_config.get('enabled', True),
@@ -294,7 +295,7 @@ def monitor_config():
                 'check_interval_unit': missing_config.get('check_interval_unit', 'hours')
             }
             
-            # Mettre à jour la configuration des nouveaux volumes
+            # Update the new volume settings
             new_config = data.get('monitor_new_volumes', {})
             config['monitor_new_volumes'] = {
                 'enabled': new_config.get('enabled', False),
@@ -306,7 +307,7 @@ def monitor_config():
                 'check_interval_unit': new_config.get('check_interval_unit', 'hours')
             }
             
-            # Valider les intervalles AVANT d'enregistrer
+            # Validate the intervals BEFORE saving
             try:
                 missing_volume_scheduler.apply_config(config)
             except ValueError as e:
@@ -314,7 +315,7 @@ def monitor_config():
 
             if save_monitor_config(config):
                 return jsonify({'success': True})
-            return jsonify({'success': False, 'error': 'Erreur sauvegarde'}), 500
+            return jsonify({'success': False, 'error': _('Erreur sauvegarde')}), 500
         
         except Exception as e:
             return jsonify({'success': False, 'error': str(e)}), 500
@@ -323,7 +324,7 @@ def monitor_config():
 @missing_monitor_bp.route('/series', methods=['GET'])
 @login_required
 def get_monitored_series():
-    """Liste les séries en surveillance"""
+    """Lists the monitored series"""
     
     try:
         status = request.args.get('status', 'all')  # 'all', 'incomplete', 'missing'
@@ -345,7 +346,7 @@ def get_monitored_series():
 @login_required
 @admin_required
 def configure_series_monitor(series_id):
-    """Configure la surveillance pour une série spécifique"""
+    """Sets up the monitoring of a specific series"""
     
     try:
         data = request.get_json()
@@ -353,13 +354,13 @@ def configure_series_monitor(series_id):
         conn = get_db_connection()
         cursor = conn.cursor()
         
-        # Vérifier que la série existe
+        # Check that the series exists
         cursor.execute('SELECT id FROM series WHERE id = ?', (series_id,))
         if not cursor.fetchone():
             conn.close()
-            return jsonify({'success': False, 'error': 'Série introuvable'}), 404
+            return jsonify({'success': False, 'error': _('Série introuvable')}), 404
         
-        # Vérifier si un monitor existe déjà
+        # Check whether a monitor already exists
         cursor.execute('SELECT id FROM missing_volume_monitor WHERE series_id = ?', (series_id,))
         existing = cursor.fetchone()
         
@@ -369,14 +370,14 @@ def configure_series_monitor(series_id):
         auto_download = data.get('auto_download_enabled', False)
         
         if existing:
-            # Mettre à jour
+            # Update
             cursor.execute('''
                 UPDATE missing_volume_monitor
                 SET enabled = ?, search_sources = ?, auto_download_enabled = ?
                 WHERE series_id = ?
             ''', (enabled, search_sources, auto_download, series_id))
         else:
-            # Créer
+            # Create
             cursor.execute('''
                 INSERT INTO missing_volume_monitor
                 (series_id, enabled, search_sources, auto_download_enabled, created_at)
@@ -395,16 +396,16 @@ def configure_series_monitor(series_id):
 @missing_monitor_bp.route('/search', methods=['POST'])
 @login_required
 def search_volume():
-    """Recherche un volume spécifique"""
+    """Searches a specific volume"""
     
     try:
         data = request.get_json()
         title = data.get('title', '').strip()
         volume_num = int(data.get('volume_num', 0))
-        sources = data.get('sources')  # None = tous
+        sources = data.get('sources')  # None = all
         
         if not title or volume_num <= 0:
-            return jsonify({'success': False, 'error': 'Paramètres invalides'}), 400
+            return jsonify({'success': False, 'error': _('Paramètres invalides')}), 400
         
         searcher = get_searcher()
         results = searcher.search_for_volume(title, volume_num, sources)
@@ -413,7 +414,7 @@ def search_volume():
             'success': True,
             'query': f"{title} Vol {volume_num}",
             'results_count': len(results),
-            'results': results[:20]  # Limiter à 20 résultats
+            'results': results[:20]  # Limit to 20 results
         })
     
     except Exception as e:
@@ -423,17 +424,17 @@ def search_volume():
 @missing_monitor_bp.route('/download', methods=['POST'])
 @login_required
 def trigger_download():
-    """Envoie un téléchargement au client"""
+    """Sends a download to the client"""
     
     try:
         data = request.get_json()
         link = data.get('link', '').strip()
         title = data.get('title', '').strip()
         volume_num = int(data.get('volume_num', 0))
-        client = data.get('client')  # None = auto-détection
+        client = data.get('client')  # None = auto-detection
         
         if not link or not title or volume_num <= 0:
-            return jsonify({'success': False, 'error': 'Paramètres invalides'}), 400
+            return jsonify({'success': False, 'error': _('Paramètres invalides')}), 400
         
         downloader = get_downloader()
         success, message = downloader.send_torrent_download(
@@ -452,7 +453,7 @@ def trigger_download():
 
 
 def _start_check(name, label, func, **kwargs):
-    """Lance une vérification en tâche de fond (suivi via GET /api/tasks/status)"""
+    """Starts a check as a background task (followed through GET /api/tasks/status)"""
     app = current_app._get_current_object()
 
     def run():
@@ -468,7 +469,7 @@ def _start_check(name, label, func, **kwargs):
 
 
 def _checked(func):
-    """Ajoute au journal le bilan d'une vérification lancée à la main"""
+    """Adds to the log the summary of a check started by hand"""
     from .scheduler import log_stats
 
     def run(**kwargs):
@@ -481,14 +482,14 @@ def _checked(func):
 @missing_monitor_bp.route('/run-check', methods=['POST'])
 @login_required
 def run_monitor_check():
-    """Lance une vérification manuelle des volumes manquants (tâche de fond).
+    """Starts a manual check of the missing volumes (background task).
 
-    Sans précision dans la requête, l'envoi automatique suit la configuration
-    (comme la vérification programmée) : réglage global ET réglage de la série.
+    When the request does not say, automatic sending follows the settings
+    (like the scheduled check): global setting AND series setting.
     """
     data = request.get_json(silent=True) or {}
     missing = load_monitor_config().get('monitor_missing_volumes', {})
-    return _start_check('monitor', 'Vérification des volumes manquants',
+    return _start_check('monitor', _('Vérification des volumes manquants'),
                         _checked(monitor_manager.run_missing_volume_check),
                         search_enabled=bool(data.get('search_enabled', missing.get('search_enabled', True))),
                         download_enabled=bool(data.get('auto_download',
@@ -498,10 +499,10 @@ def run_monitor_check():
 @missing_monitor_bp.route('/run-check-new-volumes', methods=['POST'])
 @login_required
 def run_new_volume_check():
-    """Lance une vérification manuelle des nouveaux volumes (tâche de fond)"""
+    """Starts a manual check of the new volumes (background task)"""
     data = request.get_json(silent=True) or {}
     new = load_monitor_config().get('monitor_new_volumes', {})
-    return _start_check('monitor', 'Vérification des nouveaux volumes',
+    return _start_check('monitor', _('Vérification des nouveaux volumes'),
                         _checked(monitor_manager.run_new_volume_check),
                         auto_download_enabled=bool(data.get('auto_download',
                                                             new.get('auto_download_enabled', False))))
@@ -510,7 +511,7 @@ def run_new_volume_check():
 @missing_monitor_bp.route('/stats', methods=['GET'])
 @login_required
 def get_monitor_stats():
-    """Récupère les statistiques de surveillance"""
+    """Gets the monitoring statistics"""
     
     try:
         detector = get_detector()
@@ -533,15 +534,15 @@ def get_monitor_stats():
 @missing_monitor_bp.route('/performance', methods=['GET'])
 @login_required
 def get_performance_stats():
-    """Récupère les statistiques de performance du monitoring"""
+    """Gets the performance statistics of the monitoring"""
     
     try:
         searcher = get_searcher()
         
-        # Récupérer les stats du cache et du throttler
+        # Get the stats of the cache and of the throttler
         cache_stats = searcher._cache.stats() if hasattr(searcher, '_cache') else {}
         
-        # Info sur le throttler
+        # Throttler info
         throttler_info = {
             'requests_per_minute': searcher._throttler.requests_per_minute if hasattr(searcher, '_throttler') else 30,
             'min_interval_seconds': searcher._throttler.min_interval if hasattr(searcher, '_throttler') else 2.0
@@ -564,7 +565,7 @@ def get_performance_stats():
 @missing_monitor_bp.route('/history', methods=['GET'])
 @login_required
 def get_download_history():
-    """Récupère l'historique des téléchargements"""
+    """Gets the download history"""
     
     try:
         limit = request.args.get('limit', 50, type=int)

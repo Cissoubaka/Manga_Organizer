@@ -1,18 +1,20 @@
 """
-Exécution des tâches lourdes, une seule à la fois.
+Runs the heavy tasks, one at a time.
 
-Scan de bibliothèque, enrichissement MangaBaka et import automatique sollicitent
-fortement le disque et la base SQLite. Lancés en parallèle sur un Raspberry Pi,
-ils se bloquent mutuellement sur le verrou d'écriture et peuvent saturer la
-machine. Ce module garantit qu'une seule tâche lourde tourne à un instant donné,
-et expose sa progression pour l'interface.
+Library scans, MangaBaka enrichment and automatic import put a heavy load
+on the disk and the SQLite database. Run in parallel on a Raspberry Pi,
+they block each other on the write lock and can overload the
+machine. This module makes sure only one heavy task runs at any given time,
+and exposes its progress to the interface.
 
-Limite : l'état est en mémoire, donc valable pour un seul processus serveur
-(serveur Flask, waitress, ou gunicorn avec un seul worker).
+Limit: the state is in memory, so it holds for a single server process
+(Flask server, waitress, or gunicorn with a single worker).
 """
 import logging
 import threading
 import time
+import i18n
+from i18n import _
 
 logger = logging.getLogger(__name__)
 
@@ -34,21 +36,21 @@ _state = {
 
 
 class TaskBusy(Exception):
-    """Une autre tâche lourde est déjà en cours"""
+    """Another heavy task is already running"""
 
     def __init__(self, label):
-        super().__init__(f"Une tâche est déjà en cours : {label}. Réessayez quand elle sera terminée.")
+        super().__init__(_('Une tâche est déjà en cours : {label}. Réessayez quand elle sera terminée.', label=label))
         self.label = label
 
 
 def status():
-    """Copie de l'état courant (ou de la dernière tâche terminée)"""
+    """Copy of the current state (or of the last finished task)"""
     with _state_lock:
         return dict(_state)
 
 
 def progress(done=None, total=None, message=None):
-    """Met à jour la progression de la tâche en cours"""
+    """Updates the progress of the running task"""
     with _state_lock:
         if done is not None:
             _state['done'] = done
@@ -60,7 +62,7 @@ def progress(done=None, total=None, message=None):
 
 def _begin(name, label, context=None):
     if not _lock.acquire(blocking=False):
-        raise TaskBusy(status().get('label') or 'tâche inconnue')
+        raise TaskBusy(status().get('label') or _('tâche inconnue'))
     with _state_lock:
         _state.update({
             'running': True, 'name': name, 'label': label,
@@ -86,7 +88,7 @@ def _end(result=None, error=None):
 
 
 class exclusive:
-    """Contexte synchrone : `with exclusive('scan', 'Scan de X'):` (lève TaskBusy)"""
+    """Synchronous context: `with exclusive('scan', 'Scan X'):` (raises TaskBusy)"""
 
     def __init__(self, name, label, context=None):
         self.name, self.label, self.context = name, label, context
@@ -101,15 +103,18 @@ class exclusive:
 
 
 def run_in_background(name, label, func, *args, task_context=None, **kwargs):
-    """Lance func dans un thread si aucune tâche ne tourne (lève TaskBusy sinon).
+    """Runs func in a thread if no task is running (raises TaskBusy otherwise).
 
-    La valeur retournée par func devient status()['result'].
-    task_context (ex. {'library_id': 3}) est exposé dans status()['context'] :
-    une page rechargée retrouve ainsi la tâche qui la concerne.
+    The value returned by func becomes status()['result'].
+    task_context (e.g. {'library_id': 3}) is exposed in status()['context']:
+    a reloaded page can thus find the task that concerns it.
     """
     _begin(name, label, task_context)
+    # Task messages in the language of the user who started it
+    language = i18n.get_language()
 
     def runner():
+        i18n.set_thread_language(language)
         try:
             result = func(*args, **kwargs)
         except Exception as e:
@@ -122,5 +127,5 @@ def run_in_background(name, label, func, *args, task_context=None, **kwargs):
     try:
         thread.start()
     except Exception:
-        _end(error='Impossible de démarrer la tâche')
+        _end(error=_('Impossible de démarrer la tâche'))
         raise

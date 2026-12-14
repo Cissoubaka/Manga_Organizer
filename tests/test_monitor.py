@@ -1,19 +1,19 @@
-"""Surveillance des volumes manquants : quels volumes sont recherchés"""
+"""Missing volume monitoring: which volumes are searched"""
 import json
 
 from blueprints.missing_monitor.detector import volumes_to_search
 
 
 def test_volumes_to_search():
-    # Trous seulement : total MangaBaka inconnu
+    # Gaps only: MangaBaka total unknown
     assert volumes_to_search('[2, 4]', 5, None) == [2, 4]
-    # Série vide : tous les volumes annoncés par MangaBaka
+    # Empty series: every volume announced by MangaBaka
     assert volumes_to_search('[]', 0, 6) == [1, 2, 3, 4, 5, 6]
-    # Trous + volumes après le dernier possédé
+    # Gaps + volumes after the last owned one
     assert volumes_to_search([3], 5, 8) == [3, 6, 7, 8]
-    # Série complète
+    # Complete series
     assert volumes_to_search([], 6, 6) == []
-    # One-shot possédé : rien à chercher
+    # Owned one-shot: nothing to search
     assert volumes_to_search([], 1, 3, is_oneshot=True) == []
 
 
@@ -48,7 +48,7 @@ def test_detecteur_serie_vide_et_incomplete(app, admin, library, db):
     assert monitored[partial_id] == [3, 4]
     assert complete_id not in monitored
 
-    # La page Surveillance affiche la même liste
+    # The Monitoring page shows the same list
     rows = admin.get(f'/api/missing-monitor/libraries/{lib_id}/series').get_json()['series']
     shown = {s['id']: s['missing_volumes'] for s in rows}
     assert shown[empty_id] == [1, 2, 3]
@@ -66,7 +66,7 @@ def test_correspondance_volume_et_serie():
 
 
 def test_recherche_prowlarr_titre_seul_puis_variantes(app, monkeypatch):
-    """Le titre seul est cherché une fois par série ; « T03 » puis « 3 » si besoin"""
+    """The title alone is searched once per series; "T03" then "3" if needed"""
     import blueprints.prowlarr.client as prowlarr
     from blueprints.missing_monitor.searcher import MissingVolumeSearcher
 
@@ -94,12 +94,12 @@ def test_recherche_prowlarr_titre_seul_puis_variantes(app, monkeypatch):
     assert found[2] == ['Raw.Hero.T02.FR.[CBZ]-PapriKa']
     assert found[3] == ['Raw.Hero.T03.FR.[CBZ]-PapriKa']
     assert found[4] == []
-    # Titre seul une seule fois pour toute la série
+    # Title alone only once for the whole series
     assert queries == ['raw hero', 'raw hero T03', 'raw hero T04', 'raw hero 4']
 
 
 def test_verification_manuelle_suit_la_configuration(admin, monkeypatch):
-    """Le bouton « Vérifier » applique l'envoi automatique configuré"""
+    """The "Check" button applies the configured automatic sending"""
     import blueprints.missing_monitor.routes as routes
     calls = []
 
@@ -117,7 +117,7 @@ def test_verification_manuelle_suit_la_configuration(admin, monkeypatch):
 
 
 def test_fiche_serie_meme_liste_que_la_surveillance(admin, library, db):
-    """La fiche compte aussi les volumes annoncés après le dernier possédé"""
+    """The sheet also counts the volumes announced after the last owned one"""
     lib_id, lib_path = library
     cur = db.execute(
         'INSERT INTO series (library_id, title, path, total_volumes, missing_volumes, '

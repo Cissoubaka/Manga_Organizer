@@ -1,6 +1,6 @@
 """
-🔍 Audit Logging - Traçabilité des actions sensibles
-Enregistre toutes les actions de sécurité dans un fichier de log audit
+🔍 Audit Logging - traceability of sensitive actions
+Records every security action in an audit log file
 """
 
 import json
@@ -12,34 +12,34 @@ from pathlib import Path
 
 from paths import data_path
 
-# Créer le répertoire des logs s'il n'existe pas
+# Create the log directory if it does not exist
 LOG_DIR = Path(data_path('audit_logs'))
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
-# Configurer le logger d'audit
+# Configure the audit logger
 audit_logger = logging.getLogger('audit')
 audit_logger.setLevel(logging.INFO)
-# Le journal d'audit a son propre fichier : pas de copie dans le journal technique
+# The audit log has its own file: no copy in the technical log
 audit_logger.propagate = False
 
-# Créer un handler qui écrit dans un fichier JSON
+# Create a handler writing to a JSON file
 log_file = LOG_DIR / 'audit.log'
 
 class AuditLogHandler(logging.FileHandler):
-    """Handler personnalisé pour les logs d'audit en JSON"""
+    """Custom handler for JSON audit logs"""
     
     def emit(self, record):
-        """Émettre un record formaté en JSON"""
+        """Emit a record formatted as JSON"""
         try:
             log_entry = {
                 'timestamp': datetime.now(timezone.utc).isoformat(),
                 'action': record.name.replace('audit.', ''),
                 'level': record.levelname,
                 'message': record.getMessage(),
-                # Les informations supplémentaires sont dans record.__dict__
+                # Extra information is in record.__dict__
             }
             
-            # Ajouter les champs supplémentaires
+            # Add the extra fields
             if hasattr(record, 'user'):
                 log_entry['user'] = record.user
             if hasattr(record, 'ip_address'):
@@ -51,13 +51,13 @@ class AuditLogHandler(logging.FileHandler):
             if hasattr(record, 'details'):
                 log_entry['details'] = record.details
             
-            # Écrire le JSON
+            # Write the JSON
             with open(log_file, 'a') as f:
                 f.write(json.dumps(log_entry, ensure_ascii=False) + '\n')
         except Exception:
             self.handleError(record)
 
-# Ajouter le handler personnalisé
+# Add the custom handler
 handler = AuditLogHandler(str(log_file))
 formatter = logging.Formatter('%(message)s')
 handler.setFormatter(formatter)
@@ -68,7 +68,7 @@ audit_logger.addHandler(handler)
 # ============================================================================
 
 def get_request_info():
-    """Récupère les informations de la requête actuelle"""
+    """Gets the information of the current request"""
     if not has_request_context():
         return {}
     
@@ -83,13 +83,13 @@ def get_request_info():
 
 def log_audit(action, message, level='INFO', **details):
     """
-    Enregistre un événement d'audit
+    Records an audit event
     
     Args:
-        action: Type d'action (e.g., 'AUTH', 'USER', 'DATA', 'ERROR')
-        message: Message descriptif
-        level: Niveau de log (INFO, WARNING, ERROR, CRITICAL)
-        **details: Informations supplémentaires à enregistrer
+        action: action type (e.g., 'AUTH', 'USER', 'DATA', 'ERROR')
+        message: descriptive message
+        level: log level (INFO, WARNING, ERROR, CRITICAL)
+        **details: extra information to record
     """
     if not has_request_context():
         return
@@ -97,7 +97,7 @@ def log_audit(action, message, level='INFO', **details):
     info = get_request_info()
     info['details'] = details
     
-    # Créer un record de log
+    # Create a log record
     record = logging.LogRecord(
         name=f'audit.{action}',
         level=getattr(logging, level, logging.INFO),
@@ -108,20 +108,20 @@ def log_audit(action, message, level='INFO', **details):
         exc_info=None
     )
     
-    # Ajouter les attributs supplémentaires
+    # Add the extra attributes
     for key, value in info.items():
         setattr(record, key, value)
     
-    # Émettre le record
+    # Emit the record
     audit_logger.handle(record)
 
 # ============================================================================
-# DÉCORATEURS
+# DECORATORS
 # ============================================================================
 
 def audit_action(action_type, message_template=None):
     """
-    Décorateur pour enregistrer automatiquement une action dans l'audit log
+    Decorator recording an action in the audit log automatically
     
     Usage:
         @audit_action('USER', 'Connexion utilisateur: {username}')
@@ -134,7 +134,7 @@ def audit_action(action_type, message_template=None):
             try:
                 result = f(*args, **kwargs)
                 
-                # Déterminer le message
+                # Determine the message
                 if message_template:
                     if has_request_context():
                         from flask_login import current_user
@@ -146,7 +146,7 @@ def audit_action(action_type, message_template=None):
                 else:
                     msg = f'Action: {f.__name__}'
                 
-                # Log succès
+                # Log success
                 log_audit(action_type, msg, level='INFO', function=f.__name__)
                 
                 return result
@@ -164,7 +164,7 @@ def audit_action(action_type, message_template=None):
 # ============================================================================
 
 class AuditActions:
-    """Catégories et types d'événements d'audit"""
+    """Audit event categories and types"""
     
     # Authentification
     LOGIN_SUCCESS = ('AUTH', 'Connexion réussie')
@@ -173,19 +173,19 @@ class AuditActions:
     SESSION_EXPIRED = ('AUTH', 'Session expirée')
     UNAUTHORIZED_ACCESS = ('AUTH', 'Accès non autorisé à ressource protégée')
     
-    # Gestion des utilisateurs
+    # User management
     USER_CREATED = ('USER', 'Utilisateur créé')
     USER_MODIFIED = ('USER', 'Utilisateur modifié')
     USER_DELETED = ('USER', 'Utilisateur supprimé')
     PASSWORD_CHANGED = ('USER', 'Mot de passe changé')
     
-    # Données
+    # Data
     DATA_IMPORTED = ('DATA', 'Données importées')
     DATA_EXPORTED = ('DATA', 'Données exportées')
     DATA_MODIFIED = ('DATA', 'Données modifiées')
     DATA_DELETED = ('DATA', 'Données supprimées')
     
-    # Sécurité
+    # Security
     CSRF_VALIDATION_FAILED = ('SECURITY', 'Validation CSRF échouée')
     SUSPICIOUS_ACTIVITY = ('SECURITY', 'Activité suspecte détectée')
     RATE_LIMIT_EXCEEDED = ('SECURITY', 'Limite de taux dépassée')
@@ -194,14 +194,14 @@ class AuditActions:
     ERROR_OCCURRED = ('ERROR', 'Erreur applicative')
 
 # ============================================================================
-# HELPER POUR LES APPELS D'AUDIT
+# HELPERS FOR AUDIT CALLS
 # ============================================================================
 
 def log_login(username, success=True, ip_address=None, attempt_count=None):
-    """Enregistre une tentative de connexion"""
+    """Records a login attempt"""
     action, msg = AuditActions.LOGIN_SUCCESS if success else AuditActions.LOGIN_FAILED
     
-    # Préparer les détails à enregistrer
+    # Prepare the details to record
     audit_details = {'username': username}
     if ip_address is not None:
         audit_details['ip_address'] = ip_address
@@ -211,45 +211,45 @@ def log_login(username, success=True, ip_address=None, attempt_count=None):
     log_audit(action, msg, **audit_details)
 
 def log_logout(username):
-    """Enregistre une déconnexion"""
+    """Records a logout"""
     action, msg = AuditActions.LOGOUT_SUCCESS
     log_audit(action, msg, username=username)
 
 def log_unauthorized_access(resource):
-    """Enregistre une tentative d'accès non autorisé"""
+    """Records an unauthorised access attempt"""
     action, msg = AuditActions.UNAUTHORIZED_ACCESS
     log_audit(action, msg, resource=resource)
 
 def log_csrf_failure(reason=''):
-    """Enregistre une validation CSRF échouée"""
+    """Records a failed CSRF validation"""
     action, msg = AuditActions.CSRF_VALIDATION_FAILED
     log_audit(action, msg, reason=reason)
 
 def log_data_import(count, source):
-    """Enregistre une importation de données"""
+    """Records a data import"""
     action, msg = AuditActions.DATA_IMPORTED
     log_audit(action, msg, count=count, source=source)
 
 def log_data_modification(resource, old_value, new_value):
-    """Enregistre une modification de données"""
+    """Records a data modification"""
     action, msg = AuditActions.DATA_MODIFIED
     log_audit(action, msg, resource=resource, old=old_value, new=new_value)
 
 def log_rate_limit_exceeded(endpoint, ip_address):
-    """Enregistre un dépassement de limite de taux"""
+    """Records a rate limit overrun"""
     action, msg = AuditActions.RATE_LIMIT_EXCEEDED
     log_audit(action, msg, endpoint=endpoint, ip=ip_address)
 
 # ============================================================================
-# LECTURE DES LOGS D'AUDIT
+# READING THE AUDIT LOGS
 # ============================================================================
 
 def _normalize_entry(entry):
-    """Rend une entrée exploitable par les écrans d'audit.
+    """Makes an entry usable by the audit screens.
 
-    - 'username' : les entrées stockent l'utilisateur sous 'user' ;
-    - 'timestamp' : stocké en UTC (anciennes entrées sans fuseau), rendu en
-      heure locale sans fuseau pour être comparé à datetime.now().
+    - 'username': entries store the user under 'user';
+    - 'timestamp': stored in UTC (old entries without a time zone), returned in
+      local time without a time zone to be compared with datetime.now().
     """
     if 'username' not in entry:
         entry['username'] = entry.get('user')
@@ -267,15 +267,15 @@ def _normalize_entry(entry):
 
 def read_audit_logs(limit=100, action_filter=None, user_filter=None):
     """
-    Lit les logs d'audit
+    Reads the audit logs
     
     Args:
-        limit: Nombre maximum de lignes à retourner
-        action_filter: Filtrer par type d'action (ex: 'AUTH', 'USER')
-        user_filter: Filtrer par utilisateur
+        limit: maximum number of lines to return
+        action_filter: filter by action type (e.g. 'AUTH', 'USER')
+        user_filter: filter by user
     
     Returns:
-        List de dictionnaires avec les entrées de log
+        List of dictionaries with the log entries
     """
     logs = []
     
@@ -285,12 +285,12 @@ def read_audit_logs(limit=100, action_filter=None, user_filter=None):
     with open(log_file, 'r') as f:
         lines = f.readlines()
     
-    # Traiter les dernières lignes (les plus récentes)
+    # Process the last lines (the most recent ones)
     for line in reversed(lines[-limit:]):
         try:
             entry = _normalize_entry(json.loads(line))
             
-            # Appliquer les filtres
+            # Apply the filters
             if action_filter and entry.get('action') != action_filter:
                 continue
             if user_filter and entry.get('user') != user_filter:
@@ -303,11 +303,11 @@ def read_audit_logs(limit=100, action_filter=None, user_filter=None):
     return list(reversed(logs))
 
 def get_user_activity(username, limit=50):
-    """Récupère l'activité d'un utilisateur spécifique"""
+    """Gets the activity of a specific user"""
     return read_audit_logs(limit=limit, user_filter=username)
 
 def get_action_count(action, start_date=None, end_date=None):
-    """Compte le nombre d'actions d'un certain type"""
+    """Counts the number of actions of a given type"""
     count = 0
     
     if not log_file.exists():

@@ -106,7 +106,7 @@ def prowlarr_host(config=None):
     return urlparse(base_url).hostname if base_url else None
 
 
-# --------------------------------------------------------------- Recherche
+# --------------------------------------------------------------- Search
 
 def search_params(config, query):
     """Parameters of /api/v1/search: query + chosen indexers/categories"""

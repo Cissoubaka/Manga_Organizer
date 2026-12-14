@@ -315,6 +315,8 @@ function switchTab(tabName) {
         loadMonitoringConfig();
     } else if (tabName === 'logging') {
         loadLogLevel();
+    } else if (tabName === 'notifications') {
+        loadNotifications();
     }
 }
 
@@ -347,6 +349,91 @@ async function saveLogLevel() {
             data.level === 'DEBUG' ? t('Journal détaillé activé') : t('Journal normal activé'), 'success');
     } catch (error) {
         showSettingsMessage('loggingMessage', t('Erreur :') + ' ' + error.message, 'error');
+    }
+}
+
+// ===== NOTIFICATIONS =====
+function showNotificationsConfig(data) {
+    document.getElementById('notifyEnabled').checked = data.enabled;
+    document.querySelectorAll('input[name="notifyEvent"]').forEach(box => {
+        box.checked = !!data.events[box.value];
+    });
+    const webhook = document.getElementById('notifyWebhook');
+    webhook.value = '';
+    // The saved URL is never sent back: only whether there is one
+    webhook.placeholder = data.webhook_configured
+        ? t('Adresse enregistrée (laisser vide pour la conserver)')
+        : 'https://discord.com/api/webhooks/…';
+    document.getElementById('notifyForget').hidden = !data.webhook_configured;
+}
+
+async function loadNotifications() {
+    try {
+        const response = await fetch('/api/notifications');
+        const data = await response.json();
+        if (!data.success) throw new Error(data.error || t('Erreur'));
+        showNotificationsConfig(data);
+    } catch (error) {
+        showSettingsMessage('notificationsMessage', t('Erreur :') + ' ' + error.message, 'error');
+    }
+}
+
+async function postNotifications(body) {
+    const response = await fetch('/api/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    });
+    const data = await response.json();
+    if (!data.success) throw new Error(data.error || t('Erreur'));
+    showNotificationsConfig(data);
+}
+
+function chosenNotificationEvents() {
+    const events = {};
+    document.querySelectorAll('input[name="notifyEvent"]').forEach(box => {
+        events[box.value] = box.checked;
+    });
+    return events;
+}
+
+async function saveNotifications() {
+    try {
+        await postNotifications({
+            enabled: document.getElementById('notifyEnabled').checked,
+            webhook_url: document.getElementById('notifyWebhook').value.trim(),
+            events: chosenNotificationEvents()
+        });
+        showSettingsMessage('notificationsMessage', t('Notifications enregistrées'), 'success');
+    } catch (error) {
+        showSettingsMessage('notificationsMessage', t('Erreur :') + ' ' + error.message, 'error');
+    }
+}
+
+async function testNotifications() {
+    showSettingsMessage('notificationsMessage', t('Envoi du message de test…'), 'info');
+    try {
+        const response = await fetch('/api/notifications/test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ webhook_url: document.getElementById('notifyWebhook').value.trim() })
+        });
+        const data = await response.json();
+        if (!data.success) throw new Error(data.error || t('Erreur'));
+        showSettingsMessage('notificationsMessage', data.message, 'success');
+    } catch (error) {
+        showSettingsMessage('notificationsMessage', t('Erreur :') + ' ' + error.message, 'error');
+    }
+}
+
+async function forgetWebhook() {
+    if (!await showConfirm(t("Oublier l'adresse du webhook ? Les notifications seront désactivées."),
+                           {danger: true, okLabel: t('Oublier')})) return;
+    try {
+        await postNotifications({ enabled: false, clear_webhook: true, events: chosenNotificationEvents() });
+        showSettingsMessage('notificationsMessage', t('Adresse du webhook oubliée'), 'success');
+    } catch (error) {
+        showSettingsMessage('notificationsMessage', t('Erreur :') + ' ' + error.message, 'error');
     }
 }
 
@@ -436,7 +523,7 @@ async function resetBadgeColors() {
     document.getElementById('badgeColorIncompleteText').value = defaultColors.incomplete;
     document.getElementById('badgeColorMissingText').value = defaultColors.missing;
     
-    // Sauvegarder
+    // Save
     saveBadgeColors();
 }
 
@@ -665,7 +752,7 @@ async function loadMonitoringConfig() {
             });
         }
 
-        // Initialiser l'affichage
+        // Initialise the display
         if (newVolumesSettings && settingsMonitorNew) {
             newVolumesSettings.style.display = settingsMonitorNew.checked ? 'block' : 'none';
         }

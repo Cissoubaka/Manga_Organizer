@@ -73,7 +73,7 @@ def test_reinitialisation_impose_un_changement(app, admin, user):
     assert change('Temporaire1', 'Temporaire1').status_code == 400   # identique
     assert change('mauvais', 'NouveauMdp1').status_code == 401       # ancien incorrect
     assert change('Temporaire1', 'court').status_code == 400         # trop court
-    assert change('Temporaire1', 'admin123').status_code == 400      # mot de passe public
+    assert change('Temporaire1', 'admin123').status_code == 400      # public password
 
     assert change('Temporaire1', 'NouveauMdp1').get_json()['success']
     assert client.get('/').status_code == 200

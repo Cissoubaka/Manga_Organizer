@@ -95,7 +95,7 @@ def log_import_operation(operation_id, operation_type, import_path, status='star
 
 def log_import_file(operation_id, filename, source_path, destination_path, series_title, action, status,
                     message='', series_id=None, previous_path=None, previous_moved_to=None):
-    """Enregistre l'import d'un fichier"""
+    """Records the import of a file"""
     conn = None
     try:
         conn = database.connect(current_app.config['DATABASE'], timeout=120.0)

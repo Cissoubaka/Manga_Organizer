@@ -240,7 +240,7 @@ def _words(text):
 
 
 def _simplify(text):
-    """Forme comparable d'un titre (voir _words), d'un seul tenant"""
+    """Comparable form of a title (see _words), in one piece"""
     return ''.join(_words(text))
 
 

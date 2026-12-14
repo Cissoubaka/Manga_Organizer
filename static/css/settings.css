@@ -64,7 +64,7 @@
 .frequency-group .form-row { max-width: 420px; }
 .next-check { font-size: 0.85rem; color: var(--text-muted); }
 
-/* Mot de passe + bouton afficher */
+/* Password + show button */
 .password-input-group { display: flex; gap: 8px; }
 .password-input-group input { flex: 1; }
 .btn-toggle-password {
@@ -81,7 +81,7 @@
 }
 .btn-toggle-password:hover { color: var(--text); border-color: var(--accent); }
 
-/* Messages en ligne */
+/* Inline messages */
 .message {
     display: none;
     margin-top: 16px;
@@ -96,7 +96,7 @@
 .message.warning { background: var(--warning-soft); color: var(--warning); border-color: rgba(251, 191, 36, 0.3); }
 .message.info { background: var(--info-soft); color: var(--info); border-color: rgba(96, 165, 250, 0.3); }
 
-/* Indexeurs Prowlarr */
+/* Prowlarr indexers */
 .indexers-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
 .indexer-item {
     padding: 14px 16px;
@@ -117,7 +117,7 @@
 .indexer-categories .checkbox-label.sub { padding-left: 14px; }
 .indexer-item > .hint { margin-top: 8px; }
 
-/* Aide */
+/* Help */
 .help-section { margin-top: 28px; }
 .help-section h3 { font-size: 0.82rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 10px; }
 .help-details {
@@ -191,3 +191,7 @@
 .log-level-option input { margin-top: 3px; }
 .log-level-option span { display: flex; flex-direction: column; gap: 2px; }
 .log-level-option small { color: var(--text-muted); font-weight: 400; }
+
+/* Notifications: one card per event, two columns */
+.notification-events { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.notification-events .log-level-option { margin: 0; }

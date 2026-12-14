@@ -48,6 +48,7 @@ Application web pour gérer une collection de mangas numériques : inventaire de
 - Comptes utilisateurs avec rôle administrateur
 - Journal d'audit : tableau de bord, alertes, exports CSV, JSON et PDF
 - Logs techniques consultables dans l'interface (filtres, recherche, suivi en direct, téléchargement), niveau normal ou détaillé
+- Notifications Discord (webhook), au choix des événements : volumes envoyés au téléchargement, nouveaux volumes, import automatique, mises à jour MangaBaka, tâches en échec, adresses IP bloquées
 - Identifiants des services tiers chiffrés sur le disque
 - Interface en anglais ou en français, au choix de chaque utilisateur (menu latéral ou page de connexion)
 

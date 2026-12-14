@@ -25,7 +25,7 @@ SUPPORTED_EXTENSIONS = {'.cbz', '.cbr', '.cb7', '.zip', '.rar', '.7z', '.pdf', '
 
 IMAGE_EXTENSIONS = ('.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif')
 
-# Outil 7-Zip en ligne de commande (paquet p7zip-full / 7zip)
+# 7-Zip command line tool (p7zip-full / 7zip package)
 SEVEN_ZIP = next((shutil.which(name) for name in ('7z', '7za', '7zz') if shutil.which(name)), None)
 
 
@@ -101,7 +101,7 @@ class LibraryScanner:
         normalized_name = name_without_ext
 
         # Replace dots with spaces, unless preceded/followed by a digit
-        normalized_name = re.sub(r'\.(?!\d)', ' ', normalized_name)  # Point non suivi d'un chiffre
+        normalized_name = re.sub(r'\.(?!\d)', ' ', normalized_name)  # Dot not followed by a digit
         normalized_name = re.sub(r'(?<!\d)\.', ' ', normalized_name)  # Dot not preceded by a digit
         
         # Replace underscores and special characters with spaces
@@ -162,7 +162,7 @@ class LibraryScanner:
             title_patterns = [
                 r'^(.+?)\s+(?:Tome|T[\s\.]?\d+|Vol|Volume|v[\s\.]?\d+|#\d+|-\s*\d+)',  # Patterns explicites
                 r'^(.+?)\s+(\d{1,2})\s*(?:\(|\[)',  # Title before number + parenthesis/bracket (e.g. "Golden kamui 01 (Noda)")
-                r'^(.+?)\s+\d{1,2}\s+(?=[A-Za-z])',  # Titre avant nombre + mot (ex: "Golden kamui 08 Noda")
+                r'^(.+?)\s+\d{1,2}\s+(?=[A-Za-z])',  # Title before number + word (e.g. "Golden kamui 08 Noda")
             ]
             title_match = None
             for pattern in title_patterns:
@@ -711,7 +711,7 @@ class LibraryScanner:
         cursor.execute('SELECT COUNT(*) FROM series WHERE library_id = ?', (library_id,))
         series_count = cursor.fetchone()[0]
 
-        # Nombre total de volumes
+        # Total number of volumes
         cursor.execute('''
             SELECT COUNT(*)
             FROM volumes v

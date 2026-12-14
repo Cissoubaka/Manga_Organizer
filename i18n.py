@@ -50,7 +50,7 @@ def catalog(lang):
 
 
 def get_language():
-    """Langue de l'utilisateur courant"""
+    """Language of the current user"""
     lang = getattr(_thread_language, 'lang', None)
     if lang:
         return lang

@@ -69,7 +69,7 @@
     border-top: 1px solid var(--border);
 }
 
-/* ----- Fichier ----- */
+/* ----- File ----- */
 .import-file-card {
     display: flex;
     gap: 14px;
@@ -108,7 +108,7 @@
     background: var(--warning-soft);
 }
 
-/* ----- Historique ----- */
+/* ----- History ----- */
 .table-scroll { overflow-x: auto; }
 .table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .table td.actions { text-align: right; white-space: nowrap; }

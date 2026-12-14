@@ -263,7 +263,7 @@ function toggleUnenrichedFilter() {
 }
 
 async function scanLibrary(passedLibraryId) {
-    // Support deux modes d'appel:
+    // Two ways of calling it:
     // 1. From library.html: without a parameter, uses the global libraryId and event.target for the button
     // 2. From index.html: with libraryId as a parameter
     
@@ -1009,7 +1009,7 @@ async function addTagToSeries(seriesId) {
         // Add the new tag
         tags.push(tagText);
         
-        // Sauvegarder
+        // Save
         const updateResponse = await fetch(`/api/series/${seriesId}/tags`, {
             method: 'PUT',
             headers: {
@@ -1049,7 +1049,7 @@ async function removeTagFromSeries(seriesId, tag, event) {
         // Remove the tag
         tags = tags.filter(t => t !== tag);
         
-        // Sauvegarder
+        // Save
         const updateResponse = await fetch(`/api/series/${seriesId}/tags`, {
             method: 'PUT',
             headers: {
@@ -1107,7 +1107,7 @@ window.onclick = function(event) {
     }
 }
 
-// ========== RENOMMAGE DE FICHIERS ==========
+// ========== FILE RENAMING ==========
 
 let currentRenameSeriesId = null;
 let currentRenameSeries = null;

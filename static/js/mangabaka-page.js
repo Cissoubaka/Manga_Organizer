@@ -441,7 +441,7 @@ async function loadRefreshPending() {
             ? t('{pending} série(s) en cours à mettre à jour.', {pending: data.pending})
             : t('Toutes les séries en cours sont à jour.');
     } catch (error) {
-        // information facultative
+        // optional information
     }
 }
 

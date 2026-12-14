@@ -103,7 +103,7 @@ def test_renommage(admin, reader, imported):
     assert all(r['success'] for r in results)
     assert sorted(os.listdir(imported['series_path'])) == ['Testseries - Tome 1.cbz', 'Testseries - Tome 2.cbz']
 
-    for bad_pattern in ('../[T]', 'same.[E]'):  # chemin, collision de noms
+    for bad_pattern in ('../[T]', 'same.[E]'):  # path, name collision
         preview = admin.post(f'/api/series/{series_id}/rename/preview', {'pattern': bad_pattern}).get_json()
         assert all(p.get('error') for p in preview['preview'])
     assert reader.post(f'/api/series/{series_id}/rename/execute', {'pattern': 'x [V].[E]'}).status_code == 403
@@ -209,7 +209,7 @@ def test_divers(admin, anon):
     (200, 'Ok.', True),                                                    # ancienne API
     (200, 'Fails.', False),
     (200, '{"success_count":1,"pending_count":0,"failure_count":0}', True),  # WebAPI 2.14+
-    (202, '{"success_count":0,"pending_count":1,"failure_count":0}', True),  # magnet en attente
+    (202, '{"success_count":0,"pending_count":1,"failure_count":0}', True),  # pending magnet
     (200, '{"success_count":0,"pending_count":0,"failure_count":1}', False),
     (409, '', False),
     (403, 'Forbidden', False),

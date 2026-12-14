@@ -11,6 +11,7 @@ from pathlib import Path
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 
+import notifications
 from paths import data_path, atomic_write_json
 import logging
 
@@ -71,6 +72,7 @@ class IPBlocker:
             if entry['count'] >= MAX_FAILED_ATTEMPTS:
                 entry['blocked_until'] = (_utcnow() + timedelta(minutes=BLOCK_DURATION_MINUTES)).isoformat()
                 logger.warning(f"IP BLOCKED: {ip_address} for {BLOCK_DURATION_MINUTES} minutes")
+                notifications.ip_blocked(ip_address, BLOCK_DURATION_MINUTES)
             else:
                 remaining = MAX_FAILED_ATTEMPTS - entry['count']
                 logger.warning(f"Failed attempt #{entry['count']}/{MAX_FAILED_ATTEMPTS} from {ip_address} "

@@ -63,7 +63,7 @@ def library_detail(library_id):
 @login_required
 @admin_required
 def import_page():
-    """Page d'import de mangas"""
+    """Manga import page"""
     return render_template('import.html')
 
 
@@ -559,7 +559,7 @@ def get_library_stats_route(library_id):
         ''', (library_id,))
         total_series = cursor.fetchone()[0]
 
-        # Nombre total de volumes
+        # Total number of volumes
         cursor.execute('''
             SELECT COUNT(*) 
             FROM volumes v
@@ -577,7 +577,7 @@ def get_library_stats_route(library_id):
         ''', (library_id,))
         total_size = cursor.fetchone()[0]
 
-        # Moyenne de pages
+        # Average number of pages
         cursor.execute('''
             SELECT COALESCE(AVG(v.page_count), 0)
             FROM volumes v
@@ -906,7 +906,7 @@ def cleanup_import_directory():
         return jsonify({'error': str(e)}), 500
 
 
-# ========== RENOMMAGE DE FICHIERS ==========
+# ========== FILE RENAMING ==========
 
 def _rename_plan(series_id, pattern):
     """(series, plan) for renaming, or (None, (error response, code))"""
@@ -1107,7 +1107,7 @@ def create_series_directory(library_id):
         return jsonify({'error': str(e)}), 500
 
 
-# ========== FONCTIONS D'IMPORT AUTOMATIQUE ==========
+# ========== AUTOMATIC IMPORT FUNCTIONS ==========
 
 def load_library_import_config():
     """Loads the automatic import settings (missing defaults filled in)"""
@@ -1267,7 +1267,7 @@ def import_config():
     return jsonify({'success': True, 'config': config})
 
 
-# ========== ROUTES API D'HISTORIQUE D'IMPORT ==========
+# ========== IMPORT HISTORY API ROUTES ==========
 
 @library_bp.route('/api/import/history', methods=['GET'])
 @login_required

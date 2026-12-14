@@ -560,7 +560,7 @@ function selectAllFiltered(side) {
     updateMoveButtons();
 }
 
-// Animation de sortie
+// Exit animation
 const style = document.createElement('style');
 style.textContent = `
     @keyframes slideOut {

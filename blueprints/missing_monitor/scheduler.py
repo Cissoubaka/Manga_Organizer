@@ -8,6 +8,7 @@ from typing import Dict
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 
+import notifications
 import tasks
 from i18n import _
 
@@ -187,13 +188,24 @@ class MonitorManager:
         if self.downloader.was_recently_sent(title, vol_num):
             stats['skipped_already_sent'] = stats.get('skipped_already_sent', 0) + 1
             return
-        success, msg = self.downloader.send_torrent_download(exact[0]['link'], title, vol_num)
+        link = exact[0]['link']
+        success, msg = self.downloader.send_torrent_download(link, title, vol_num)
         if success:
             stats['downloads_sent'] += 1
+            client = 'aMule' if link.startswith('ed2k://') else 'qBittorrent'
+            stats.setdefault('sent', []).append((title, vol_num, client))
             logger.info(f"{title} vol. {vol_num} : {msg}")
         else:
             stats['errors'].append(msg)
+            stats.setdefault('failed_downloads', []).append((title, vol_num, msg))
             logger.warning(f"{title} vol. {vol_num} : {msg}")
+
+    @staticmethod
+    def _notify(stats):
+        """One Discord summary per run (volumes sent, failures, new volumes)"""
+        notifications.new_volumes(stats.get('new_items', []))
+        notifications.downloads_sent(stats.get('sent', []))
+        notifications.downloads_failed(stats.get('failed_downloads', []))
 
     def run_missing_volume_check(self, search_enabled: bool = True,
                                  download_enabled: bool = False) -> Dict:
@@ -253,6 +265,7 @@ class MonitorManager:
 
         stats['duration_seconds'] = (datetime.now() - check_start).total_seconds()
         stats['cache_stats'] = self.searcher._cache.stats() if self.searcher else {}
+        self._notify(stats)
         return stats
 
     def run_new_volume_check(self, auto_download_enabled: bool = False) -> Dict:
@@ -296,6 +309,7 @@ class MonitorManager:
                     new_volume_num = current_max + 1
                     logger.info(f"Nouveau volume détecté: {title} Vol {new_volume_num} (MangaBaka: {new_total})")
                     stats['new_volumes_found'] += 1
+                    stats.setdefault('new_items', []).append((title, new_volume_num, new_total))
 
                     results = self.searcher.search_for_new_volumes(title, new_volume_num)
                     stats['searches_performed'] += 1
@@ -315,9 +329,10 @@ class MonitorManager:
             logger.error(msg, exc_info=True)
 
         stats['duration_seconds'] = (datetime.now() - check_start).total_seconds()
+        self._notify(stats)
         return stats
 
 
-# Instances globales
+# Global instances
 monitor_manager = MonitorManager()
 missing_volume_scheduler = MissingVolumeScheduler()

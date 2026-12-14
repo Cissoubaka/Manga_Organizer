@@ -14,6 +14,7 @@ import logging
 import threading
 import time
 import i18n
+import notifications
 from i18n import _
 
 logger = logging.getLogger(__name__)
@@ -83,6 +84,7 @@ def _end(result=None, error=None):
     _lock.release()
     if error:
         logger.error(f"Tâche en échec après {duration:.1f} s : {label} ({error})")
+        notifications.task_failed(label, error)
     else:
         logger.info(f"Tâche terminée en {duration:.1f} s : {label}")
 

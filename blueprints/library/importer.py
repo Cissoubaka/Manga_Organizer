@@ -364,5 +364,8 @@ def run_import(files_to_import, import_base_path, operation_type='manual_import'
         'skipped_count': counts['skipped'],
         'failed_count': counts['failed'],
         'failures': failures,
+        'imported_files': [{'filename': r['filename'], 'series_title': r.get('series_title', ''),
+                            'action': r['action']}
+                           for r in records if r['action'] in ('imported', 'replaced')],
         'cleaned_directories': cleaned,
     }

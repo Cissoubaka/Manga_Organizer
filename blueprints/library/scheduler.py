@@ -5,6 +5,7 @@ import os
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
+import notifications
 import tasks
 import logging
 from i18n import _
@@ -16,7 +17,7 @@ MIN_FILE_AGE_SECONDS = 120
 
 
 class LibraryImportScheduler:
-    """Gestionnaire de l'import automatique de fichiers"""
+    """Manager of the automatic file import"""
     
     def __init__(self, app=None):
         self.scheduler = None
@@ -113,6 +114,7 @@ class LibraryImportScheduler:
 
                 if success:
                     logger.info(f"Import automatique complété: {stats['imported_count']} importés")
+                    notifications.import_finished(stats)
                 else:
                     logger.error("Erreur lors de l'import automatique")
 

@@ -52,7 +52,7 @@ def test_titre_qui_en_prolonge_un_autre(wanted, title, expected):
     assert _extends(_words(wanted), _words(title)) is expected
 
 
-# ------------------------------------------------------------- recherche
+# ------------------------------------------------------------- search
 def best(fake, title, results, exact=True, **by_query):
     from blueprints.mangabaka.client import MangaBakaClient
     fake.search_results = {title: results, **by_query}

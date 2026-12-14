@@ -64,7 +64,7 @@ handler.setFormatter(formatter)
 audit_logger.addHandler(handler)
 
 # ============================================================================
-# FUNCTIONS UTILITAIRES
+# UTILITY FUNCTIONS
 # ============================================================================
 
 def get_request_info():
@@ -151,7 +151,7 @@ def audit_action(action_type, message_template=None):
                 
                 return result
             except Exception as e:
-                # Log erreur
+                # Log the error
                 log_audit(action_type, f'Erreur: {str(e)}', level='ERROR', 
                          function=f.__name__, error=str(e))
                 raise
@@ -190,7 +190,7 @@ class AuditActions:
     SUSPICIOUS_ACTIVITY = ('SECURITY', 'Activité suspecte détectée')
     RATE_LIMIT_EXCEEDED = ('SECURITY', 'Limite de taux dépassée')
     
-    # Erreurs
+    # Errors
     ERROR_OCCURRED = ('ERROR', 'Erreur applicative')
 
 # ============================================================================

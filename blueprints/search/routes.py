@@ -42,7 +42,7 @@ def _search_error(error):
 @search_bp.route('/search')
 @login_required
 def search_page():
-    """Page de recherche Prowlarr"""
+    """Prowlarr search page"""
     return render_template('search.html')
 
 

@@ -17,7 +17,7 @@ COVERS_DIR = os.path.join(DATA_DIR, 'covers')
 
 
 def data_path(*parts):
-    """Retourne un chemin absolu sous DATA_DIR"""
+    """Returns an absolute path under DATA_DIR"""
     return os.path.join(DATA_DIR, *parts)
 
 

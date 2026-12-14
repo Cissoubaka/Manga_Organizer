@@ -49,9 +49,13 @@ _SECRET_RE = re.compile(
     re.IGNORECASE)
 
 
+# Discord webhook URL: the last part is its secret token
+_WEBHOOK_RE = re.compile(r'(discord(?:app)?\.com/api/webhooks/\d+/)[\w-]+')
+
+
 def redact(text):
-    """Masks secrets (apikey=…, password: …) in a text"""
-    return _SECRET_RE.sub(r'\1***', text)
+    """Masks secrets (apikey=…, password: …, webhook tokens) in a text"""
+    return _WEBHOOK_RE.sub(r'\1***', _SECRET_RE.sub(r'\1***', text))
 
 
 class RedactingFormatter(logging.Formatter):

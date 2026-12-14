@@ -314,7 +314,7 @@ async function searchSources() {
 }
 
 // ============================================
-// Utilitaires d'interface
+// Interface helpers
 // ============================================
 
 function showLoading(step, show) {

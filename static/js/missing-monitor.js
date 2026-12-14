@@ -2,7 +2,7 @@
  * Missing volume monitoring
  */
 
-// Variables globales
+// Global variables
 let currentLibrariesData = [];
 let currentSeriesData = [];
 let currentSearchResults = [];
@@ -392,7 +392,7 @@ function displaySeriesGrid(series) {
         const missingVols = missingVolumesOf(s);
         const missingVolsStr = missingVols.join(', ');
         const missingCount = missingVols.length;
-        const isMonitored = s.enabled !== 0; // 0 = non suivi, 1 = suivi
+        const isMonitored = s.enabled !== 0; // 0 = not monitored, 1 = monitored
         const volumes = s.mangabaka_total_volumes
             ? t('{count} / {total} volumes', {count: s.total_local, total: s.mangabaka_total_volumes})
             : t('{count} volume(s)', {count: s.total_local});

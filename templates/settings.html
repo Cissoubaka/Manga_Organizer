@@ -16,6 +16,7 @@
     <button class="tab-button" data-tab="qbittorrent" onclick="switchTab('qbittorrent')">qBittorrent</button>
     <button class="tab-button" data-tab="monitoring" onclick="switchTab('monitoring')">{{ _('Surveillance') }}</button>
     <button class="tab-button" data-tab="badges" onclick="switchTab('badges')">{{ _('Badges') }}</button>
+    <button class="tab-button" data-tab="notifications" onclick="switchTab('notifications')">{{ _('Notifications') }}</button>
     <button class="tab-button" data-tab="logging" onclick="switchTab('logging')">{{ _('Journalisation') }}</button>
     <div class="app-version">
         <span>Manga Organizer</span>
@@ -25,7 +26,7 @@
 </nav>
 
 <div class="settings-content">
-    <!-- Onglet aMule -->
+    <!-- aMule tab -->
     <div class="tab-content active" id="tab-amule">
         <div class="settings-section">
             <div class="section-header">
@@ -93,7 +94,7 @@
                 <div id="settingsMessage" class="message"></div>
             </div>
 
-            <!-- Aide configuration -->
+            <!-- Configuration help -->
             <div class="help-section">
                 <h3>{{ _('Aide à la configuration') }}</h3>
                 
@@ -143,7 +144,7 @@
         </div>
     </div>
 
-    <!-- Onglet Prowlarr -->
+    <!-- Prowlarr tab -->
     <div class="tab-content" id="tab-prowlarr">
         <div class="settings-section">
             <div class="section-header">
@@ -223,7 +224,7 @@
                 <div id="indexersMessage" class="message"></div>
             </div>
 
-            <!-- Aide configuration -->
+            <!-- Configuration help -->
             <div class="help-section">
                 <h3>{{ _('Aide à la configuration') }}</h3>
                 
@@ -268,7 +269,7 @@
         </div>
     </div>
 
-    <!-- Onglet qBittorrent -->
+    <!-- qBittorrent tab -->
     <div class="tab-content" id="tab-qbittorrent">
         <div class="settings-section">
             <div class="section-header">
@@ -345,7 +346,7 @@
                 <div id="qbittorrentMessage" class="message"></div>
             </div>
 
-            <!-- Aide configuration -->
+            <!-- Configuration help -->
             <div class="help-section">
                 <h3>{{ _('Aide à la configuration') }}</h3>
                 
@@ -393,7 +394,7 @@
         </div>
     </div>
 
-    <!-- Onglet Badges -->
+    <!-- Badges tab -->
     <div class="tab-content" id="tab-badges">
         <div class="settings-section">
             <div class="section-header">
@@ -405,7 +406,7 @@
 
             <div class="settings-card">
                 <div class="badge-config-grid">
-                    <!-- Badge Finie (Vert) -->
+                    <!-- "Finished" badge (green) -->
                     <div class="badge-config-item">
                         <div class="badge-label">
                             <strong>{{ _('Finie') }}</strong>
@@ -417,7 +418,7 @@
                         </div>
                     </div>
 
-                    <!-- Badge En Cours (Rouge) -->
+                    <!-- "Ongoing" badge (red) -->
                     <div class="badge-config-item">
                         <div class="badge-label">
                             <strong>{{ _('En cours') }}</strong>
@@ -429,7 +430,7 @@
                         </div>
                     </div>
 
-                    <!-- Badge Incomplet (Orange) -->
+                    <!-- "Incomplete" badge (orange) -->
                     <div class="badge-config-item">
                         <div class="badge-label">
                             <strong>{{ _('Incomplet') }}</strong>
@@ -441,7 +442,7 @@
                         </div>
                     </div>
 
-                    <!-- Badge Manquant (Bleu) -->
+                    <!-- "Missing" badge (blue) -->
                     <div class="badge-config-item">
                         <div class="badge-label">
                             <strong>{{ _('Manquant') }}</strong>
@@ -466,7 +467,104 @@
         </div>
     </div>
 
-    <!-- Onglet Journalisation -->
+    <!-- Logging tab -->
+    <!-- Notifications tab -->
+    <div class="tab-content" id="tab-notifications">
+        <div class="settings-section">
+            <div class="section-header">
+                <h2>{{ _('Notifications') }}</h2>
+                <p class="section-description">
+                    {{ _("Recevez un message dans un salon Discord quand il se passe quelque chose dans l'application. Choisissez les événements qui vous intéressent.") }}
+                </p>
+            </div>
+
+            <div class="settings-card">
+                <div class="form-group checkbox-group">
+                    <input type="checkbox" id="notifyEnabled">
+                    <label for="notifyEnabled">
+                        <strong>{{ _('Activer les notifications Discord') }}</strong>
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label for="notifyWebhook">{{ _('Adresse du webhook Discord') }}</label>
+                    <input type="password" id="notifyWebhook" autocomplete="off" spellcheck="false"
+                           placeholder="https://discord.com/api/webhooks/…">
+                    <small class="help-text" id="notifyWebhookHelp">{{ _('Dans Discord : Paramètres du salon > Intégrations > Webhooks > Nouveau webhook > Copier l\'URL du webhook.') }}</small>
+                </div>
+
+                <div class="form-group">
+                    <span class="group-label">{{ _('Événements') }}</span>
+                    <div class="notification-events">
+                    <label class="checkbox-label log-level-option">
+                        <input type="checkbox" name="notifyEvent" value="download_sent">
+                        <span>
+                            <strong>{{ _("Volume envoyé au téléchargement") }}</strong>
+                            <small>{{ _("La surveillance a envoyé un volume à qBittorrent ou aMule.") }}</small>
+                        </span>
+                    </label>
+                    <label class="checkbox-label log-level-option">
+                        <input type="checkbox" name="notifyEvent" value="download_failed">
+                        <span>
+                            <strong>{{ _("Échec d'envoi au téléchargement") }}</strong>
+                            <small>{{ _("Le client de téléchargement a refusé un volume.") }}</small>
+                        </span>
+                    </label>
+                    <label class="checkbox-label log-level-option">
+                        <input type="checkbox" name="notifyEvent" value="new_volume">
+                        <span>
+                            <strong>{{ _("Nouveau volume disponible") }}</strong>
+                            <small>{{ _("MangaBaka annonce un volume après le dernier que vous possédez.") }}</small>
+                        </span>
+                    </label>
+                    <label class="checkbox-label log-level-option">
+                        <input type="checkbox" name="notifyEvent" value="import_done">
+                        <span>
+                            <strong>{{ _("Import automatique terminé") }}</strong>
+                            <small>{{ _("Des fichiers ont été rangés dans une bibliothèque.") }}</small>
+                        </span>
+                    </label>
+                    <label class="checkbox-label log-level-option">
+                        <input type="checkbox" name="notifyEvent" value="import_errors">
+                        <span>
+                            <strong>{{ _("Erreurs d'import") }}</strong>
+                            <small>{{ _("Des fichiers n'ont pas pu être importés automatiquement.") }}</small>
+                        </span>
+                    </label>
+                    <label class="checkbox-label log-level-option">
+                        <input type="checkbox" name="notifyEvent" value="mangabaka_changes">
+                        <span>
+                            <strong>{{ _("Séries mises à jour par MangaBaka") }}</strong>
+                            <small>{{ _("Changement de statut (série terminée…) ou du nombre de volumes, lors de la mise à jour de la nuit.") }}</small>
+                        </span>
+                    </label>
+                    <label class="checkbox-label log-level-option">
+                        <input type="checkbox" name="notifyEvent" value="task_failed">
+                        <span>
+                            <strong>{{ _("Tâche en échec") }}</strong>
+                            <small>{{ _("Un scan, un enrichissement, un import ou une surveillance s'est arrêté sur une erreur.") }}</small>
+                        </span>
+                    </label>
+                    <label class="checkbox-label log-level-option">
+                        <input type="checkbox" name="notifyEvent" value="ip_blocked">
+                        <span>
+                            <strong>{{ _("Adresse IP bloquée") }}</strong>
+                            <small>{{ _("Trop d'échecs de connexion depuis une même adresse.") }}</small>
+                        </span>
+                    </label>
+                    </div>
+                </div>
+
+                <div id="notificationsMessage" class="message"></div>
+                <div class="form-actions">
+                    <button class="btn btn-primary" onclick="saveNotifications()">{{ _('Enregistrer') }}</button>
+                    <button class="btn btn-secondary" onclick="testNotifications()">{{ _('Envoyer un message de test') }}</button>
+                    <button class="btn btn-ghost" id="notifyForget" onclick="forgetWebhook()" hidden>{{ _("Oublier l'adresse") }}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="tab-content" id="tab-logging">
         <div class="settings-section">
             <div class="section-header">
@@ -505,7 +603,7 @@
         </div>
     </div>
 
-    <!-- Onglet Surveillance -->
+    <!-- Monitoring tab -->
     <div class="tab-content" id="tab-monitoring">
         <div class="settings-section">
             <div class="section-header">

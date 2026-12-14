@@ -54,7 +54,7 @@ a.series-title:hover { color: var(--accent); text-decoration: underline; }
 .series-info { font-size: 0.8rem; color: var(--text-faint); }
 .series-missing { color: var(--warning); }
 
-/* Interrupteur suivi / non suivi */
+/* Monitored / not monitored switch */
 .switch {
     display: inline-flex;
     align-items: center;
@@ -84,7 +84,7 @@ a.series-title:hover { color: var(--accent); text-decoration: underline; }
 .switch:focus-visible { outline: none; }
 .switch:focus-visible::after { box-shadow: var(--ring); }
 
-/* ----- Recherche manuelle ----- */
+/* ----- Manual search ----- */
 .search-form-row { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
 .search-form-row .form-group { flex: 1; min-width: 160px; margin: 0; }
 

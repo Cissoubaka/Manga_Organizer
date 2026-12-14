@@ -101,7 +101,7 @@
 .refresh-pending { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 12px; }
 .refresh-pending:empty { display: none; }
 
-/* ----- Aide ----- */
+/* ----- Help ----- */
 .prose { max-width: 760px; line-height: 1.65; }
 .prose h2 { font-size: 1.25rem; margin-bottom: 10px; }
 .prose h3 { font-size: 1rem; margin: 22px 0 6px; }

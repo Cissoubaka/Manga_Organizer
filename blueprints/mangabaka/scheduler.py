@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
+import notifications
 import tasks
 from .client import refresh_ongoing
 from i18n import _
@@ -39,6 +40,7 @@ class RefreshScheduler:
         try:
             with tasks.exclusive('refresh', _('Mise à jour MangaBaka des séries en cours')):
                 result = refresh_ongoing(self.db_path)
+            notifications.mangabaka_changes(result['changes'])
             logger.info(f"Mise à jour MangaBaka : {result['refreshed_count']}/{result['total']} "
                         f"séries, {len(result['changes'])} changement(s), {len(result['errors'])} erreur(s)")
         except tasks.TaskBusy as e:

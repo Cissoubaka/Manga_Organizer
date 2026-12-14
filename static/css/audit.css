@@ -11,7 +11,7 @@
 .nowrap { white-space: nowrap; }
 .table .num { text-align: right; font-variant-numeric: tabular-nums; }
 
-/* Graphiques */
+/* Charts */
 .charts-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

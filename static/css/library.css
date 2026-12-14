@@ -59,7 +59,7 @@
 .library-footer .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
 .library-footer .dot.never { background: var(--warning); }
 
-/* ----- Recherche globale (accueil) ----- */
+/* ----- Global search (home) ----- */
 .global-search { margin-bottom: 24px; }
 .global-search-results:empty { display: none; }
 .global-search-results {
@@ -330,7 +330,7 @@
 .tag-add { display: flex; gap: 6px; margin-top: 10px; max-width: 360px; }
 .tag-add input { padding: 6px 10px !important; font-size: 0.86rem !important; }
 
-/* Volumes manquants */
+/* Missing volumes */
 .missing-volumes-grid { display: flex; flex-wrap: wrap; gap: 8px; }
 .missing-volume-card {
     min-width: 54px;
@@ -414,7 +414,7 @@
 }
 
 /* ==========================================================================
-   Recherche d'un volume manquant (Prowlarr)
+   Search for a missing volume (Prowlarr)
    ========================================================================== */
 
 #search-ed2k-modal .modal-content { max-width: 860px; }
@@ -424,7 +424,7 @@
 
 
 /* ==========================================================================
-   Renommage de fichiers
+   File renaming
    ========================================================================== */
 
 .rename-modal-content { max-width: 760px !important; }

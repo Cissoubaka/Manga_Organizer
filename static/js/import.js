@@ -647,7 +647,7 @@ function calculateSimilarity(str1, str2) {
         return (shorter.length / longer.length) * 90;
     }
     
-    // Calcul de distance basique (nombre de mots en commun)
+    // Basic distance computation (number of common words)
     const words1 = str1.split(' ').filter(w => w.length > 2);
     const words2 = str2.split(' ').filter(w => w.length > 2);
     
@@ -855,7 +855,7 @@ function escapeHtml(text) {
     return String(text ?? '').replace(/[&<>"']/g, m => map[m]);
 }
 
-// ===== FONCTIONS D'IMPORT AUTOMATIQUE =====
+// ===== AUTOMATIC IMPORT FUNCTIONS =====
 
 async function loadAutoImportConfig() {
     try {

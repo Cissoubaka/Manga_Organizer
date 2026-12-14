@@ -47,7 +47,7 @@ def _get_secret_key():
 
 
 class Config:
-    """Configuration de base"""
+    """Base configuration"""
     
     # 🔐 SECURITY: SECRET_KEY generated or read from the environment
     SECRET_KEY = _get_secret_key()
@@ -83,7 +83,7 @@ class Config:
     # Databases
     DATABASE = os.path.join(DATA_DIR, 'manga_library.db')
     
-    # Fichiers de configuration
+    # Configuration files
     CONFIG_FILE = os.path.join(DATA_DIR, 'emule_config.json')
     PROWLARR_CONFIG_FILE = os.path.join(DATA_DIR, 'prowlarr_config.json')
     MISSING_MONITOR_CONFIG_FILE = os.path.join(DATA_DIR, 'missing_monitor_config.json')
@@ -126,7 +126,7 @@ class Config:
         'import_path': '',
         'auto_assign_enabled': True,
         'auto_assign_rules': [],  # List of the auto-assignment rules
-        'auto_import_interval': 60,  # en minutes
+        'auto_import_interval': 60,  # in minutes
         'auto_import_interval_unit': 'minutes'  # 'minutes', 'hours', 'days'
     }
     
@@ -228,7 +228,7 @@ class Config:
         # Last title search without a result: the library enrichment
         # only retries it after NOT_FOUND_RETRY_DAYS
         ('mangabaka_not_found_at', 'TIMESTAMP'),
-        ('tags', 'TEXT'),  # JSON array de tags
+        ('tags', 'TEXT'),  # JSON array of tags
         ('is_oneshot', 'INTEGER DEFAULT 0')  # 1 = one-shot (no volumes)
     ]
 
@@ -321,7 +321,7 @@ class DevelopmentConfig(Config):
 
 
 class ProductionConfig(Config):
-    """Configuration de production (cookies Secure : voir SESSION_COOKIE_SECURE)"""
+    """Production configuration (Secure cookies: see SESSION_COOKIE_SECURE)"""
     DEBUG = False
     TESTING = False
 

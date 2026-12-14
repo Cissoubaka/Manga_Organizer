@@ -233,7 +233,7 @@ def change_password_page():
 
 @auth_bp.route('/login', methods=['POST'])
 def login():
-    """Route de connexion (API JSON)"""
+    """Login route (JSON API)"""
     try:
         # 🔐 SECURITY: check whether the IP is blocked
         ip_address = get_remote_address()
@@ -583,7 +583,7 @@ def get_user(user_id):
 @login_required
 @admin_required
 def update_user(user_id):
-    """Modifie un utilisateur (admin only)"""
+    """Edits a user (admin only)"""
     try:
         data = request.get_json(silent=True) or {}
         users = _load_users()
@@ -632,7 +632,7 @@ def update_user(user_id):
 @login_required
 @admin_required
 def delete_user(user_id):
-    """Supprime un utilisateur (admin only)"""
+    """Deletes a user (admin only)"""
     try:
         # Prevent deleting the main admin
         if user_id == '1':

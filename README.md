@@ -49,6 +49,7 @@ Web application to manage a digital manga collection: library inventory, metadat
 - Audit log: dashboard, alerts, CSV, JSON and PDF exports
 - Technical logs viewable in the interface (filters, search, live follow, download), normal or detailed level
 - Discord notifications (webhook), with the choice of events: volumes sent for download, new volumes, automatic import, MangaBaka updates, failed tasks, blocked IP addresses
+- Komga link: each series sheet opens the series in Komga to read it (Komga address and API key in the settings)
 - Third-party service credentials encrypted on disk
 - Interface in English or French, chosen by each user (side menu or login page)
 

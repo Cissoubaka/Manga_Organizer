@@ -190,6 +190,7 @@ def create_app(config_name='default'):
     from blueprints.missing_monitor import missing_monitor_bp
     from blueprints.audit import audit_bp
     from blueprints.logs import logs_bp
+    from blueprints.komga import komga_bp
 
     app.register_blueprint(library_bp)
     app.register_blueprint(search_bp)
@@ -201,6 +202,7 @@ def create_app(config_name='default'):
     app.register_blueprint(missing_monitor_bp, url_prefix='/api/missing-monitor')
     app.register_blueprint(audit_bp)
     app.register_blueprint(logs_bp)
+    app.register_blueprint(komga_bp, url_prefix='/api/komga')
     app.register_blueprint(auth_bp)
 
     # Background task tracking polls the server every 2 s:

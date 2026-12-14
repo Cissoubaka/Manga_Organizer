@@ -661,7 +661,7 @@ async function viewSeries(seriesId) {
                             <div class="meta-item${wide ? ' wide' : ''}"><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>
                         `).join('')}
                     </dl>
-                    <div class="series-detail-actions">${actions}</div>
+                    <div class="series-detail-actions" id="series-actions-${seriesId}">${actions}</div>
                     ${mangabakaLinkFormHtml(seriesId, enriched
                         ? t('Mauvaise série ? Collez le bon lien MangaBaka')
                         : t('Ou collez le lien de la série sur MangaBaka'))}
@@ -722,6 +722,7 @@ async function viewSeries(seriesId) {
             </div>
         `;
 
+        addKomgaLink(seriesId);  // not awaited: Komga may be slow
         await loadAndDisplayTags(seriesId);
 
         modalBody.querySelectorAll('.missing-volume-card').forEach(card => {
@@ -1457,6 +1458,21 @@ if (libraryId) {
         if (seriesParam) viewSeries(seriesParam);
     });
 }
+async function addKomgaLink(seriesId) {
+    // Button to read the series in Komga, added once Komga has answered
+    try {
+        const response = await fetch(`/api/komga/series/${seriesId}`);
+        if (!response.ok) return;
+        const data = await response.json();
+        const actions = document.getElementById(`series-actions-${seriesId}`);
+        if (!data.url || !actions || actions.querySelector('.komga-link')) return;
+        actions.insertAdjacentHTML('afterbegin',
+            `<a class="btn btn-primary btn-sm komga-link" href="${safeUrl(data.url)}" target="_blank" rel="noopener noreferrer">${t('Lire sur Komga')} ↗</a>`);
+    } catch (error) {
+        // Komga unreachable: the sheet simply has no link
+    }
+}
+
 function safeUrl(url) {
     // Only allows http(s)/magnet links (never javascript:)
     return /^(https?:\/\/|magnet:)/i.test(url || '') ? escapeHtml(url) : '#';

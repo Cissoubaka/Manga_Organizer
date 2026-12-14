@@ -14,6 +14,7 @@
     <button class="tab-button active" data-tab="amule" onclick="switchTab('amule')">{{ _('aMule / eMule') }}</button>
     <button class="tab-button" data-tab="prowlarr" onclick="switchTab('prowlarr')">Prowlarr</button>
     <button class="tab-button" data-tab="qbittorrent" onclick="switchTab('qbittorrent')">qBittorrent</button>
+    <button class="tab-button" data-tab="komga" onclick="switchTab('komga')">Komga</button>
     <button class="tab-button" data-tab="monitoring" onclick="switchTab('monitoring')">{{ _('Surveillance') }}</button>
     <button class="tab-button" data-tab="badges" onclick="switchTab('badges')">{{ _('Badges') }}</button>
     <button class="tab-button" data-tab="notifications" onclick="switchTab('notifications')">{{ _('Notifications') }}</button>
@@ -390,6 +391,59 @@
                         </ul>
                     </div>
                 </details>
+            </div>
+        </div>
+    </div>
+
+    <!-- Komga tab -->
+    <div class="tab-content" id="tab-komga">
+        <div class="settings-section">
+            <div class="section-header">
+                <h2>Komga</h2>
+                <p class="section-description">
+                    {{ _("Reliez l'application à votre serveur Komga : chaque fiche de série propose alors un lien pour la lire directement dans Komga.") }}
+                </p>
+            </div>
+
+            <div class="settings-card">
+                <div class="form-group checkbox-group">
+                    <input type="checkbox" id="komgaEnabled">
+                    <label for="komgaEnabled">
+                        <strong>{{ _("Activer l'intégration Komga") }}</strong>
+                        <span class="help-text">{{ _('Ajoute un bouton « Lire sur Komga » dans les fiches de série') }}</span>
+                    </label>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="komgaUrl">{{ _('Adresse de Komga') }}</label>
+                        <input type="text" id="komgaUrl" placeholder="http://localhost:25600">
+                        <small class="help-text">{{ _('Adresse utilisée par votre navigateur pour ouvrir Komga') }}</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="komgaApiKey">{{ _("Clé d'API") }}</label>
+                        <input type="password" id="komgaApiKey" autocomplete="off">
+                        <small class="help-text">{{ _("Dans Komga : Mon compte > Clés d'API") }}</small>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button class="btn btn-primary" onclick="saveKomgaSettings()">
+                        {{ _('Enregistrer') }}
+                    </button>
+                    <button class="btn btn-secondary" onclick="testKomgaConnection()">
+                        {{ _('Tester la connexion') }}
+                    </button>
+                </div>
+
+                <div id="komgaMessage" class="message"></div>
+            </div>
+
+            <div class="help-section">
+                <p class="help-text">
+                    {{ _('Les séries sont retrouvées dans Komga par le nom de leur dossier : Komga doit lire les mêmes dossiers que cette application.') }}
+                </p>
             </div>
         </div>
     </div>

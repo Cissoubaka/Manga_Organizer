@@ -309,6 +309,8 @@ function switchTab(tabName) {
         loadProwlarrSettings();
     } else if (tabName === 'qbittorrent') {
         loadQbittorrentSettings();
+    } else if (tabName === 'komga') {
+        loadKomgaSettings();
     } else if (tabName === 'badges') {
         initBadgeColorPickers();
     } else if (tabName === 'monitoring') {
@@ -919,4 +921,62 @@ function formatNextCheck(date) {
     }
     
     return t('Prochaine vérification: {prefix} à {timeName}', {prefix, timeName});
+}
+
+
+// ---------------------------------------------------------------- Komga
+async function loadKomgaSettings() {
+    try {
+        const response = await fetch('/api/komga/config');
+        const config = await response.json();
+        document.getElementById('komgaEnabled').checked = Boolean(config.enabled);
+        document.getElementById('komgaUrl').value = config.url || '';
+        // The saved key is never sent back: '****' means "keep it"
+        document.getElementById('komgaApiKey').value = config.api_key || '';
+    } catch (error) {
+        showSettingsMessage('komgaMessage', t('Erreur lors du chargement de la configuration'), 'error');
+    }
+}
+
+function komgaForm() {
+    return {
+        enabled: document.getElementById('komgaEnabled').checked,
+        url: document.getElementById('komgaUrl').value.trim(),
+        api_key: document.getElementById('komgaApiKey').value.trim()
+    };
+}
+
+async function saveKomgaSettings() {
+    try {
+        const response = await fetch('/api/komga/config', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(komgaForm())
+        });
+        const data = await response.json();
+        if (data.success) {
+            showSettingsMessage('komgaMessage', t('Configuration Komga enregistrée !'), 'success');
+            loadKomgaSettings();
+        } else {
+            showSettingsMessage('komgaMessage', t('Erreur:') + ' ' + data.error, 'error');
+        }
+    } catch (error) {
+        showSettingsMessage('komgaMessage', t('Erreur de connexion:') + ' ' + error.message, 'error');
+    }
+}
+
+async function testKomgaConnection() {
+    showSettingsMessage('komgaMessage', t('Test de connexion en cours...'), 'info');
+    try {
+        const response = await fetch('/api/komga/test', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(komgaForm())
+        });
+        const data = await response.json();
+        showSettingsMessage('komgaMessage', data.success ? data.message : data.error,
+                            data.success ? 'success' : 'error');
+    } catch (error) {
+        showSettingsMessage('komgaMessage', t('Erreur de connexion:') + ' ' + error.message, 'error');
+    }
 }

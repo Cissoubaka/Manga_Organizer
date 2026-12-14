@@ -577,6 +577,7 @@ input[type=number] { font-variant-numeric: tabular-nums; }
 .badge-danger, .status-cancelled { background: var(--danger-soft); color: var(--danger); }
 .badge-info, .status-ongoing { background: var(--info-soft); color: var(--info); }
 .badge-accent { background: var(--accent-soft); color: var(--accent-text); }
+.badge-genre { background: var(--surface-3); color: var(--text); }
 
 /* Status pill of a series (colour in --badge) */
 .status-badge {

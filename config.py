@@ -228,6 +228,16 @@ class Config:
         # Last title search without a result: the library enrichment
         # only retries it after NOT_FOUND_RETRY_DAYS
         ('mangabaka_not_found_at', 'TIMESTAMP'),
+        # Genres and themes (JSON arrays), audience, type, anime, rating:
+        # mangabaka_details_at stays NULL until they are fetched
+        ('mangabaka_genres', 'TEXT'),
+        ('mangabaka_demographic', 'TEXT'),
+        ('mangabaka_themes', 'TEXT'),
+        ('mangabaka_type', 'TEXT'),
+        ('mangabaka_has_anime', 'INTEGER'),
+        ('mangabaka_rating', 'INTEGER'),
+        ('mangabaka_content_rating', 'TEXT'),
+        ('mangabaka_details_at', 'TIMESTAMP'),
         ('tags', 'TEXT'),  # JSON array of tags
         ('is_oneshot', 'INTEGER DEFAULT 0')  # 1 = one-shot (no volumes)
     ]

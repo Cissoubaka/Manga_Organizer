@@ -9,6 +9,7 @@ Client for the public MangaBaka API (https://mangabaka.org/developers/api)
 """
 import difflib
 import hashlib
+import json
 import logging
 import os
 import re
@@ -40,6 +41,84 @@ STATUS_LABELS = {
     'cancelled': 'Abandonné',
     'upcoming': 'À paraître',
 }
+
+# MangaBaka genres -> French labels (translated at display time, like the
+# statuses). A genre missing here is kept with its English name.
+GENRE_LABELS = {
+    'Action': 'Action',
+    'Adult': 'Adulte',
+    'Adventure': 'Aventure',
+    'Boys Love': 'Boys Love',
+    'Comedy': 'Comédie',
+    'Drama': 'Drame',
+    'Fantasy': 'Fantasy',
+    'Girls Love': 'Girls Love',
+    'Hentai': 'Hentai',
+    'Historical': 'Historique',
+    'Horror': 'Horreur',
+    'Martial Arts': 'Arts martiaux',
+    'Mystery': 'Mystère',
+    'Psychological': 'Psychologique',
+    'Romance': 'Romance',
+    'Sci-Fi': 'Science-fiction',
+    'Slice of Life': 'Tranche de vie',
+    'Smut': 'Smut',
+    'Supernatural': 'Surnaturel',
+    'Thriller': 'Thriller',
+    'Tragedy': 'Tragédie',
+}
+# Audience demographic tags ("Audience Demographics > Male Oriented > Shounen")
+DEMOGRAPHIC_LABELS = {
+    'Shounen': 'Shōnen', 'Seinen': 'Seinen', 'Shoujo': 'Shōjo', 'Josei': 'Josei', 'Kodomo': 'Kodomo',
+}
+TAG_WEIGHTS = ('core', 'defining', 'recurrent', 'incidental', 'unweighted')
+# Main themes: most important tags first, from these branches of the tag tree
+# (character types, tropes or relationships say less about the story)
+THEME_BRANCHES = ('Themes', 'World Building', 'Settings', 'Species & Creatures', 'Occupations',
+                  'Locations', 'Time Period', 'Activities', 'Tone', 'Objects')
+MAX_THEMES = 6
+
+
+def _tag_rank(tag):
+    weight = tag.get('weight') or 'unweighted'
+    return TAG_WEIGHTS.index(weight) if weight in TAG_WEIGHTS else len(TAG_WEIGHTS)
+
+
+def _genres(tags):
+    genres = sorted((t for t in tags if t.get('is_genre')), key=_tag_rank)
+    labels = []
+    for tag in genres:
+        label = GENRE_LABELS.get(tag.get('name'), tag.get('name'))
+        if label and label not in labels:
+            labels.append(label)
+    return labels
+
+
+def _demographic(tags):
+    found = [t for t in tags if (t.get('name_path') or '').startswith('Audience Demographics >')
+             and t.get('name') in DEMOGRAPHIC_LABELS]
+    if not found:
+        return None
+    return DEMOGRAPHIC_LABELS[min(found, key=_tag_rank)['name']]
+
+
+def _themes(tags):
+    """A few main themes (English names): no genre, no spoiler, nothing explicit"""
+    candidates = []
+    for tag in tags:
+        branch = (tag.get('name_path') or '').split(' > ')[0]
+        if (tag.get('is_genre') or tag.get('is_spoiler') or branch not in THEME_BRANCHES
+                or tag.get('content_rating') not in ('safe', 'suggestive')
+                or tag.get('weight') not in ('core', 'defining')):
+            continue
+        candidates.append(tag)
+    # Keep the most precise tag: "Magic" goes if "Magic > Black/Dark Magic" is there
+    parents = {t.get('parent_id') for t in candidates}
+    candidates = [t for t in candidates if t.get('id') not in parents]
+    candidates.sort(key=lambda t: (_tag_rank(t), THEME_BRANCHES.index(t['name_path'].split(' > ')[0]),
+                                   -(t.get('series_count') or 0)))
+    return [t['name'] for t in candidates[:MAX_THEMES] if t.get('name')]
+
 
 class MangaBakaError(Exception):
     pass
@@ -107,7 +186,7 @@ class MangaBakaClient:
     def get_series(self, series_id):
         """Gets a series by its MangaBaka id (follows merges)."""
         for _attempt in range(3):
-            data = self._get(f'/series/{int(series_id)}')
+            data = self._get(f'/series/{int(series_id)}', {'schema': 'full'})
             if not data or not data.get('data'):
                 return None
             series = data['data']
@@ -401,6 +480,7 @@ def normalize_series(s):
     cover = s.get('cover') or {}
     template = cover.get('url_template')
     published = s.get('published') or {}
+    tags = s.get('tags') if isinstance(s.get('tags'), list) and all(isinstance(t, dict) for t in s['tags']) else None
 
     return {
         'id': s.get('id'),
@@ -419,6 +499,14 @@ def normalize_series(s):
         'year_end': _year(published.get('end_date')),
         'description': s.get('description'),
         'content_rating': s.get('content_rating'),
+        'rating': round(s['rating']) if isinstance(s.get('rating'), (int, float)) else None,
+        'has_anime': bool((s.get('anime') or {}).get('exists') or s.get('has_anime')),
+        # Genres, audience and themes come from the tags, only in the full
+        # record (get_series): search results do not have them
+        'details_loaded': isinstance(tags, list),
+        'genres': _genres(tags or []),
+        'demographic': _demographic(tags or []),
+        'themes': _themes(tags or []),
         'cover_url': template.replace('{width}', str(COVER_WIDTH)).replace('{format}', 'jpg') if template else None,
     }
 
@@ -447,8 +535,27 @@ def save_series_info(db_path, series_id, info, cover_path=None):
             info.get('editor'), info.get('status'), info.get('mangaka'),
             info.get('year_start'), info.get('year_end'), series_id,
         ))
+        exists = cursor.rowcount > 0
+        if exists and info.get('details_loaded'):
+            cursor.execute('''
+                UPDATE series SET
+                    mangabaka_genres = ?,
+                    mangabaka_demographic = ?,
+                    mangabaka_themes = ?,
+                    mangabaka_type = ?,
+                    mangabaka_has_anime = ?,
+                    mangabaka_rating = ?,
+                    mangabaka_content_rating = ?,
+                    mangabaka_details_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+            ''', (
+                json.dumps(info.get('genres') or [], ensure_ascii=False), info.get('demographic'),
+                json.dumps(info.get('themes') or [], ensure_ascii=False), info.get('type'),
+                int(bool(info.get('has_anime'))), info.get('rating'), info.get('content_rating'),
+                series_id,
+            ))
         conn.commit()
-        return cursor.rowcount > 0
+        return exists
     finally:
         conn.close()
 
@@ -472,6 +579,9 @@ def mark_not_found(db_path, series_id):
 def enrich_series(db_path, series_id, info, client=None):
     """Downloads the cover then saves the info. Returns True if OK."""
     client = client or MangaBakaClient()
+    if not info.get('details_loaded') and info.get('id'):
+        # Search result: fetch the full record for genres, audience and themes
+        info = client.get_series(info['id']) or info
     cover_path = client.download_cover(info)
     return save_series_info(db_path, series_id, info, cover_path)
 
@@ -521,23 +631,27 @@ MAX_CONSECUTIVE_ERRORS = 5
 
 
 def series_to_refresh(db_path, max_age_days=REFRESH_AFTER_DAYS):
-    """Enriched, unfinished series whose info is older than max_age_days"""
+    """Enriched series to update: unfinished ones whose info is older than
+    max_age_days, and any series still without genres, audience and themes
+    (enriched before they were fetched)"""
     conn = database.connect(db_path, timeout=30.0)
     try:
         return conn.execute(f'''
             SELECT id, title, mangabaka_id, mangabaka_status, mangabaka_total_volumes
             FROM series
             WHERE mangabaka_id IS NOT NULL
-              AND COALESCE(mangabaka_status, '') NOT IN ({','.join('?' * len(FINISHED_STATUSES))})
-              AND (mangabaka_updated_at IS NULL OR mangabaka_updated_at < datetime('now', ?))
-            ORDER BY mangabaka_updated_at
+              AND (mangabaka_details_at IS NULL
+                   OR (COALESCE(mangabaka_status, '') NOT IN ({','.join('?' * len(FINISHED_STATUSES))})
+                       AND (mangabaka_updated_at IS NULL OR mangabaka_updated_at < datetime('now', ?))))
+            ORDER BY mangabaka_details_at IS NOT NULL, mangabaka_updated_at
         ''', (*FINISHED_STATUSES, f'-{int(max_age_days)} days')).fetchall()
     finally:
         conn.close()
 
 
 def refresh_ongoing(db_path, max_age_days=REFRESH_AFTER_DAYS):
-    """Updates the ongoing series (status, volume count, cover...).
+    """Updates the ongoing series (status, volume count, cover, genres...)
+    and fetches the genres, audience and themes of series that lack them.
 
     Uses the MangaBaka id already known (no title search). Meant
     to run as a background task; returns a summary with the changes.

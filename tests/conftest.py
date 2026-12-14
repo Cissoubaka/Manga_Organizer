@@ -141,7 +141,8 @@ def mb_series(id, title, *other_titles, type='manga', status='En cours', total_v
         'status_raw': None, 'status': status, 'total_volumes': total_volumes,
         'total_chapters': None, 'editor': None, 'editor_is_french': False,
         'mangaka': None, 'year_start': None, 'year_end': None, 'description': None,
-        'content_rating': None, 'cover_url': None,
+        'content_rating': None, 'cover_url': None, 'rating': None, 'has_anime': False,
+        'details_loaded': True, 'genres': [], 'demographic': None, 'themes': [],
     }
 
 

@@ -175,9 +175,11 @@ def test_mise_a_jour_des_series_en_cours(admin, add_series, db, fake_mangabaka):
     fake_mangabaka.series_by_id[5] = mb_series(5, 'Fini', status='Terminé', total_volumes=10)
     old = add_series('One Piece', mangabaka_id=377, mangabaka_status='streaming', mangabaka_total_volumes=1,
                      mangabaka_updated_at='2000-01-01 00:00:00')
-    add_series('Terminée', mangabaka_id=5, mangabaka_status='Terminé', mangabaka_updated_at='2000-01-01 00:00:00')
+    add_series('Terminée', mangabaka_id=5, mangabaka_status='Terminé', mangabaka_updated_at='2000-01-01 00:00:00',
+               mangabaka_details_at='2000-01-01 00:00:00')
     add_series('Récente', mangabaka_id=377, mangabaka_status='En cours',
-               mangabaka_updated_at=db.execute("SELECT datetime('now', '-1 days')").fetchone()[0])
+               mangabaka_updated_at=db.execute("SELECT datetime('now', '-1 days')").fetchone()[0],
+               mangabaka_details_at='2000-01-01 00:00:00')
 
     # Only the ongoing series with old info is concerned
     assert admin.get('/api/mangabaka/refresh').get_json()['pending'] == 1
@@ -199,3 +201,88 @@ def test_mise_a_jour_refusee_si_une_tache_tourne(admin):
 def test_mise_a_jour_planifiee_chaque_nuit(app):
     from blueprints.mangabaka.scheduler import refresh_scheduler
     assert refresh_scheduler.scheduler.get_job('mangabaka_refresh') is not None
+
+
+# ------------------------------------------------- genres, audience, themes
+def raw_tag(id, path, weight='core', is_genre=False, spoiler=False, rating='safe', parent=None, count=100):
+    return {'id': id, 'name': path.split(' > ')[-1], 'name_path': path, 'weight': weight,
+            'is_genre': is_genre, 'is_spoiler': spoiler, 'content_rating': rating,
+            'parent_id': parent, 'series_count': count}
+
+
+def test_genres_public_et_themes_extraits():
+    from blueprints.mangabaka.client import normalize_series
+    raw = {
+        'id': 1915, 'titles': [{'title': 'Black Clover', 'language': 'en'}], 'type': 'manga',
+        'status': 'completed', 'final_volume': '38', 'rating': 77.2, 'content_rating': 'suggestive',
+        'anime': {'exists': True},
+        'tags': [
+            raw_tag(36, 'Settings > Fantasy', 'defining', is_genre=True),
+            raw_tag(39, 'Themes > Action', 'defining', is_genre=True),
+            raw_tag(5, 'Themes > Tragedy', 'recurrent', is_genre=True),
+            raw_tag(37, 'Themes > Adventure', 'defining', is_genre=True),
+            raw_tag(38, 'Audience Demographics > Male Oriented > Shounen'),
+            raw_tag(100, 'World Building > Magic'),
+            raw_tag(101, 'World Building > Magic > Black/Dark Magic', parent=100),
+            raw_tag(102, 'Themes > Kinship > Orphans'),
+            raw_tag(103, 'Narrative Tropes > Reincarnation', spoiler=True),          # spoiler
+            raw_tag(104, 'Character Types > Male Protagonist'),                       # not a theme branch
+            raw_tag(105, 'Themes > Violence', 'recurrent'),                           # minor
+            raw_tag(106, 'Sexual Content > Nudity', rating='erotica'),                # explicit
+        ],
+    }
+    info = normalize_series(raw)
+    assert info['details_loaded']
+    assert info['genres'] == ['Fantasy', 'Action', 'Aventure', 'Tragédie']   # French labels, by weight
+    assert info['demographic'] == 'Shōnen'
+    assert info['themes'] == ['Orphans', 'Black/Dark Magic']                  # "Magic" replaced by its child
+    assert (info['rating'], info['has_anime'], info['content_rating']) == (77, True, 'suggestive')
+
+    # Search results have no tags: nothing to save yet
+    assert not normalize_series({**raw, 'tags': None})['details_loaded']
+
+
+def test_libelles_de_genre_traduits():
+    import json
+    from blueprints.mangabaka.client import GENRE_LABELS
+    en = json.load(open('translations/en.json', encoding='utf-8'))
+    assert [label for label in GENRE_LABELS.values() if label not in en] == []
+
+
+def test_enrichissement_charge_la_fiche_complete(admin, add_series, db, fake_mangabaka):
+    full = mb_series(1915, 'Black Clover', status='Terminé', total_volumes=38)
+    full.update(genres=['Fantasy', 'Action'], demographic='Shōnen', themes=['Orphans'],
+                type='manga', rating=77, has_anime=True, content_rating='suggestive')
+    fake_mangabaka.series_by_id[1915] = full
+    found = mb_series(1915, 'Black Clover', status='Terminé', total_volumes=38)
+    found['details_loaded'] = False          # like a search result
+    fake_mangabaka.search_results['Black Clover'] = [found]
+
+    series_id = add_series('Black Clover')
+    response = admin.post(f'/api/mangabaka/enrich/{series_id}',
+                          {'search_by': 'title', 'value': 'Black Clover'})
+    assert response.get_json()['success'], response.get_json()
+
+    mb = admin.get(f'/api/series/{series_id}').get_json()['mangabaka']
+    assert mb['genres'] == ['Fantasy', 'Action'] and mb['demographic'] == 'Shōnen'
+    assert (mb['themes'], mb['rating'], mb['has_anime'], mb['type']) == (['Orphans'], 77, True, 'manga')
+    assert column(db, series_id, 'mangabaka_details_at') is not None
+
+    library_id = db.execute('SELECT library_id FROM series WHERE id = ?', (series_id,)).fetchone()[0]
+    listed = next(s for s in admin.get(f'/api/library/{library_id}/series').get_json() if s['id'] == series_id)
+    assert (listed['mangabaka_genres'], listed['mangabaka_demographic']) == (['Fantasy', 'Action'], 'Shōnen')
+
+
+def test_rattrapage_des_series_deja_enrichies(admin, add_series, db, fake_mangabaka):
+    full = mb_series(8, 'Ancienne', status='Terminé', total_volumes=10)
+    full.update(genres=['Drame'], demographic='Seinen')
+    fake_mangabaka.series_by_id[8] = full
+    old = add_series('Ancienne', mangabaka_id=8, mangabaka_status='Terminé',
+                     mangabaka_updated_at=db.execute("SELECT datetime('now')").fetchone()[0])
+
+    # Finished and recently updated, but without genres: included in the update
+    assert admin.get('/api/mangabaka/refresh').get_json()['pending'] == 1
+    assert admin.post('/api/mangabaka/refresh').status_code == 202
+    admin.wait_task()
+    assert column(db, old, 'mangabaka_demographic') == 'Seinen'
+    assert admin.get('/api/mangabaka/refresh').get_json()['pending'] == 0

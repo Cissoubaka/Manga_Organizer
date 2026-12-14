@@ -42,6 +42,12 @@
     </div>
     <button type="button" class="chip" id="filter-btn" onclick="toggleMissingFilter()">{{ _('Volumes manquants') }}</button>
     <button type="button" class="chip" id="filter-unenriched-btn" onclick="toggleUnenrichedFilter()">{{ _('Non enrichies') }}</button>
+    <select id="genre-filter" class="filter-select" onchange="filterSeries()" aria-label="{{ _('Genre') }}" hidden>
+        <option value="">{{ _('Tous les genres') }}</option>
+    </select>
+    <select id="demographic-filter" class="filter-select" onchange="filterSeries()" aria-label="{{ _('Public') }}" hidden>
+        <option value="">{{ _('Tous les publics') }}</option>
+    </select>
     <button type="button" class="icon-btn" onclick="loadLibraryData()" title="{{ _('Recharger les données') }}">{{ icon('refresh') }}</button>
     <span class="result-count" id="result-count"></span>
 </div>

@@ -201,6 +201,20 @@
     background: rgba(8, 9, 12, 0.85);
 }
 .cover-count.has-missing { color: var(--warning); }
+/* Audience (Shōnen, Seinen…) on the cover, top right */
+.cover-demographic {
+    margin-left: auto;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #fff;
+    background: rgba(10, 12, 16, 0.78);
+    backdrop-filter: blur(4px);
+}
+/* Genre and audience lists of the filter bar */
+.filter-select { width: auto; min-width: 150px; padding-top: 6px; padding-bottom: 6px; font-size: 0.85rem; }
 
 .series-card-title {
     font-weight: 600;

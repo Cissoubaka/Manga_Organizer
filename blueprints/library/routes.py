@@ -368,6 +368,15 @@ def get_series_volumes(series_id):
     
     return jsonify(volumes)
 
+def _json_list(value):
+    """JSON array stored as text (None or unreadable: empty list)"""
+    try:
+        result = json.loads(value) if value else []
+    except ValueError:
+        return []
+    return result if isinstance(result, list) else []
+
+
 @library_bp.route('/api/library/<int:library_id>/series')
 @login_required
 def get_library_series(library_id):
@@ -379,7 +388,8 @@ def get_library_series(library_id):
         cursor.execute('''
             SELECT id, title, path, total_volumes, missing_volumes, has_parts, last_scanned,
                    mangabaka_status, mangabaka_total_volumes, mangabaka_url, mangabaka_cover_path,
-                   mangabaka_not_found_at >= datetime('now', ?)
+                   mangabaka_not_found_at >= datetime('now', ?),
+                   mangabaka_genres, mangabaka_demographic, mangabaka_type
             FROM series
             WHERE library_id = ?
             ORDER BY title
@@ -403,6 +413,9 @@ def get_library_series(library_id):
                 'mangabaka_cover_path': row[10],
                 # Not found during a recent enrichment (not retried in batch)
                 'mangabaka_not_found': bool(row[11]),
+                'mangabaka_genres': _json_list(row[12]),
+                'mangabaka_demographic': row[13],
+                'mangabaka_type': row[14],
             })
 
         conn.close()
@@ -424,7 +437,9 @@ def get_series_details(series_id):
                    l.id, l.name,
                    s.mangabaka_url, s.mangabaka_cover_path, s.mangabaka_total_volumes, s.mangabaka_id,
                    s.mangabaka_editor, s.mangabaka_status, s.mangabaka_mangaka,
-                   s.mangabaka_year_start, s.mangabaka_year_end, s.mangabaka_updated_at, s.is_oneshot
+                   s.mangabaka_year_start, s.mangabaka_year_end, s.mangabaka_updated_at, s.is_oneshot,
+                   s.mangabaka_genres, s.mangabaka_demographic, s.mangabaka_themes, s.mangabaka_type,
+                   s.mangabaka_has_anime, s.mangabaka_rating, s.mangabaka_content_rating
             FROM series s
             JOIN libraries l ON s.library_id = l.id
             WHERE s.id = ?
@@ -494,7 +509,14 @@ def get_series_details(series_id):
                 'mangaka': series_row[14],
                 'year_start': series_row[15],
                 'year_end': series_row[16],
-                'updated_at': series_row[17]
+                'updated_at': series_row[17],
+                'genres': _json_list(series_row[19]),
+                'demographic': series_row[20],
+                'themes': _json_list(series_row[21]),
+                'type': series_row[22],
+                'has_anime': bool(series_row[23]),
+                'rating': series_row[24],
+                'content_rating': series_row[25],
             },
             'volumes': volumes
         })

@@ -64,6 +64,7 @@ async function loadLibraryData(options = {}) {
         console.log('Données chargées:', series.length, 'séries');
         
         seriesData = series;
+        fillMetadataFilters();
         updateStats(stats);
         // Apply the active search and filters again
         filterSeries();
@@ -119,7 +120,8 @@ function displaySeries(series) {
         <button type="button" class="series-card" onclick="viewSeries(${s.id})">
             <div class="series-cover">
                 ${seriesCoverHtml(s)}
-                <div class="cover-badges">${calculateSeriesBadge(s)}</div>
+                <div class="cover-badges">${calculateSeriesBadge(s)}${s.mangabaka_demographic
+                    ? `<span class="cover-demographic">${escapeHtml(s.mangabaka_demographic)}</span>` : ''}</div>
                 <span class="cover-count${missing.length ? ' has-missing' : ''}">${count}</span>
             </div>
             <div class="series-card-title" title="${escapeHtml(s.title)}">${escapeHtml(s.title)}</div>
@@ -177,6 +179,19 @@ function getSeriesStatus(series) {
     return 'unknown';
 }
 
+// MangaBaka type and content rating (content suitable for everyone is not shown)
+const MANGABAKA_TYPE_LABELS = {
+    manga: t('Manga'), manhwa: t('Manhwa'), manhua: t('Manhua'),
+    novel: t('Roman'), oel: t('OEL (manga non asiatique)'), other: t('Autre'),
+};
+const MANGABAKA_CONTENT_LABELS = {
+    suggestive: t('Contenu suggestif'), erotica: t('Contenu érotique'), pornographic: t('Contenu pornographique'),
+};
+
+function mangaBakaTypeLabel(type) {
+    return MANGABAKA_TYPE_LABELS[type] || type;
+}
+
 // Status pill of a series (colours customisable in the settings)
 const BADGE_DEFAULT_COLORS = {
     complete: '#10b981',    // green
@@ -225,6 +240,15 @@ function filterSeries() {
     if (showOnlyUnenriched) {
         filtered = filtered.filter(s => !s.mangabaka_url);
     }
+
+    const genre = document.getElementById('genre-filter')?.value;
+    if (genre) {
+        filtered = filtered.filter(s => (s.mangabaka_genres || []).includes(genre));
+    }
+    const demographic = document.getElementById('demographic-filter')?.value;
+    if (demographic) {
+        filtered = filtered.filter(s => s.mangabaka_demographic === demographic);
+    }
     
     // Use getSeriesStatus for consistency with the badges
     if (seriesStatusFilter === 'completed') {
@@ -234,6 +258,27 @@ function filterSeries() {
     }
     
     displaySeries(filtered);
+}
+
+// Genre and audience lists built from the series of the library (with counts);
+// a list stays hidden while no series has this information
+function fillMetadataFilters() {
+    const fill = (id, valuesOf, label) => {
+        const select = document.getElementById(id);
+        if (!select) return;
+        const counts = new Map();
+        seriesData.forEach(s => valuesOf(s).forEach(v => counts.set(v, (counts.get(v) || 0) + 1)));
+        const current = select.value;
+        const options = [...counts.entries()]
+            .map(([value, count]) => ({ value, count, text: label(value) }))
+            .sort((a, b) => a.text.localeCompare(b.text, uiLocale()));
+        select.length = 1;  // keep "All"
+        options.forEach(o => select.add(new Option(`${o.text} (${o.count})`, o.value)));
+        select.value = counts.has(current) ? current : '';
+        select.hidden = options.length === 0;
+    };
+    fill('genre-filter', s => s.mangabaka_genres || [], g => t(g));
+    fill('demographic-filter', s => s.mangabaka_demographic ? [s.mangabaka_demographic] : [], d => d);
 }
 
 function setStatusFilter(status) {
@@ -563,9 +608,20 @@ async function viewSeries(seriesId) {
                     : t('{count} dans la collection', {count: data.total_volumes}))],
             [t('Statut'), mb.status ? t(mb.status) : ''],
             [t('Années'), mb.year_start ? `${mb.year_start}${mb.year_end ? ` – ${mb.year_end}` : ''}` : ''],
+            [t('Type'), mb.type ? mangaBakaTypeLabel(mb.type) : ''],
+            [t('Note MangaBaka'), mb.rating ? t('{rating} / 100', {rating: mb.rating}) : ''],
             [t('Mangaka'), mb.mangaka, true],
             [t('Éditeur'), mb.editor, true],
+            [t('Thèmes'), (mb.themes || []).join(' · '), true],
         ].filter(([, value]) => value);
+
+        const contentLabel = MANGABAKA_CONTENT_LABELS[mb.content_rating];
+        const genreTags = [
+            mb.demographic ? `<span class="badge badge-accent">${escapeHtml(mb.demographic)}</span>` : '',
+            ...(mb.genres || []).map(g => `<span class="badge badge-genre">${escapeHtml(t(g))}</span>`),
+            mb.has_anime ? `<span class="badge badge-info">${t('Adapté en anime')}</span>` : '',
+            contentLabel ? `<span class="badge badge-warning">${escapeHtml(contentLabel)}</span>` : '',
+        ].join('');
 
         const tags = [
             calculateSeriesBadge({ ...data, mangabaka_total_volumes: mb.total_volumes, mangabaka_status: mb.status }),
@@ -599,6 +655,7 @@ async function viewSeries(seriesId) {
                     <h2 class="series-detail-title">${escapeHtml(data.title)}</h2>
                     ${data.path ? `<div class="series-detail-path" title="${t('Chemin du dossier de la série')}">${escapeHtml(data.path)}</div>` : ''}
                     ${tags.trim() ? `<div class="series-detail-tags">${tags}</div>` : ''}
+                    ${genreTags ? `<div class="series-detail-tags">${genreTags}</div>` : ''}
                     <dl class="meta-grid">
                         ${metaItems.map(([label, value, wide]) => `
                             <div class="meta-item${wide ? ' wide' : ''}"><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>

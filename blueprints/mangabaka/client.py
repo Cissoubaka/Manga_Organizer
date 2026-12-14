@@ -138,10 +138,13 @@ class MangaBakaClient:
             matches = [r for r in results if _same_title(variant, r)]
             if matches:
                 # Manga before novel; on a tie, the title identical to the
-                # character ("Bastard!!" rather than the manhwa "Bastard")
+                # character ("Bastard!!" rather than the manhwa "Bastard"),
+                # then an entry with a known volume count: the main series
+                # rather than its pilot ("Black Clover (Pre-Serialization)")
                 raw = _raw(variant)
                 return min(matches, key=lambda r: (r.get('type') in TEXT_TYPES,
-                                                   raw not in {_raw(t) for t in _all_titles(r)}))
+                                                   raw not in {_raw(t) for t in _all_titles(r)},
+                                                   not r.get('total_volumes')))
 
         # No identical title: accept an almost identical title
         # ("La voleuse de visage" / "La Voleuse de visages")

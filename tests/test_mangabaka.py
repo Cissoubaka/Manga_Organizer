@@ -71,6 +71,13 @@ def test_manga_prefere_au_roman(fake_mangabaka):
     assert fake_mangabaka.searches == ['Overlord']
 
 
+def test_serie_principale_preferee_a_son_prototype(fake_mangabaka):
+    # Both carry the title "Black Clover"; only the main series has volumes
+    results = [mb_series(1, 'Black Clover (Pre-Serialization)', 'Black Clover', status='Terminé'),
+               mb_series(2, 'Noir clover', 'Black Clover', status='Terminé', total_volumes=38)]
+    assert best(fake_mangabaka, 'Black Clover', results) == 'Noir clover'
+
+
 @pytest.mark.parametrize('title, result', [
     ('Code Breaker', 'CØDE:BREAKER'),
     ('Kasane - La voleuse de visage', 'Kasane - La Voleuse de visages'),  # quasi identique

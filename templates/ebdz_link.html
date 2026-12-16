@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}{{ _('Associer un sujet ebdz') }}{% endblock %}
+{% block page_title %}{{ _('Associer un sujet ebdz') }}{% endblock %}
+{% block subtitle %}{{ _('Choisissez la série de la bibliothèque qui correspond à ce sujet du forum') }}{% endblock %}
+
+{% block content %}
+<section class="card ebdz-link-card">
+    {% if error %}
+        <p class="text-danger">❌ {{ error }}</p>
+    {% else %}
+        <div class="ebdz-topic">
+            <div class="text-faint">{{ _('Sujet du forum') }}</div>
+            <a href="{{ topic_url }}" target="_blank" rel="noopener noreferrer"><strong>{{ topic_title or topic_url }}</strong> ↗</a>
+        </div>
+
+        <form class="ebdz-search" onsubmit="event.preventDefault(); loadEbdzCandidates(this.elements.q.value)">
+            <input type="text" name="q" value="{{ topic_title }}" placeholder="{{ _('Titre de la série') }}">
+            <button type="submit" class="btn btn-secondary btn-sm">{{ _('Chercher') }}</button>
+        </form>
+
+        <div id="ebdz-candidates" class="ebdz-candidates"
+             data-topic-url="{{ topic_url }}" data-topic-title="{{ topic_title }}">
+            <div class="loading"><div class="spinner"></div></div>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ebdz-link.js') }}"></script>
+{% endblock %}

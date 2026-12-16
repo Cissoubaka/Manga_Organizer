@@ -4,6 +4,7 @@ Routes for managing the libraries
 from flask import render_template, request, jsonify, current_app
 from flask_login import login_required
 from auth import admin_required, admin_required_for
+from blueprints.ebdz.client import links as ebdz_links
 from . import library_bp
 from .scanner import LibraryScanner
 from . import importer
@@ -439,7 +440,8 @@ def get_series_details(series_id):
                    s.mangabaka_editor, s.mangabaka_status, s.mangabaka_mangaka,
                    s.mangabaka_year_start, s.mangabaka_year_end, s.mangabaka_updated_at, s.is_oneshot,
                    s.mangabaka_genres, s.mangabaka_demographic, s.mangabaka_themes, s.mangabaka_type,
-                   s.mangabaka_has_anime, s.mangabaka_rating, s.mangabaka_content_rating
+                   s.mangabaka_has_anime, s.mangabaka_rating, s.mangabaka_content_rating,
+                   s.ebdz_url
             FROM series s
             JOIN libraries l ON s.library_id = l.id
             WHERE s.id = ?
@@ -518,6 +520,7 @@ def get_series_details(series_id):
                 'rating': series_row[24],
                 'content_rating': series_row[25],
             },
+            'ebdz': ebdz_links(series_row[1], series_row[26]),
             'volumes': volumes
         })
 

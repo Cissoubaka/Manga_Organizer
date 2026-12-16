@@ -982,3 +982,14 @@ html:has(.modal.active, .modal.show, .modal.open) { overflow: hidden; }
 .add-button:disabled { opacity: 0.5; cursor: not-allowed; }
 .copied { background: var(--success-soft) !important; color: var(--success) !important; }
 a.copy-button, a.add-button { display: inline-flex; align-items: center; text-decoration: none; }
+
+/* ebdz topic link page (opened by the forum user script) */
+.ebdz-link-card { max-width: 760px; display: flex; flex-direction: column; gap: 16px; }
+.ebdz-topic a { color: var(--text); text-decoration: none; }
+.ebdz-topic a:hover { color: var(--accent); }
+.ebdz-search { display: flex; gap: 8px; }
+.ebdz-search input { flex: 1; }
+.ebdz-candidates { display: flex; flex-direction: column; gap: 8px; }
+.ebdz-candidate { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+                  padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.ebdz-current { font-size: 0.8rem; word-break: break-all; margin-top: 2px; }

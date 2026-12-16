@@ -50,6 +50,7 @@ Application web pour gérer une collection de mangas numériques : inventaire de
 - Logs techniques consultables dans l'interface (filtres, recherche, suivi en direct, téléchargement), niveau normal ou détaillé
 - Notifications Discord (webhook), au choix des événements : volumes envoyés au téléchargement, nouveaux volumes, import automatique, mises à jour MangaBaka, tâches en échec, adresses IP bloquées
 - Lien vers Komga : chaque fiche de série ouvre la série dans Komga pour la lire (adresse et clé d'API de Komga dans les paramètres)
+- Lien vers le forum ebdz : chaque fiche de série ouvre son sujet sur le forum ou une recherche du titre sur le forum. Le sujet se colle dans la fiche, ou s'associe depuis le forum grâce à un bouton ajouté par un script Tampermonkey. L'application n'envoie jamais de requête au forum
 - Identifiants des services tiers chiffrés sur le disque
 - Interface en anglais ou en français, au choix de chaque utilisateur (menu latéral ou page de connexion)
 

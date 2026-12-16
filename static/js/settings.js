@@ -311,6 +311,8 @@ function switchTab(tabName) {
         loadQbittorrentSettings();
     } else if (tabName === 'komga') {
         loadKomgaSettings();
+    } else if (tabName === 'ebdz') {
+        loadEbdzSettings();
     } else if (tabName === 'badges') {
         initBadgeColorPickers();
     } else if (tabName === 'monitoring') {
@@ -978,5 +980,41 @@ async function testKomgaConnection() {
                             data.success ? 'success' : 'error');
     } catch (error) {
         showSettingsMessage('komgaMessage', t('Erreur de connexion:') + ' ' + error.message, 'error');
+    }
+}
+
+
+// ----------------------------------------------------------------- ebdz
+async function loadEbdzSettings() {
+    try {
+        const response = await fetch('/api/ebdz/config');
+        const config = await response.json();
+        document.getElementById('ebdzEnabled').checked = Boolean(config.enabled);
+        document.getElementById('ebdzSearchUrl').value = config.search_url || '';
+        document.getElementById('ebdzSearchUrl').placeholder = config.default_search_url || '';
+    } catch (error) {
+        showSettingsMessage('ebdzMessage', t('Erreur lors du chargement de la configuration'), 'error');
+    }
+}
+
+async function saveEbdzSettings() {
+    try {
+        const response = await fetch('/api/ebdz/config', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                enabled: document.getElementById('ebdzEnabled').checked,
+                search_url: document.getElementById('ebdzSearchUrl').value.trim()
+            })
+        });
+        const data = await response.json();
+        if (data.success) {
+            showSettingsMessage('ebdzMessage', t('Configuration ebdz enregistrée !'), 'success');
+            loadEbdzSettings();
+        } else {
+            showSettingsMessage('ebdzMessage', t('Erreur:') + ' ' + data.error, 'error');
+        }
+    } catch (error) {
+        showSettingsMessage('ebdzMessage', t('Erreur de connexion:') + ' ' + error.message, 'error');
     }
 }

@@ -630,7 +630,12 @@ async function viewSeries(seriesId) {
             enriched ? '' : '<span class="badge badge-warning">' + t('Non enrichie') + '</span>',
         ].join('');
 
+        const ebdz = data.ebdz;
         const actions = `
+            ${ebdz ? (ebdz.topic_url
+                ? `<a href="${safeUrl(ebdz.topic_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm">${t('Voir sur ebdz ↗')}</a>`
+                : `<a href="${safeUrl(ebdz.search_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm"
+                     onclick="localStorage.setItem('ebdzLastSeries', '${seriesId}')">${t('Chercher sur ebdz ↗')}</a>`) : ''}
             ${enriched
                 ? `<a href="${safeUrl(mb.url)}" target="_blank" rel="noopener" class="btn btn-sm">${t('Voir sur MangaBaka ↗')}</a>`
                 : `<button class="btn btn-sm" onclick="enrichSeriesFromModal(${seriesId}, currentSeriesTitle, event)">${t('Enrichir')}</button>`}
@@ -665,6 +670,7 @@ async function viewSeries(seriesId) {
                     ${mangabakaLinkFormHtml(seriesId, enriched
                         ? t('Mauvaise série ? Collez le bon lien MangaBaka')
                         : t('Ou collez le lien de la série sur MangaBaka'))}
+                    ${ebdz ? ebdzLinkFormHtml(seriesId, ebdz.topic_url) : ''}
                 </div>
             </div>`;
 
@@ -812,6 +818,48 @@ async function linkSeriesToMangaBaka(evt, seriesId) {
         btn.disabled = false;
         btn.textContent = t('Associer');
     }
+}
+
+function ebdzLinkFormHtml(seriesId, topicUrl) {
+    return `
+        <form class="mb-link-form" onsubmit="linkSeriesToEbdz(event, ${seriesId})">
+            <label for="ebdz-link-${seriesId}">${topicUrl
+                ? t('Sujet ebdz enregistré : collez un autre lien pour le remplacer')
+                : t('Collez le lien du sujet de la série sur ebdz')}</label>
+            <input type="text" id="ebdz-link-${seriesId}" placeholder="https://ebdz.net/forum/showthread.php?tid=…"
+                   value="${topicUrl ? escapeHtml(topicUrl) : ''}">
+            <button type="submit" class="btn btn-secondary btn-sm">${t('Associer')}</button>
+            ${topicUrl ? `<button type="button" class="btn btn-ghost btn-sm" onclick="unlinkSeriesFromEbdz(${seriesId})">${t('Retirer')}</button>` : ''}
+        </form>
+    `;
+}
+
+async function saveEbdzLink(seriesId, url) {
+    try {
+        const response = await fetch(`/api/ebdz/series/${seriesId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url })
+        });
+        const result = await response.json();
+        if (!result.success) {
+            throw new Error(result.error || t('Erreur {status}', {status: response.status}));
+        }
+        showMessage(url ? `✅ ${t('Sujet ebdz associé')}` : `✅ ${t('Sujet ebdz retiré')}`, 'success');
+        viewSeries(seriesId);
+    } catch (error) {
+        showMessage(`❌ ${error.message}`, 'error', 6000);
+    }
+}
+
+function linkSeriesToEbdz(evt, seriesId) {
+    evt.preventDefault();
+    const value = document.getElementById(`ebdz-link-${seriesId}`).value.trim();
+    if (value) saveEbdzLink(seriesId, value);
+}
+
+function unlinkSeriesFromEbdz(seriesId) {
+    saveEbdzLink(seriesId, '');
 }
 
 // Searches a series manually on MangaBaka

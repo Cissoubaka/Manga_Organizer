@@ -238,6 +238,7 @@ class Config:
         ('mangabaka_rating', 'INTEGER'),
         ('mangabaka_content_rating', 'TEXT'),
         ('mangabaka_details_at', 'TIMESTAMP'),
+        ('ebdz_url', 'TEXT'),  # ebdz forum topic, pasted by the user
         ('tags', 'TEXT'),  # JSON array of tags
         ('is_oneshot', 'INTEGER DEFAULT 0')  # 1 = one-shot (no volumes)
     ]

@@ -15,6 +15,7 @@
     <button class="tab-button" data-tab="prowlarr" onclick="switchTab('prowlarr')">Prowlarr</button>
     <button class="tab-button" data-tab="qbittorrent" onclick="switchTab('qbittorrent')">qBittorrent</button>
     <button class="tab-button" data-tab="komga" onclick="switchTab('komga')">Komga</button>
+    <button class="tab-button" data-tab="ebdz" onclick="switchTab('ebdz')">ebdz</button>
     <button class="tab-button" data-tab="monitoring" onclick="switchTab('monitoring')">{{ _('Surveillance') }}</button>
     <button class="tab-button" data-tab="badges" onclick="switchTab('badges')">{{ _('Badges') }}</button>
     <button class="tab-button" data-tab="notifications" onclick="switchTab('notifications')">{{ _('Notifications') }}</button>
@@ -444,6 +445,57 @@
                 <p class="help-text">
                     {{ _('Les séries sont retrouvées dans Komga par le nom de leur dossier : Komga doit lire les mêmes dossiers que cette application.') }}
                 </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ebdz tab -->
+    <div class="tab-content" id="tab-ebdz">
+        <div class="settings-section">
+            <div class="section-header">
+                <h2>{{ _('Forum ebdz') }}</h2>
+                <p class="section-description">
+                    {{ _("Ajoute dans chaque fiche de série un lien vers le forum ebdz : le sujet de la série si vous l'avez collé dans la fiche, sinon une recherche du titre sur le forum.") }}
+                </p>
+            </div>
+
+            <div class="settings-card">
+                <div class="form-group checkbox-group">
+                    <input type="checkbox" id="ebdzEnabled">
+                    <label for="ebdzEnabled">
+                        <strong>{{ _('Activer les liens ebdz') }}</strong>
+                        <span class="help-text">{{ _("L'application n'envoie aucune requête au forum : les liens s'ouvrent simplement dans votre navigateur.") }}</span>
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label for="ebdzSearchUrl">{{ _('Adresse de recherche du forum') }}</label>
+                    <input type="text" id="ebdzSearchUrl">
+                    <small class="help-text">{{ _("{title} est remplacé par le titre de la série. Laissez vide pour revenir à l'adresse par défaut.") }}</small>
+                </div>
+
+                <div class="form-actions">
+                    <button class="btn btn-primary" onclick="saveEbdzSettings()">
+                        {{ _('Enregistrer') }}
+                    </button>
+                </div>
+
+                <div id="ebdzMessage" class="message"></div>
+            </div>
+
+            <div class="settings-card">
+                <h3>{{ _('Bouton sur le forum') }}</h3>
+                <p class="help-text">{{ _("Un script ajoute un bouton « Manga Organizer » dans les sujets du forum : il ouvre cette application, qui propose la série correspondante. La série de votre dernière recherche ebdz arrive en premier.") }}</p>
+                <ol class="help-text">
+                    <li>{{ _("Installez l'extension Tampermonkey ou Violentmonkey dans votre navigateur") }}</li>
+                    <li>{{ _("Cliquez sur « Installer le script », puis confirmez dans l'extension") }}</li>
+                    <li>{{ _("Réinstallez le script si vous changez l'adresse de recherche du forum ou l'adresse de cette application") }}</li>
+                </ol>
+                <div class="form-actions">
+                    <a class="btn btn-secondary" href="{{ url_for('ebdz.userscript') }}" target="_blank" rel="noopener">
+                        {{ _('Installer le script') }}
+                    </a>
+                </div>
             </div>
         </div>
     </div>

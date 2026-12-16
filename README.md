@@ -50,6 +50,7 @@ Web application to manage a digital manga collection: library inventory, metadat
 - Technical logs viewable in the interface (filters, search, live follow, download), normal or detailed level
 - Discord notifications (webhook), with the choice of events: volumes sent for download, new volumes, automatic import, MangaBaka updates, failed tasks, blocked IP addresses
 - Komga link: each series sheet opens the series in Komga to read it (Komga address and API key in the settings)
+- ebdz forum link: each series sheet opens its topic on the forum or a forum search on its title. The topic is pasted in the sheet, or linked from the forum with a button added by a Tampermonkey script. The application never sends any request to the forum
 - Third-party service credentials encrypted on disk
 - Interface in English or French, chosen by each user (side menu or login page)
 

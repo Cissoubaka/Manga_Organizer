@@ -130,3 +130,31 @@ def test_fiche_serie_meme_liste_que_la_surveillance(admin, library, db):
     db.commit()
     data = admin.get(f'/api/series/{series_id}').get_json()
     assert data['missing_volumes'] == [2, 4, 5]
+
+
+def test_suivre_plusieurs_series_d_un_coup(admin, reader, library, db):
+    lib_id, lib_path = library
+    ids = []
+    for title in ('Bulk A', 'Bulk B', 'Bulk C'):
+        ids.append(db.execute('INSERT INTO series (library_id, title, path, total_volumes) VALUES (?, ?, ?, 0)',
+                              (lib_id, title, f'{lib_path}/{title}')).lastrowid)
+    # B was already monitored, with its own settings
+    db.execute("INSERT INTO missing_volume_monitor (series_id, enabled, search_sources, auto_download_enabled) "
+               "VALUES (?, 0, '[\"prowlarr\"]', 0)", (ids[1],))
+    db.commit()
+
+    assert reader.post('/api/missing-monitor/series/monitor', {'series_ids': ids, 'enabled': True}).status_code == 403
+    assert admin.post('/api/missing-monitor/series/monitor', {'series_ids': [], 'enabled': True}).status_code == 400
+
+    response = admin.post('/api/missing-monitor/series/monitor', {'series_ids': ids + [999999], 'enabled': True})
+    assert response.get_json() == {'success': True, 'count': 3}
+    rows = dict(db.execute(f"SELECT series_id, enabled FROM missing_volume_monitor "
+                           f"WHERE series_id IN ({','.join('?' * 3)})", ids).fetchall())
+    assert rows == {ids[0]: 1, ids[1]: 1, ids[2]: 1}
+    # The other settings of a series already monitored are kept
+    assert db.execute('SELECT auto_download_enabled FROM missing_volume_monitor WHERE series_id = ?',
+                      (ids[1],)).fetchone()[0] == 0
+
+    admin.post('/api/missing-monitor/series/monitor', {'series_ids': ids, 'enabled': False})
+    assert {r[0] for r in db.execute(f"SELECT enabled FROM missing_volume_monitor "
+                                     f"WHERE series_id IN ({','.join('?' * 3)})", ids)} == {0}

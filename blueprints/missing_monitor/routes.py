@@ -342,6 +342,45 @@ def get_monitored_series():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
+@missing_monitor_bp.route('/series/monitor', methods=['POST'])
+@login_required
+@admin_required
+def configure_many_series_monitor():
+    """Monitors (or stops monitoring) several series at once.
+    Body: {"series_ids": [...], "enabled": true|false}"""
+    data = request.get_json(silent=True) or {}
+    ids = data.get('series_ids')
+    if not isinstance(ids, list) or not ids or len(ids) > 10000:
+        return jsonify({'success': False, 'error': _('Aucune série indiquée')}), 400
+    try:
+        ids = sorted({int(i) for i in ids})
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'error': _('Aucune série indiquée')}), 400
+    enabled = 1 if data.get('enabled', True) else 0
+
+    conn = get_db_connection()
+    try:
+        existing = set()
+        for start in range(0, len(ids), 500):
+            chunk = ids[start:start + 500]
+            marks = ','.join('?' * len(chunk))
+            existing.update(r[0] for r in conn.execute(f'SELECT id FROM series WHERE id IN ({marks})', chunk))
+        found = [i for i in ids if i in existing]
+        # Same defaults as the switch of a single series
+        conn.executemany(
+            "INSERT INTO missing_volume_monitor "
+            "(series_id, enabled, search_sources, auto_download_enabled, created_at) "
+            "VALUES (?, ?, '[\"prowlarr\"]', 1, CURRENT_TIMESTAMP) "
+            "ON CONFLICT(series_id) DO UPDATE SET enabled = excluded.enabled",
+            [(series_id, enabled) for series_id in found])
+        conn.commit()
+    finally:
+        conn.close()
+
+    logger.info(f"Surveillance {'activée' if enabled else 'désactivée'} pour {len(found)} série(s)")
+    return jsonify({'success': True, 'count': len(found)})
+
+
 @missing_monitor_bp.route('/series/<int:series_id>/monitor', methods=['POST'])
 @login_required
 @admin_required

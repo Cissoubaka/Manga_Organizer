@@ -380,7 +380,11 @@ function missingVolumesOf(series) {
     return Array.isArray(missing) ? missing : [];
 }
 
+// Series shown in the list (selected libraries, filters applied)
+let shownSeries = [];
+
 function displaySeriesGrid(series) {
+    shownSeries = series;
     const grid = document.getElementById('monitor-series-list');
     
     if (series.length === 0) {
@@ -443,6 +447,45 @@ async function configureSeriesMonitor(seriesId) {
     } catch (error) {
         console.error('Erreur:', error);
         setMonitorState(seriesId, previous);
+        showMessage(t('Erreur de configuration :') + ' ' + error.message, 'error');
+    }
+}
+
+// Monitors (or stops monitoring) every series shown, in one request
+async function monitorShownSeries(enabled) {
+    const targets = shownSeries.filter(s => (s.enabled !== 0) !== enabled);
+    if (!shownSeries.length) {
+        showMessage(t('Aucune série affichée : sélectionnez une bibliothèque'), 'warning');
+        return;
+    }
+    if (!targets.length) {
+        showMessage(enabled ? t('Toutes les séries affichées sont déjà suivies')
+                            : t('Aucune des séries affichées n\'est suivie'), 'info');
+        return;
+    }
+    const question = enabled
+        ? t('Suivre les {count} série(s) affichée(s) qui ne le sont pas encore ?', {count: targets.length})
+          + '\n\n' + t('Si le téléchargement automatique est activé, la prochaine vérification pourra envoyer leurs volumes manquants.')
+        : t('Arrêter la surveillance des {count} série(s) affichée(s) ?', {count: targets.length});
+    if (!await showConfirm(question, {kind: 'warning', okLabel: enabled ? t('Tout suivre') : t('Ne plus rien suivre')})) return;
+
+    try {
+        const response = await fetch('/api/missing-monitor/series/monitor', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ series_ids: targets.map(s => s.id), enabled })
+        });
+        const data = await response.json();
+        if (!data.success) throw new Error(data.error || `HTTP ${response.status}`);
+        targets.forEach(s => {
+            monitorChoices.set(s.id, enabled ? 1 : 0);
+            s.enabled = enabled ? 1 : 0;
+        });
+        filterSeries();
+        loadStats();
+        showMessage(enabled ? t('{count} série(s) suivie(s)', {count: data.count})
+                            : t('Surveillance arrêtée pour {count} série(s)', {count: data.count}), 'success');
+    } catch (error) {
         showMessage(t('Erreur de configuration :') + ' ' + error.message, 'error');
     }
 }

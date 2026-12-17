@@ -1263,5 +1263,16 @@
  "Afficher les résultats éloignés ({count})": "Show the distant results ({count})",
  "Trier par": "Sort by",
  "Ce titre ne contient pas tous les mots de la recherche": "This title does not contain every word of the search",
- "éloigné": "distant"
+ "éloigné": "distant",
+ "Tout suivre": "Monitor all",
+ "Ne plus rien suivre": "Stop monitoring all",
+ "Aucune série affichée : sélectionnez une bibliothèque": "No series shown: select a library",
+ "Toutes les séries affichées sont déjà suivies": "Every series shown is already monitored",
+ "Aucune des séries affichées n'est suivie": "None of the series shown is monitored",
+ "Suivre les {count} série(s) affichée(s) qui ne le sont pas encore ?": "Monitor the {count} series shown that are not monitored yet?",
+ "Si le téléchargement automatique est activé, la prochaine vérification pourra envoyer leurs volumes manquants.": "If automatic download is on, the next check may send their missing volumes.",
+ "Arrêter la surveillance des {count} série(s) affichée(s) ?": "Stop monitoring the {count} series shown?",
+ "{count} série(s) suivie(s)": "{count} series monitored",
+ "Surveillance arrêtée pour {count} série(s)": "Monitoring stopped for {count} series",
+ "Aucune série indiquée": "No series given"
 }

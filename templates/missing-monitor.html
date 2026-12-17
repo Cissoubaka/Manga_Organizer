@@ -72,6 +72,10 @@
                 <button type="button" id="filter-monitored" onclick="filterByMonitoredStatus('monitored')">{{ _('Suivies') }}</button>
                 <button type="button" id="filter-not-monitored" onclick="filterByMonitoredStatus('not-monitored')">{{ _('Non suivies') }}</button>
             </div>
+            {% if current_user.is_admin %}
+            <button type="button" class="btn btn-secondary btn-sm" onclick="monitorShownSeries(true)">{{ _('Tout suivre') }}</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="monitorShownSeries(false)">{{ _('Ne plus rien suivre') }}</button>
+            {% endif %}
         </div>
 
         <div class="monitor-list" id="monitor-series-list">

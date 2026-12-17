@@ -26,6 +26,7 @@ function safeUrl(url) {
 function prowlarrResultHtml(result) {
     const meta = [];
     meta.push(`<span class="result-category">${escapeHtml(result.indexer || 'Prowlarr')}</span>`);
+    if (isFarResult(result)) meta.push(farResultBadge(result));
     if (result.tracker) {
         meta.push(result.info_url
             ? `<a href="${safeUrl(result.info_url)}" target="_blank" rel="noopener">${escapeHtml(result.tracker)}</a>`
@@ -139,7 +140,9 @@ function displayProwlarrResults(results) {
         return;
     }
 
-    resultsDiv.innerHTML = `<div class="result-list">${results.map(prowlarrResultHtml).join('')}</div>`;
+    showSortedResults('prowlarr-results', results, (list, controls) => {
+        resultsDiv.innerHTML = `${controls}<div class="result-list">${list.map(prowlarrResultHtml).join('')}</div>`;
+    });
 }
 
 async function copyAllLinks(button) {

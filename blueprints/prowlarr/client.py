@@ -6,7 +6,9 @@ build the URL and query the API.
 import json
 import os
 import logging
+import re
 import time
+import unicodedata
 from urllib.parse import urlparse
 
 import requests
@@ -151,18 +153,42 @@ def raw_search(query, timeout=30, config=None):
     return results
 
 
+# A result is "close" to the search from this relevance on (every word of the search is in it)
+CLOSE_RELEVANCE = 70
+
+
+def _tokens(text):
+    """Words of a title: lowercase, without accents; dots, dashes and
+    underscores of release names separate words ("Black.Clover.T01")"""
+    text = unicodedata.normalize('NFKD', text or '').lower()
+    text = ''.join(c for c in text if not unicodedata.combining(c))
+    return re.findall(r'[^\W_]+', text)
+
+
+def _contains_sequence(tokens, sequence):
+    n = len(sequence)
+    return any(tokens[i:i + n] == sequence for i in range(len(tokens) - n + 1))
+
+
 def relevance_score(query, item_title):
-    """Simple relevance score of a result title against the query"""
-    query_lower = query.lower()
-    title = (item_title or '').lower()
-    score = 100 if query_lower in title else 0
-    for word in query_lower.split():
-        if len(word) > 2:
-            if title.startswith(word):
-                score += 75
-            elif word in title:
-                score += 50
-    return score
+    """Relevance of a result title to the search, from 0 to 100:
+    70 for the share of the search words found as whole words in the title
+    (or the search glued together, "BlackClover"), +20 if they follow each
+    other as in the search, +10 if the title starts with them."""
+    wanted = _tokens(query)
+    title = _tokens(item_title)
+    if not wanted or not title:
+        return 0
+    words = list(dict.fromkeys(wanted))
+    if ''.join(wanted) in ''.join(title) and len(''.join(wanted)) >= 4:
+        coverage = 1.0
+    else:
+        coverage = sum(1 for word in words if word in title) / len(words)
+    if not coverage:
+        return 0
+    in_order = _contains_sequence(title, wanted)
+    at_start = title[:len(wanted)] == wanted
+    return round(coverage * 70 + (20 if in_order else 0) + (10 if at_start else 0))
 
 
 def tracker_from_url(info_url):
@@ -197,13 +223,11 @@ def format_results(query, items, source=None):
             'description': item.get('description', ''),
             'tracker': tracker_from_url(info_url),
             'info_url': info_url,
-            '_score': score,
+            'relevance': score,
         }
         if source:
             result['source'] = source
         results.append(result)
 
-    results.sort(key=lambda r: (-r['_score'], -(r.get('seeders') or 0)))
-    for result in results:
-        del result['_score']
+    results.sort(key=lambda r: (-r['relevance'], -(r.get('seeders') or 0)))
     return results

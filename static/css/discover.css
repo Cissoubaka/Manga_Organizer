@@ -89,6 +89,8 @@
 .selected-series-body { display: flex; gap: 16px; }
 .selected-title { font-size: 1.08rem; font-weight: 650; margin-bottom: 4px; }
 .selected-series-body a { display: inline-block; margin-top: 10px; font-size: 0.88rem; }
+.selected-series-body > div { flex: 1; min-width: 0; }
+.series-name-input { width: 100%; max-width: 560px; margin: 4px 0 8px; font-size: 1rem; font-weight: 600; }
 
 .libraries-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .library-item {

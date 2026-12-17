@@ -24,6 +24,8 @@ Application web pour gérer une collection de mangas numériques : inventaire de
 - Scan des séries et des volumes : numéros, volumes manquants, nombre de pages
 - Filtres et recherche dans les séries, tags, marquage des one-shots
 - Renommage des fichiers d'une série selon un modèle, avec aperçu avant application
+- Renommage d'une série (son dossier) depuis sa fiche, avec ses titres MangaBaka au choix
+- Suppression d'une série depuis sa fiche : la fiche seule, ou la fiche et ses fichiers
 - Déplacement de séries d'une bibliothèque à une autre
 
 **Métadonnées ([MangaBaka](https://mangabaka.org))**
@@ -31,7 +33,7 @@ Application web pour gérer une collection de mangas numériques : inventaire de
 - Enrichissement d'une bibliothèque entière en tâche de fond, ou série par série
 - Association directe par lien MangaBaka pour les séries que la recherche ne trouve pas
 - Mise à jour automatique chaque nuit des séries en cours (statut, nombre de volumes)
-- Recherche de nouvelles séries et création de leur dossier (page « Découvrir »)
+- Recherche de nouvelles séries et création de leur dossier (page « Découvrir »), nommé d'après le titre saisi ou l'un de ses titres MangaBaka
 
 **Import**
 - Import des fichiers d'un dossier vers la bonne série, manuel ou programmé
@@ -41,7 +43,7 @@ Application web pour gérer une collection de mangas numériques : inventaire de
 
 **Volumes manquants et nouveautés**
 - Détection des volumes manquants et des nouveaux volumes parus
-- Recherche sur les indexeurs [Prowlarr](https://prowlarr.com)
+- Recherche sur les indexeurs [Prowlarr](https://prowlarr.com), résultats triés par pertinence, seeders, taille ou date, résultats éloignés masqués
 - Envoi des téléchargements vers qBittorrent ou aMule/eMule, manuel ou automatique
 
 **Administration**

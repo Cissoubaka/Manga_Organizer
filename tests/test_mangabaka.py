@@ -286,3 +286,20 @@ def test_rattrapage_des_series_deja_enrichies(admin, add_series, db, fake_mangab
     admin.wait_task()
     assert column(db, old, 'mangabaka_demographic') == 'Seinen'
     assert admin.get('/api/mangabaka/refresh').get_json()['pending'] == 0
+
+
+def test_nom_propose_pour_une_nouvelle_serie(admin, fake_mangabaka):
+    """The title typed (e.g. of the French edition) names the new series when
+    it is one of its titles; the titles in another script are not offered"""
+    series = mb_series(534, 'The Strongest Hero Who Longs for Revenge', 'The Brave Wish Revenging',
+                       '復讐を希う最強勇者', 'the brave wish revenging')
+    fake_mangabaka.search_results['the brave  wish revenging'] = [series]
+    fake_mangabaka.search_results['revenge hero'] = [series]
+
+    result = admin.get('/api/mangabaka/search?q=the+brave++wish+revenging').get_json()['results'][0]
+    assert result['name'] == 'The Brave Wish Revenging'
+    assert result['titles'] == ['The Strongest Hero Who Longs for Revenge', 'The Brave Wish Revenging']
+    assert 'all_titles' not in result
+
+    result = admin.get('/api/mangabaka/search?q=revenge+hero').get_json()['results'][0]
+    assert result['name'] == 'The Strongest Hero Who Longs for Revenge'

@@ -24,6 +24,8 @@ Web application to manage a digital manga collection: library inventory, metadat
 - Scan of series and volumes: numbers, missing volumes, page count
 - Filters and search in series, tags, one-shot marking
 - Renaming of a series' files from a pattern, with a preview before applying
+- Renaming of a series (its folder) from its sheet, with its MangaBaka titles to choose from
+- Deletion of a series from its sheet: the sheet only, or the sheet and its files
 - Moving series from one library to another
 
 **Metadata ([MangaBaka](https://mangabaka.org))**
@@ -31,7 +33,7 @@ Web application to manage a digital manga collection: library inventory, metadat
 - Enrichment of a whole library as a background task, or series by series
 - Direct linking with a MangaBaka link for series the search does not find
 - Nightly automatic update of ongoing series (status, number of volumes)
-- Search for new series and creation of their folder ("Discover" page)
+- Search for new series and creation of their folder ("Discover" page), named after the title you typed or any of its MangaBaka titles
 
 **Import**
 - Import of the files of a folder into the right series, manual or scheduled
@@ -41,7 +43,7 @@ Web application to manage a digital manga collection: library inventory, metadat
 
 **Missing volumes and new releases**
 - Detection of missing volumes and newly released volumes
-- Search on [Prowlarr](https://prowlarr.com) indexers
+- Search on [Prowlarr](https://prowlarr.com) indexers, results sorted by relevance, seeders, size or date, distant results hidden
 - Sending downloads to qBittorrent or aMule/eMule, manually or automatically
 
 **Administration**

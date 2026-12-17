@@ -89,7 +89,8 @@ function displayMangaBakaResults(results) {
             <button type="button" class="discover-result" onclick="selectSeries(${index})">
                 ${coverHtml(result.cover_url, 'discover-cover')}
                 <span class="discover-info">
-                    <span class="discover-title">${escapeHtml(result.title)}</span>
+                    <span class="discover-title">${escapeHtml(result.name || result.title)}</span>
+                    ${result.name && result.name !== result.title ? `<span class="discover-sub">${escapeHtml(result.title)}</span>` : ''}
                     ${result.mangaka ? `<span class="discover-sub">${escapeHtml(result.mangaka)}</span>` : ''}
                     ${result.editor ? `<span class="discover-sub">${escapeHtml(result.editor)}</span>` : ''}
                     <span class="discover-meta">${meta.join(' · ')}</span>
@@ -108,7 +109,8 @@ function selectSeries(index) {
     if (!result) return;
 
     currentState.selectedSeries = {
-        title: toFolderName(result.title),
+        title: toFolderName(result.name || result.title),
+        titles: result.titles || [],
         url: result.url,
         mangabakaId: result.id,
         cover: result.cover_url,
@@ -129,12 +131,34 @@ function displaySelectedSeries() {
         <div class="selected-series-body">
             ${coverHtml(series.cover, 'selected-cover')}
             <div>
-                <p class="selected-title">${escapeHtml(series.title)}</p>
+                <label class="discover-sub" for="series-name-input">${t('Nom de la série (dossier et recherches Prowlarr)')}</label>
+                <input type="text" id="series-name-input" class="series-name-input"
+                       value="${escapeHtml(series.title)}" oninput="renameSelectedSeries(this.value)">
+                ${(series.titles || []).length > 1 ? `
+                    <p class="discover-sub">${t('Titres connus de MangaBaka : cliquez pour choisir')}</p>
+                    <div class="series-name-choices">
+                        ${series.titles.map(title => `
+                            <button type="button" class="series-name-choice" data-name="${escapeHtml(toFolderName(title))}"
+                                    onclick="chooseSeriesName(this.dataset.name)">${escapeHtml(title)}</button>`).join('')}
+                    </div>` : ''}
                 ${series.mangaka ? `<p class="discover-sub">${escapeHtml(series.mangaka)}</p>` : ''}
                 ${series.volumes ? `<p class="discover-sub">${t('{volumes} volumes', {volumes: series.volumes})}</p>` : ''}
                 ${series.url ? `<a href="${safeUrl(series.url)}" target="_blank" rel="noopener">${t('Voir sur MangaBaka')}</a>` : ''}
             </div>
         </div>`;
+    renameSelectedSeries(series.title);  // highlights the current name
+}
+
+function renameSelectedSeries(value) {
+    if (currentState.selectedSeries) currentState.selectedSeries.title = toFolderName(value);
+    document.querySelectorAll('.series-name-choice').forEach(btn =>
+        btn.classList.toggle('active', btn.dataset.name === toFolderName(value)));
+}
+
+function chooseSeriesName(name) {
+    const input = document.getElementById('series-name-input');
+    if (input) input.value = name;
+    renameSelectedSeries(name);
 }
 
 function resetToStep1() {
@@ -199,6 +223,10 @@ function selectLibrary(libraryId, element) {
 async function createSeriesDirectory() {
     const libraryId = currentState.selectedLibrary.id;
     const seriesName = currentState.selectedSeries.title;
+    if (!seriesName) {
+        showError(2, t('Indiquez le nom de la série'));
+        return;
+    }
 
     hideError(2);
     showElement('series-verification-loading');
@@ -304,7 +332,9 @@ async function searchSources() {
         }
 
         document.getElementById('sources-count').textContent = results.length;
-        document.getElementById('prowlarr-list').innerHTML = results.map(prowlarrResultHtml).join('');
+        showSortedResults('discover-results', results, (list, controls) => {
+            document.getElementById('prowlarr-list').innerHTML = controls + list.map(prowlarrResultHtml).join('');
+        });
         showElement('sources-results');
     } catch (error) {
         showError(3, t('Erreur lors de la recherche :') + ' ' + error.message);

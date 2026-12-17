@@ -4,6 +4,7 @@ Routes for the MangaBaka integration (series metadata)
 import logging
 import re
 import sqlite3
+import unicodedata
 import database
 
 from flask import request, jsonify, current_app
@@ -36,6 +37,26 @@ def _parse_id(value):
 def _public(info):
     """Removes the internal fields before sending to the browser"""
     return {k: v for k, v in info.items() if k != 'all_titles'} if info else info
+
+
+def _is_latin(title):
+    """True if every letter of the title is a Latin letter (usable as a folder name)"""
+    letters = [c for c in title if c.isalpha()]
+    return bool(letters) and all(unicodedata.name(c, '').startswith('LATIN') for c in letters)
+
+
+def _with_name_choices(info, query):
+    """Adds the names a new series can take: 'name' is the title typed when
+    it is one of the series titles (e.g. the title of the French edition),
+    else the main title; 'titles' lists the titles in Latin script"""
+    titles = []
+    for title in [info.get('title')] + list(info.get('all_titles') or []):
+        title = ' '.join((title or '').split())
+        if title and _is_latin(title) and title.casefold() not in {t.casefold() for t in titles}:
+            titles.append(title)
+    typed = ' '.join(query.split()).casefold()
+    name = next((t for t in titles if t.casefold() == typed), info.get('title'))
+    return {**_public(info), 'name': name, 'titles': titles}
 
 
 def _resolve(client, search_by, value):
@@ -81,7 +102,8 @@ def search():
         return jsonify({'success': False, 'error': _('Paramètre q requis')}), 400
     try:
         results = MangaBakaClient().search(query)
-        return jsonify({'success': True, 'query': query, 'results': [_public(r) for r in results]})
+        return jsonify({'success': True, 'query': query,
+                        'results': [_with_name_choices(r, query) for r in results]})
     except (MangaBakaError, Exception) as e:
         logger.error(f"Erreur recherche MangaBaka: {e}")
         return jsonify({'success': False, 'error': _('Recherche MangaBaka impossible')}), 502
@@ -100,7 +122,7 @@ def info():
         result = _resolve(client, 'id' if value else 'title', value or title)
         if not result:
             return jsonify({'success': False, 'error': _('Série introuvable sur MangaBaka')}), 404
-        return jsonify({'success': True, 'info': _public(result)})
+        return jsonify({'success': True, 'info': _with_name_choices(result, '')})
     except ValueError as e:
         return jsonify({'success': False, 'error': str(e)}), 400
     except Exception as e:

@@ -20,6 +20,7 @@ import tasks
 from blueprints.mangabaka.client import NOT_FOUND_RETRY_DAYS
 import logging
 from i18n import _
+from audit_log import log_audit
 
 logger = logging.getLogger(__name__)
 
@@ -1031,6 +1032,133 @@ def execute_rename(series_id):
         logger.exception(f"Erreur lors du re-scan: {e}")
 
     return jsonify({'success': True, 'results': results})
+
+
+FORBIDDEN_NAME_CHARS = set('/\\:*?"<>|')
+
+
+@library_bp.route('/api/series/<int:series_id>/title', methods=['POST'])
+@login_required
+@admin_required
+def rename_series(series_id):
+    """Renames a series: its folder on disk, then the database (title, paths,
+    download history). The folder name IS the series name for the scans."""
+    new_title = ' '.join(str((request.get_json(silent=True) or {}).get('title') or '').split())
+    if not new_title or new_title in ('.', '..') or len(new_title) > 200:
+        return jsonify({'error': _('Le nom de la série est requis')}), 400
+    if FORBIDDEN_NAME_CHARS & set(new_title):
+        return jsonify({'error': _('Le nom de la série ne peut pas contenir {chars}', chars='/ \\ : * ? " < > |')}), 400
+
+    conn = get_db_connection()
+    try:
+        row = conn.execute('SELECT s.title, s.path, s.library_id, l.path AS library_path FROM series s '
+                           'JOIN libraries l ON s.library_id = l.id WHERE s.id = ?', (series_id,)).fetchone()
+        if not row:
+            return jsonify({'error': _('Série introuvable')}), 404
+        old_title, old_path = row['title'], row['path']
+        if new_title == old_title:
+            return jsonify({'success': True, 'title': old_title, 'path': old_path})
+
+        if (not old_path or not os.path.isdir(old_path)
+                or os.path.normpath(old_path) == os.path.normpath(row['library_path'])
+                or os.path.basename(os.path.normpath(old_path)) != old_title):
+            return jsonify({'error': _("Cette série n'a pas de dossier à elle : rangez ses fichiers dans un dossier pour pouvoir la renommer")}), 400
+
+        duplicate = conn.execute('SELECT 1 FROM series WHERE library_id = ? AND title = ? AND id != ?',
+                                 (row['library_id'], new_title, series_id)).fetchone()
+        new_path = os.path.join(os.path.dirname(os.path.normpath(old_path)), new_title)
+        same_folder = os.path.exists(new_path) and os.path.samefile(old_path, new_path)  # case change only
+        if duplicate or (os.path.exists(new_path) and not same_folder):
+            return jsonify({'error': _('Une série ou un dossier « {title} » existe déjà', title=new_title)}), 409
+
+        try:
+            os.rename(old_path, new_path)
+        except OSError as e:
+            logger.error(f"Renommage du dossier de la série {series_id} impossible : {e}")
+            return jsonify({'error': _('Impossible de renommer le dossier : {error}', error=e.strerror or str(e))}), 500
+
+        old_prefix = os.path.normpath(old_path) + os.sep
+        conn.execute('UPDATE series SET title = ?, path = ? WHERE id = ?', (new_title, new_path, series_id))
+        for volume_id, filepath in conn.execute('SELECT id, filepath FROM volumes WHERE series_id = ?',
+                                                (series_id,)).fetchall():
+            if filepath and filepath.startswith(old_prefix):
+                conn.execute('UPDATE volumes SET filepath = ? WHERE id = ?',
+                             (os.path.join(new_path, filepath[len(old_prefix):]), volume_id))
+        # Download history: a volume already sent must not be sent again
+        conn.execute('UPDATE missing_volume_downloads SET title = ? WHERE title = ?', (new_title, old_title))
+        conn.commit()
+    finally:
+        conn.close()
+
+    log_audit('USER', f"Série renommée : « {old_title} » → « {new_title} »")
+    logger.info(f"Série {series_id} renommée : « {old_title} » → « {new_title} »")
+    return jsonify({'success': True, 'title': new_title, 'path': new_path})
+
+
+@library_bp.route('/api/series/<int:series_id>', methods=['DELETE'])
+@login_required
+@admin_required
+def delete_series(series_id):
+    """Deletes a series from the database. ?files=1 also deletes its files:
+    its folder, or for a series at the root of the library its volume files.
+    Without files=1, a series still on disk comes back at the next scan."""
+    with_files = request.args.get('files') in ('1', 'true')
+    conn = get_db_connection()
+    try:
+        row = conn.execute('SELECT s.title, s.path, s.mangabaka_cover_path, l.path AS library_path '
+                           'FROM series s JOIN libraries l ON s.library_id = l.id WHERE s.id = ?',
+                           (series_id,)).fetchone()
+        if not row:
+            return jsonify({'error': _('Série introuvable')}), 404
+        files = [r[0] for r in conn.execute('SELECT filepath FROM volumes WHERE series_id = ?', (series_id,))
+                 if r[0]]
+    finally:
+        conn.close()
+
+    title, series_path, library_path = row['title'], row['path'], row['library_path']
+    deleted_files = 0
+    if with_files:
+        own_folder = (series_path and os.path.isdir(series_path)
+                      and is_within(series_path, library_path)
+                      and os.path.normpath(series_path) != os.path.normpath(library_path))
+        try:
+            if own_folder:
+                deleted_files = sum(len(names) for _root, _dirs, names in os.walk(series_path))
+                shutil.rmtree(series_path)
+            else:
+                # Files at the root of the library: only the volumes of this series
+                for filepath in files:
+                    if os.path.isfile(filepath) and is_within(filepath, library_path):
+                        os.remove(filepath)
+                        deleted_files += 1
+        except OSError as e:
+            logger.error(f"Suppression des fichiers de la série {series_id} impossible : {e}")
+            return jsonify({'error': _('Impossible de supprimer les fichiers : {error}',
+                                       error=e.strerror or str(e))}), 500
+
+    conn = get_db_connection()
+    try:
+        conn.execute('DELETE FROM series WHERE id = ?', (series_id,))  # volumes and monitoring in cascade
+        cover = row['mangabaka_cover_path']
+        cover_shared = cover and conn.execute('SELECT 1 FROM series WHERE mangabaka_cover_path = ?',
+                                              (cover,)).fetchone()
+        conn.commit()
+    finally:
+        conn.close()
+
+    # Cover downloaded from MangaBaka, unless another series uses it too
+    if cover and not cover_shared and is_safe_component(os.path.basename(cover)):
+        cover_file = os.path.join(current_app.config['COVERS_DIR'], os.path.basename(cover))
+        try:
+            if os.path.isfile(cover_file):
+                os.remove(cover_file)
+        except OSError as e:
+            logger.warning(f"Couverture {cover_file} non supprimée : {e}")
+
+    what = f'avec {deleted_files} fichier(s)' if with_files else 'fiche seulement, fichiers conservés'
+    log_audit('USER', f"Série supprimée : « {title} » ({what})")
+    logger.info(f"Série {series_id} « {title} » supprimée ({what})")
+    return jsonify({'success': True, 'deleted_files': deleted_files})
 
 
 @library_bp.route('/api/libraries/<int:library_id>/create-series', methods=['POST'])

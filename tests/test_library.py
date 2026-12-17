@@ -222,3 +222,77 @@ def test_reponse_ajout_qbittorrent(status, body, ok):
     response.status_code = status
     response._content = body.encode()
     assert _interpret_add_response(response)[0] is ok
+
+
+def test_renommer_une_serie(admin, reader, library, db):
+    lib_id, lib_path = library
+    (lib_path / 'Long Titre').mkdir()
+    make_cbz(lib_path / 'Long Titre' / 'Long Titre - T01.cbz', 2)
+    (lib_path / 'Autre').mkdir()
+    make_cbz(lib_path / 'Autre' / 'Autre - T01.cbz', 2)
+    make_cbz(lib_path / 'Racine - T01.cbz', 2)
+    admin.post(f'/api/scan/{lib_id}')
+    assert not admin.wait_task().get('error')
+    ids = dict(db.execute('SELECT title, id FROM series WHERE library_id = ?', (lib_id,)).fetchall())
+    series_id = ids['Long Titre']
+    db.execute("INSERT INTO missing_volume_downloads (title, volume_number, success) VALUES ('Long Titre', 2, 1)")
+    db.commit()
+
+    assert reader.post(f'/api/series/{series_id}/title', {'title': 'Court'}).status_code == 403
+    assert admin.post(f'/api/series/{series_id}/title', {'title': 'A/B'}).status_code == 400
+    assert admin.post(f'/api/series/{series_id}/title', {'title': 'Autre'}).status_code == 409
+    # A series made of files at the root of the library has no folder of its own
+    assert admin.post(f"/api/series/{ids['Racine']}/title", {'title': 'Nouveau'}).status_code == 400
+
+    response = admin.post(f'/api/series/{series_id}/title', {'title': '  The Brave   Wish Revenging '})
+    assert response.get_json()['title'] == 'The Brave Wish Revenging'
+    new_folder = lib_path / 'The Brave Wish Revenging'
+    assert new_folder.is_dir() and not (lib_path / 'Long Titre').exists()
+    assert db.execute('SELECT title, path FROM series WHERE id = ?', (series_id,)).fetchone() == \
+        ('The Brave Wish Revenging', str(new_folder))
+    assert db.execute('SELECT filepath FROM volumes WHERE series_id = ?', (series_id,)).fetchone()[0] == \
+        str(new_folder / 'Long Titre - T01.cbz')
+    assert db.execute("SELECT title FROM missing_volume_downloads WHERE volume_number = 2").fetchone()[0] == \
+        'The Brave Wish Revenging'
+
+    # A new scan keeps the same series, with its volume
+    admin.post(f'/api/scan/{lib_id}')
+    assert not admin.wait_task().get('error')
+    rows = db.execute('SELECT id FROM series WHERE library_id = ? AND title = ?',
+                      (lib_id, 'The Brave Wish Revenging')).fetchall()
+    assert rows == [(series_id,)]
+    assert db.execute('SELECT COUNT(*) FROM volumes WHERE series_id = ?', (series_id,)).fetchone()[0] == 1
+
+
+def test_supprimer_une_serie(admin, reader, library, db):
+    lib_id, lib_path = library
+    for name in ('Garder', 'Effacer'):
+        (lib_path / name).mkdir()
+        make_cbz(lib_path / name / f'{name} - T01.cbz', 2)
+    make_cbz(lib_path / 'Racine - T01.cbz', 2)
+    make_cbz(lib_path / 'Voisine - T01.cbz', 2)
+    admin.post(f'/api/scan/{lib_id}')
+    assert not admin.wait_task().get('error')
+    ids = dict(db.execute('SELECT title, id FROM series WHERE library_id = ?', (lib_id,)).fetchall())
+
+    assert reader.delete(f"/api/series/{ids['Garder']}").status_code == 403
+    assert admin.delete('/api/series/999999').status_code == 404
+
+    # Sheet only: the files stay, and the series comes back at the next scan
+    assert admin.delete(f"/api/series/{ids['Garder']}").get_json() == {'success': True, 'deleted_files': 0}
+    assert (lib_path / 'Garder' / 'Garder - T01.cbz').is_file()
+    assert not db.execute('SELECT 1 FROM series WHERE id = ?', (ids['Garder'],)).fetchone()
+    assert not db.execute('SELECT 1 FROM volumes WHERE series_id = ?', (ids['Garder'],)).fetchone()
+
+    # With the files: the folder goes
+    assert admin.delete(f"/api/series/{ids['Effacer']}?files=1").get_json()['deleted_files'] == 1
+    assert not (lib_path / 'Effacer').exists()
+
+    # Series at the root of the library: only its own files, never the library
+    assert admin.delete(f"/api/series/{ids['Racine']}?files=1").get_json()['deleted_files'] == 1
+    assert not (lib_path / 'Racine - T01.cbz').exists() and (lib_path / 'Voisine - T01.cbz').is_file()
+
+    admin.post(f'/api/scan/{lib_id}')
+    assert not admin.wait_task().get('error')
+    titles = {r[0] for r in db.execute('SELECT title FROM series WHERE library_id = ?', (lib_id,))}
+    assert titles == {'Garder', 'Voisine'}

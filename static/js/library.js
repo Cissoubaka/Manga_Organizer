@@ -646,7 +646,8 @@ async function viewSeries(seriesId) {
             <button class="btn btn-secondary btn-sm" onclick="openRenameModal(${seriesId}, currentSeriesTitle)">${t('Renommer les fichiers')}</button>
             <button class="btn btn-secondary btn-sm" id="oneshot-btn-${seriesId}" onclick="toggleOneshot(${seriesId})">
                 ${data.is_oneshot ? t('Ce n\'est pas un one-shot') : t('Marquer comme one-shot')}
-            </button>`;
+            </button>
+            <button class="btn btn-danger-ghost btn-sm" onclick="toggleSeriesDelete(${seriesId})">${t('Supprimer la série')}</button>`;
 
         const hero = `
             <div class="series-detail-hero">
@@ -657,7 +658,9 @@ async function viewSeries(seriesId) {
                 </div>
                 <div class="series-detail-info">
                     <div class="text-faint" style="font-size: 0.8rem">${escapeHtml(data.library.name || '')}</div>
-                    <h2 class="series-detail-title">${escapeHtml(data.title)}</h2>
+                    <h2 class="series-detail-title">${escapeHtml(data.title)}<button type="button" class="series-title-edit"
+                        title="${t('Renommer la série')}" onclick="startSeriesRename(${seriesId}, ${Number(mb.id) || 'null'})">✎</button></h2>
+                    <div class="series-rename" id="series-rename-${seriesId}" hidden></div>
                     ${data.path ? `<div class="series-detail-path" title="${t('Chemin du dossier de la série')}">${escapeHtml(data.path)}</div>` : ''}
                     ${tags.trim() ? `<div class="series-detail-tags">${tags}</div>` : ''}
                     ${genreTags ? `<div class="series-detail-tags">${genreTags}</div>` : ''}
@@ -667,6 +670,18 @@ async function viewSeries(seriesId) {
                         `).join('')}
                     </dl>
                     <div class="series-detail-actions" id="series-actions-${seriesId}">${actions}</div>
+                    <div class="series-delete" id="series-delete-${seriesId}" hidden>
+                        <p>⚠️ ${t('Supprimer « {title} » ?', {title: escapeHtml(data.title)})}</p>
+                        <div class="series-delete-option">
+                            <button type="button" class="btn btn-danger-ghost btn-sm" onclick="deleteSeries(${seriesId}, false)">${t('Supprimer la fiche seulement')}</button>
+                            <span class="text-faint">${t('Les fichiers restent sur le disque : la série réapparaîtra au prochain scan de la bibliothèque, sans ses tags ni ses réglages.')}</span>
+                        </div>
+                        <div class="series-delete-option">
+                            <button type="button" class="btn btn-danger btn-sm" onclick="deleteSeries(${seriesId}, true)">${t('Supprimer la fiche et les fichiers')}</button>
+                            <span class="text-faint">${t('Le dossier de la série et tous ses fichiers sont effacés du disque, sans corbeille.')}</span>
+                        </div>
+                        <div><button type="button" class="btn btn-ghost btn-sm" onclick="toggleSeriesDelete(${seriesId})">${t('Annuler')}</button></div>
+                    </div>
                     ${mangabakaLinkFormHtml(seriesId, enriched
                         ? t('Mauvaise série ? Collez le bon lien MangaBaka')
                         : t('Ou collez le lien de la série sur MangaBaka'))}
@@ -820,6 +835,111 @@ async function linkSeriesToMangaBaka(evt, seriesId) {
     }
 }
 
+// ----- Deleting a series -----
+function toggleSeriesDelete(seriesId) {
+    const panel = document.getElementById(`series-delete-${seriesId}`);
+    if (panel) panel.hidden = !panel.hidden;
+}
+
+async function deleteSeries(seriesId, withFiles) {
+    if (withFiles) {
+        const ok = await showConfirm(
+            '⚠️ ' + t('Effacer définitivement le dossier de « {title} » et tous ses fichiers ? Cette action est irréversible.',
+                      {title: currentSeriesTitle}),
+            {danger: true, okLabel: t('Effacer les fichiers')});
+        if (!ok) return;
+    }
+    try {
+        const response = await fetch(`/api/series/${seriesId}${withFiles ? '?files=1' : ''}`, {method: 'DELETE'});
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || t('Erreur {status}', {status: response.status}));
+        }
+        closeModal();
+        showMessage(withFiles
+            ? `✅ ${t('Série supprimée avec {count} fichier(s)', {count: result.deleted_files})}`
+            : `✅ ${t('Fiche supprimée, fichiers conservés')}`, 'success');
+        loadLibraryData({ quiet: true });
+    } catch (error) {
+        await showAlert(`❌ ${error.message}`);
+    }
+}
+
+// ----- Renaming a series (its folder and its title) -----
+async function startSeriesRename(seriesId, mangabakaId) {
+    const box = document.getElementById(`series-rename-${seriesId}`);
+    if (!box) return;
+    if (!box.hidden) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = `
+        <form class="series-rename-row" onsubmit="event.preventDefault(); saveSeriesRename(${seriesId})">
+            <input type="text" id="series-rename-input-${seriesId}" value="${escapeHtml(currentSeriesTitle)}"
+                   oninput="highlightSeriesName(${seriesId})" aria-label="${t('Nouveau nom de la série')}">
+            <button type="submit" class="btn btn-primary btn-sm">${t('Renommer')}</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('series-rename-${seriesId}').hidden = true">${t('Annuler')}</button>
+        </form>
+        <p class="text-faint" style="font-size: 0.8rem">${t('Le dossier de la série est renommé sur le disque ; les recherches Prowlarr utilisent ce nom.')}</p>
+        <div class="series-name-choices" id="series-rename-choices-${seriesId}"></div>`;
+    const input = document.getElementById(`series-rename-input-${seriesId}`);
+    input.focus();
+    input.select();
+
+    if (!mangabakaId) return;
+    try {
+        const response = await fetch(`/api/mangabaka/info?id=${mangabakaId}`);
+        const data = await response.json();
+        const titles = (data.success && data.info && data.info.titles) || [];
+        const choices = document.getElementById(`series-rename-choices-${seriesId}`);
+        if (!choices || !titles.length) return;
+        choices.innerHTML = `<span class="text-faint" style="font-size: 0.8rem; width: 100%">${t('Titres connus de MangaBaka : cliquez pour choisir')}</span>`
+            + titles.map(title => `
+                <button type="button" class="series-name-choice" data-name="${escapeHtml(title.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim())}"
+                        onclick="chooseSeriesRename(${seriesId}, this.dataset.name)">${escapeHtml(title)}</button>`).join('');
+        highlightSeriesName(seriesId);
+    } catch (error) {
+        // MangaBaka unreachable: the name can still be typed
+    }
+}
+
+function highlightSeriesName(seriesId) {
+    const input = document.getElementById(`series-rename-input-${seriesId}`);
+    document.querySelectorAll(`#series-rename-choices-${seriesId} .series-name-choice`).forEach(btn =>
+        btn.classList.toggle('active', Boolean(input) && btn.dataset.name === input.value.trim()));
+}
+
+function chooseSeriesRename(seriesId, name) {
+    const input = document.getElementById(`series-rename-input-${seriesId}`);
+    if (!input) return;
+    input.value = name;
+    highlightSeriesName(seriesId);
+    input.focus();
+}
+
+async function saveSeriesRename(seriesId) {
+    const input = document.getElementById(`series-rename-input-${seriesId}`);
+    const title = input ? input.value.trim() : '';
+    if (!title || title === currentSeriesTitle) {
+        document.getElementById(`series-rename-${seriesId}`).hidden = true;
+        return;
+    }
+    try {
+        const response = await fetch(`/api/series/${seriesId}/title`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title })
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || t('Erreur {status}', {status: response.status}));
+        }
+        showMessage(`✅ ${t('Série renommée en « {title} »', {title: result.title})}`, 'success');
+        loadLibraryData({ quiet: true });
+        viewSeries(seriesId);
+    } catch (error) {
+        await showAlert(`❌ ${error.message}`);
+    }
+}
+
 function ebdzLinkFormHtml(seriesId, topicUrl) {
     return `
         <form class="mb-link-form" onsubmit="linkSeriesToEbdz(event, ${seriesId})">
@@ -907,6 +1027,11 @@ async function searchMissingVolume(seriesTitle, volumeNumber) {
 }
 
 function displayVolumeSearchResults(seriesTitle, volumeNumber, results) {
+    showSortedResults('volume-results', results, (list, controls) =>
+        renderVolumeSearchResults(seriesTitle, volumeNumber, results.length, list, controls));
+}
+
+function renderVolumeSearchResults(seriesTitle, volumeNumber, total, results, controls) {
     const searchModalBody = document.getElementById('search-modal-body');
 
     const cards = results.map(result => {
@@ -921,7 +1046,7 @@ function displayVolumeSearchResults(seriesTitle, volumeNumber, results) {
             <div class="result-card">
                 <div class="result-content">
                     <div class="result-title">${escapeHtml(result.title)}</div>
-                    <div class="result-meta"><span class="result-category">${escapeHtml(result.indexer || 'Prowlarr')}</span>${meta}</div>
+                    <div class="result-meta"><span class="result-category">${escapeHtml(result.indexer || 'Prowlarr')}</span>${farResultBadge(result)}${meta}</div>
                     ${result.description ? `<div class="description">${escapeHtml(result.description)}</div>` : ''}
                 </div>
                 <div class="result-actions">
@@ -938,8 +1063,9 @@ function displayVolumeSearchResults(seriesTitle, volumeNumber, results) {
     searchModalBody.innerHTML = `
         <div class="search-header">
             <h2>${t('{seriesTitle} — volume {volumeNumber}', {seriesTitle: escapeHtml(seriesTitle), volumeNumber})}</h2>
-            <p>${results.length > 1 ? t('{count} résultats sur Prowlarr', {count: results.length}) : t('{count} résultat sur Prowlarr', {count: results.length})}</p>
+            <p>${total > 1 ? t('{count} résultats sur Prowlarr', {count: total}) : t('{count} résultat sur Prowlarr', {count: total})}</p>
         </div>
+        ${controls}
         ${results.length ? `<div class="result-list">${cards}</div>`
             : '<div class="no-data"><h3>' + t('Aucun résultat') + '</h3><p>' + t('Aucun lien trouvé pour ce volume.') + '</p></div>'}
     `;

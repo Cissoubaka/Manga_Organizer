@@ -4,16 +4,16 @@
 
 Web application to manage a digital manga collection: library inventory, metadata, importing new files and tracking missing volumes.
 
-![A library: covers, status of each series and owned volumes](docs/screenshots/bibliotheque.jpg)
+![A library: covers, status of each series and owned volumes](docs/screenshots/en/library.jpg)
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/fiche-serie.jpg" alt="Series sheet"><br><sub>Series sheet: MangaBaka metadata, missing volumes, files</sub></td>
-    <td width="50%"><img src="docs/screenshots/bibliotheques.jpg" alt="Library list"><br><sub>Libraries and global search</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/series-sheet.jpg" alt="Series sheet"><br><sub>Series sheet: MangaBaka metadata, missing volumes, files</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/libraries.jpg" alt="Library list"><br><sub>Libraries and global search</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/decouvrir.jpg" alt="Discover page"><br><sub>Discover: find a new series and add it</sub></td>
-    <td width="50%"><img src="docs/screenshots/surveillance.jpg" alt="Missing volume monitoring"><br><sub>Missing volume monitoring and downloads</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/discover.jpg" alt="Discover page"><br><sub>Discover: find a new series and add it</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/monitoring.jpg" alt="Missing volume monitoring"><br><sub>Missing volume monitoring and downloads</sub></td>
   </tr>
 </table>
 
@@ -23,6 +23,8 @@ Web application to manage a digital manga collection: library inventory, metadat
 - Several libraries, each pointing to a folder on disk
 - Scan of series and volumes: numbers, missing volumes, page count
 - Filters and search in series, tags, one-shot marking
+- Series tags read from the files: release teams, type (digital, scan, scan SP, scan DP) and page resolution, with filters
+- Deep scan: measures the page width of every file on its first images (number of images set in the settings), for a whole library or all of them
 - Renaming of a series' files from a pattern, with a preview before applying
 - Renaming of a series (its folder) from its sheet, with its MangaBaka titles to choose from
 - Deletion of a series from its sheet: the sheet only, or the sheet and its files
@@ -39,7 +41,8 @@ Web application to manage a digital manga collection: library inventory, metadat
 - Import of the files of a folder into the right series, manual or scheduled
 - Recognition of the title and volume number in the file name
 - Automatic creation of unknown series (optional)
-- Handling of duplicates and replacements, import history with undo
+- Duplicates: a new copy replaces the one in the library only if it is better, by team (ordered list of preferred teams) and by page resolution measured in the archive, never by file size
+- Import history with undo
 
 **Missing volumes and new releases**
 - Detection of missing volumes and newly released volumes
@@ -52,6 +55,7 @@ Web application to manage a digital manga collection: library inventory, metadat
 - Technical logs viewable in the interface (filters, search, live follow, download), normal or detailed level
 - Discord notifications (webhook), with the choice of events: volumes sent for download, new volumes, automatic import, MangaBaka updates, failed tasks, blocked IP addresses
 - Komga link: each series sheet opens the series in Komga to read it (Komga address and API key in the settings)
+- Kavita link: each series sheet opens the series in Kavita to read it (Kavita address and auth key in the settings). **Untested** against a real Kavita server: feedback welcome
 - ebdz forum link: each series sheet opens its topic on the forum or a forum search on its title. The topic is pasted in the sheet, or linked from the forum with a button added by a Tampermonkey script. The application never sends any request to the forum
 - Third-party service credentials encrypted on disk
 - Interface in English or French, chosen by each user (side menu or login page)

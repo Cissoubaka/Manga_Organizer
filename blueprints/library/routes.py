@@ -8,6 +8,8 @@ from blueprints.ebdz.client import links as ebdz_links
 from . import library_bp
 from .scanner import LibraryScanner
 from . import importer
+from . import deep_scan
+from .release_tags import clean_team_list, parse_release, summarize_series
 from paths import atomic_write_json
 from security_utils import is_within, is_safe_component
 import sqlite3
@@ -397,8 +399,21 @@ def get_library_series(library_id):
             ORDER BY title
         ''', (f'-{NOT_FOUND_RETRY_DAYS} days', library_id))
 
+        series_rows = cursor.fetchall()
+
+        # Teams, types and resolution, from the file names and the measures
+        cursor.execute('''
+            SELECT v.series_id, v.filename, m.page_width
+            FROM volumes v JOIN series s ON v.series_id = s.id
+            LEFT JOIN file_measurements m ON m.filepath = v.filepath
+            WHERE s.library_id = ?
+        ''', (library_id,))
+        files_by_series = {}
+        for series_id, filename, width in cursor.fetchall():
+            files_by_series.setdefault(series_id, []).append((filename, width))
+
         series_list = []
-        for row in cursor.fetchall():
+        for row in series_rows:
             missing_volumes = json.loads(row[4]) if row[4] else []
 
             series_list.append({
@@ -418,6 +433,7 @@ def get_library_series(library_id):
                 'mangabaka_genres': _json_list(row[12]),
                 'mangabaka_demographic': row[13],
                 'mangabaka_type': row[14],
+                'release': summarize_series(files_by_series.get(row[0], [])),
             })
 
         conn.close()
@@ -457,11 +473,12 @@ def get_series_details(series_id):
 
         # Get every volume
         cursor.execute('''
-            SELECT id, part_number, part_name, volume_number, filename, filepath,
-                   author, year, resolution, file_size, page_count, format
-            FROM volumes
-            WHERE series_id = ?
-            ORDER BY part_number, volume_number
+            SELECT v.id, v.part_number, v.part_name, v.volume_number, v.filename, v.filepath,
+                   v.author, v.year, v.resolution, v.file_size, v.page_count, v.format,
+                   m.page_width
+            FROM volumes v LEFT JOIN file_measurements m ON m.filepath = v.filepath
+            WHERE v.series_id = ?
+            ORDER BY v.part_number, v.volume_number
         ''', (series_id,))
 
         volumes = []
@@ -478,8 +495,10 @@ def get_series_details(series_id):
                 'resolution': vol[8],
                 'file_size': vol[9],
                 'page_count': vol[10],
-                'format': vol[11]
+                'format': vol[11],
+                'page_width': vol[12],
             })
+        release = summarize_series([(v['filename'], v['page_width']) for v in volumes])
 
         conn.close()
 
@@ -522,7 +541,8 @@ def get_series_details(series_id):
                 'content_rating': series_row[25],
             },
             'ebdz': ebdz_links(series_row[1], series_row[26]),
-            'volumes': volumes
+            'volumes': volumes,
+            'release': release,
         })
 
     except Exception as e:
@@ -638,7 +658,8 @@ def scan_import_directory():
         return jsonify({'error': _('Chemin invalide ou inexistant')}), 400
 
     try:
-        files_found = importer.list_import_files(import_path)
+        files_found = importer.list_import_files(
+            import_path, measure=True, pages=load_library_import_config().get('measure_pages') or 5)
         return jsonify({'success': True, 'files': files_found, 'count': len(files_found)})
     except Exception as e:
         import traceback
@@ -1395,6 +1416,8 @@ def import_config():
         if import_path and not os.path.isdir(import_path):
             return jsonify({'error': _("Répertoire d'import inexistant : {import_path}", import_path=import_path)}), 400
         config['import_path'] = import_path
+    if 'preferred_teams' in data:
+        config['preferred_teams'] = clean_team_list(data['preferred_teams'])
     if 'auto_import_interval' in data:
         config['auto_import_interval'] = data['auto_import_interval']
     if 'auto_import_interval_unit' in data:
@@ -1475,3 +1498,70 @@ def undo_import_operation(operation_id):
     if success:
         return jsonify({'success': True, 'message': message, 'errors': errors})
     return jsonify({'error': message, 'errors': errors}), 400
+
+
+# ========== DEEP SCAN ==========
+
+@library_bp.route('/api/deep-scan/config', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def deep_scan_config():
+    """Number of images measured per file (deep scan and import)"""
+    config = load_library_import_config()
+    if request.method == 'POST':
+        data = request.get_json(silent=True) or {}
+        try:
+            config['measure_pages'] = deep_scan.clean_pages(data.get('measure_pages'))
+        except ValueError as e:
+            return jsonify({'success': False, 'error': str(e)}), 400
+        if not save_library_import_config(config):
+            return jsonify({'success': False, 'error': _('Erreur lors de la sauvegarde')}), 500
+    return jsonify({'success': True, 'measure_pages': config.get('measure_pages') or 5,
+                    'max_pages': deep_scan.MAX_SAMPLE_PAGES})
+
+
+@library_bp.route('/api/deep-scan/stats', methods=['GET'])
+@login_required
+@admin_required
+def deep_scan_stats():
+    return jsonify({'success': True, 'libraries': deep_scan.library_stats(current_app.config['DATABASE'])})
+
+
+@library_bp.route('/api/deep-scan/start', methods=['POST'])
+@login_required
+@admin_required
+def deep_scan_start():
+    """Starts the deep scan of one library (library_id) or of all of them"""
+    data = request.get_json(silent=True) or {}
+    library_id = data.get('library_id') or None
+    label = _('Scan approfondi de toutes les bibliothèques')
+    if library_id is not None:
+        try:
+            library_id = int(library_id)
+        except (TypeError, ValueError):
+            return jsonify({'success': False, 'error': _('Bibliothèque non trouvée')}), 404
+        conn = get_db_connection()
+        row = conn.execute('SELECT name FROM libraries WHERE id = ?', (library_id,)).fetchone()
+        conn.close()
+        if not row:
+            return jsonify({'success': False, 'error': _('Bibliothèque non trouvée')}), 404
+        label = _('Scan approfondi de la bibliothèque « {library_name} »', library_name=row[0])
+    pages = load_library_import_config().get('measure_pages') or 5
+    try:
+        tasks.run_in_background('deep_scan', label, deep_scan.run_deep_scan,
+                                current_app.config['DATABASE'], library_id, pages,
+                                bool(data.get('force')),
+                                task_context={'library_id': library_id, 'deep_scan': True})
+    except tasks.TaskBusy as e:
+        return busy_response(e)
+    log_audit('USER', f'Scan approfondi lancé ({label})')
+    return jsonify({'success': True, 'started': True}), 202
+
+
+@library_bp.route('/api/deep-scan/cancel', methods=['POST'])
+@login_required
+@admin_required
+def deep_scan_cancel():
+    if not tasks.request_cancel('deep_scan'):
+        return jsonify({'success': False, 'error': _('Aucun scan approfondi en cours')}), 409
+    return jsonify({'success': True})

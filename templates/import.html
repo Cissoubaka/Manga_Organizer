@@ -137,6 +137,33 @@
         </div>
     </section>
 </div>
+
+<!-- Choice between two copies of a volume -->
+<section class="card" style="margin-top: 24px">
+    <div class="card-header">
+        <div>
+            <div class="card-title">{{ _('Volume déjà présent') }}</div>
+            <p class="text-muted" style="font-size: 0.88rem">{{ _("Quand un volume est déjà dans la bibliothèque, le nouveau fichier ne le remplace que s'il est meilleur. La taille du fichier n'est jamais prise en compte.") }}</p>
+        </div>
+    </div>
+
+    <ul class="text-muted" style="font-size: 0.88rem; margin: 0 0 16px 18px; line-height: 1.6">
+        <li>{{ _("La team et la résolution sont regardées ensemble : le nouveau fichier remplace l'ancien s'il est meilleur sur l'une sans être moins bon sur l'autre.") }}</li>
+        <li>{{ _("Meilleur sur l'une mais moins bon sur l'autre, ou équivalent : le volume présent est gardé, le nouveau fichier va dans _doublons.") }}</li>
+        <li>{{ _("La résolution est la largeur des pages, mesurée sur les premières images de l'archive (cbz, cbr, cb7) et non lue dans le nom du fichier. Le nombre d'images se règle dans Configuration › Scan approfondi. Deux résolutions à moins de 5 % d'écart sont considérées comme égales.") }}</li>
+    </ul>
+
+    <div class="form-group">
+        <label for="preferred-teams">{{ _('Teams préférées, de la meilleure à la moins bonne') }}</label>
+        <textarea id="preferred-teams" class="mono" rows="6" placeholder="NRC ALLIANCE&#10;…"></textarea>
+        <small class="form-help">{{ _("Une team par ligne, sans tenir compte des majuscules. La team est le groupe entre parenthèses qui suit les tags, comme (PapriKa+), sinon le dernier tag entre crochets qui n'est ni une langue ni une résolution, comme [NRC ALLIANCE]. Une team de la liste passe avant une team absente de la liste ; à égalité, le volume présent est gardé.") }}</small>
+    </div>
+
+    <div class="form-actions" style="justify-content: flex-start">
+        <button class="btn" onclick="saveQualityConfig()">{{ _('Enregistrer') }}</button>
+        <span id="quality-status" class="text-muted" style="align-self: center"></span>
+    </div>
+</section>
 {% endblock %}
 
 {% block modals %}

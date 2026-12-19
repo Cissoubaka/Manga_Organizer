@@ -58,21 +58,25 @@ def test_remplacement_doublon_et_annulation(admin, imported, db):
             'files': [{'filepath': f'{imp}/{name}', 'destination': existing}],
             'import_path': str(imp)}).get_json()
 
-    # Bigger file: replaces the old one, archived in _old_files
-    make_cbz(f'{imp}/Testseries T01 HQ.cbz', 5, junk=5)
-    data = import_file('Testseries T01 HQ.cbz')
+    # Preferred team: replaces the old one (no tag), archived in _old_files
+    assert admin.post('/api/import/config', {'preferred_teams': ['Good Team', ' good team ', '']}) \
+        .get_json()['config']['preferred_teams'] == ['Good Team']
+    make_cbz(f'{imp}/Testseries T01 [Good Team].cbz', 2)
+    data = import_file('Testseries T01 [Good Team].cbz')
     assert data['replaced_count'] == 1
     assert os.path.exists(f'{imp}/_old_files/Testseries T01.cbz')
 
-    # Smaller duplicate: set aside
-    make_cbz(f'{imp}/Testseries T02 small.cbz', 1)
-    assert import_file('Testseries T02 small.cbz')['skipped_count'] == 1
+    # Bigger file from an unlisted team: set aside, the size does not count
+    make_cbz(f'{imp}/Testseries T02 [Other].cbz', 9, junk=20)
+    assert import_file('Testseries T02 [Other].cbz')['skipped_count'] == 1
+    assert os.path.exists(f'{imp}/_doublons/Testseries T02 [Other].cbz')
 
     # Undo of the replacement
     response = admin.post(f"/api/import/history/{data['operation_id']}/undo")
     assert response.status_code == 200 and response.get_json()['success']
     assert os.path.exists(f"{imported['series_path']}/Testseries T01.cbz")
-    assert os.path.exists(f'{imp}/Testseries T01 HQ.cbz')
+    assert os.path.exists(f'{imp}/Testseries T01 [Good Team].cbz')
+    admin.post('/api/import/config', {'preferred_teams': []})
     assert [v[0] for v in series_volumes(db, series_id, 'filename')] == \
         ['Testseries T01.cbz', 'Testseries T02.cbz']
 
@@ -296,3 +300,46 @@ def test_supprimer_une_serie(admin, reader, library, db):
     assert not admin.wait_task().get('error')
     titles = {r[0] for r in db.execute('SELECT title FROM series WHERE library_id = ?', (lib_id,))}
     assert titles == {'Garder', 'Voisine'}
+
+
+def test_remplacement_team_et_resolution(admin, imported, db):
+    """Team and resolution looked at together, the resolution measured on the pages"""
+    imp, series_id = imported['imp'], imported['series_id']
+    existing = {'library_id': imported['lib_id'], 'series_id': series_id,
+                'series_title': 'ignored', 'is_new_series': False}
+
+    def import_file(name):
+        return admin.post('/api/import/execute', {
+            'files': [{'filepath': f'{imp}/{name}', 'destination': existing}],
+            'import_path': str(imp)}).get_json()
+
+    admin.post('/api/import/config', {'preferred_teams': ['Best']})
+    try:
+        # Nothing better: unlisted team, resolution unknown on the volume in place
+        make_cbz(f'{imp}/Testseries T01 [Digital-1900px] [Other].cbz', 2)
+        assert import_file('Testseries T01 [Digital-1900px] [Other].cbz')['skipped_count'] == 1
+
+        # Preferred team, resolution not comparable: replaces
+        make_cbz(f'{imp}/Testseries T02 [Best].cbz', 3, width=1200)
+        assert import_file('Testseries T02 [Best].cbz')['replaced_count'] == 1
+
+        # Higher resolution but a worse team: kept
+        make_cbz(f'{imp}/Testseries T02 [Other].cbz', 3, width=1900)
+        data = import_file('Testseries T02 [Other].cbz')
+        assert data['skipped_count'] == 1, data
+
+        # Same team, higher resolution: replaces
+        make_cbz(f'{imp}/Testseries T02 HD [Best].cbz', 3, width=1900)
+        assert import_file('Testseries T02 HD [Best].cbz')['replaced_count'] == 1
+
+        # The tag of the name does not count, the pages do (1900 px measured)
+        make_cbz(f'{imp}/Testseries T02 [Digital-2400px] [Best].cbz', 3, width=1900)
+        assert import_file('Testseries T02 [Digital-2400px] [Best].cbz')['skipped_count'] == 1
+
+        # The scan shows the measured resolution
+        make_cbz(f'{imp}/Testseries T03 [Digital-2400px] [Best].cbz', 6, width=1500)
+        files = admin.post('/api/import/scan', {'path': str(imp)}).get_json()['files']
+        release = next(f['release'] for f in files if 'T03' in f['filename'])
+        assert (release['resolution'], release['measured'], release['team']) == (1500, True, 'Best')
+    finally:
+        admin.post('/api/import/config', {'preferred_teams': []})

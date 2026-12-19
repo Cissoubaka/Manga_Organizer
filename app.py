@@ -191,6 +191,7 @@ def create_app(config_name='default'):
     from blueprints.audit import audit_bp
     from blueprints.logs import logs_bp
     from blueprints.komga import komga_bp
+    from blueprints.kavita import kavita_bp
     from blueprints.ebdz import ebdz_bp
 
     app.register_blueprint(library_bp)
@@ -204,6 +205,7 @@ def create_app(config_name='default'):
     app.register_blueprint(audit_bp)
     app.register_blueprint(logs_bp)
     app.register_blueprint(komga_bp, url_prefix='/api/komga')
+    app.register_blueprint(kavita_bp, url_prefix='/api/kavita')
     app.register_blueprint(ebdz_bp)
     app.register_blueprint(auth_bp)
 

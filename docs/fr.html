@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Manga Organizer : gérez votre collection de mangas numériques</title>
+    <meta name="description" content="Application web auto-hébergée pour gérer une collection de mangas numériques : bibliothèques, métadonnées MangaBaka, import de fichiers, suivi des volumes manquants et téléchargements.">
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+    <link rel="alternate" hreflang="en" href="index.html">
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+    <div class="wrap">
+        <a class="brand" href="#top"><img src="assets/logo.svg" alt="">Manga Organizer</a>
+        <nav>
+            <a href="#fonctionnalites">Fonctionnalités</a>
+            <a href="#captures">Captures</a>
+            <a href="#installation">Installation</a>
+            <a href="https://github.com/Cissoubaka/Manga_Organizer">GitHub</a>
+            <a class="lang" href="index.html" hreflang="en" lang="en">English</a>
+        </nav>
+    </div>
+</header>
+
+<main id="top">
+    <div class="hero">
+        <div class="wrap">
+            <h1>Votre collection de mangas numériques,<br><span>enfin rangée</span></h1>
+            <p class="lead">Une application web auto-hébergée pour inventorier vos bibliothèques, récupérer couvertures
+                et métadonnées, importer les nouveaux fichiers dans la bonne série et suivre les volumes qui vous manquent.</p>
+            <div class="buttons">
+                <a class="btn btn-primary" href="#installation">Commencer</a>
+                <a class="btn" href="https://github.com/Cissoubaka/Manga_Organizer">Voir sur GitHub</a>
+                <a class="btn" href="https://github.com/Cissoubaka/Manga_Organizer/releases">Versions</a>
+            </div>
+            <a href="screenshots/bibliotheque.jpg">
+                <img class="hero-shot" src="screenshots/bibliotheque.jpg"
+                     alt="Une bibliothèque : couvertures, statut de chaque série et volumes possédés">
+            </a>
+        </div>
+    </div>
+
+    <section id="fonctionnalites">
+        <div class="wrap">
+            <h2>Fonctionnalités</h2>
+            <p class="intro">Tout tourne sur votre propre serveur, dans un seul conteneur Docker. Logiciel libre, sans compte, sans pistage.</p>
+            <div class="features">
+                <div class="feature">
+                    <h3><span class="ico">📚</span>Bibliothèques</h3>
+                    <ul>
+                        <li>Plusieurs bibliothèques, chacune pointant vers un dossier du disque</li>
+                        <li>Scan des séries et des volumes : numéros, volumes manquants, nombre de pages</li>
+                        <li>Filtres par genre et public, recherche, tags, marquage des one-shots</li>
+                        <li>Renommer une série ou ses fichiers, supprimer une série, la déplacer vers une autre bibliothèque</li>
+                    </ul>
+                </div>
+                <div class="feature">
+                    <h3><span class="ico">🏷️</span>Métadonnées MangaBaka</h3>
+                    <ul>
+                        <li>Couverture, statut, nombre de volumes, éditeur, auteurs, années</li>
+                        <li>Genres, public visé, thèmes principaux, note, adaptation en anime</li>
+                        <li>Enrichissement d'une bibliothèque entière en arrière-plan, ou série par série</li>
+                        <li>Mise à jour nocturne des séries en cours</li>
+                    </ul>
+                </div>
+                <div class="feature">
+                    <h3><span class="ico">📥</span>Import</h3>
+                    <ul>
+                        <li>Fichiers d'un dossier importés dans la bonne série, à la main ou de façon planifiée</li>
+                        <li>Titre et numéro de volume reconnus dans le nom du fichier</li>
+                        <li>Doublons : le meilleur exemplaire gagne, selon la team préférée et la résolution mesurée</li>
+                        <li>Historique avec annulation</li>
+                        <li>Nouvelles séries trouvées et créées depuis la page <em>Découvrir</em></li>
+                    </ul>
+                </div>
+                <div class="feature">
+                    <h3><span class="ico">🔎</span>Volumes manquants et sorties</h3>
+                    <ul>
+                        <li>Détection des volumes manquants et des nouveaux volumes parus</li>
+                        <li>Recherche sur les indexeurs <a href="https://prowlarr.com">Prowlarr</a>, triée par pertinence</li>
+                        <li>Envoi des téléchargements à qBittorrent ou aMule/eMule, à la main ou automatiquement</li>
+                        <li>Notifications Discord, au choix des événements</li>
+                    </ul>
+                </div>
+                <div class="feature">
+                    <h3><span class="ico">📖</span>Lire et discuter</h3>
+                    <ul>
+                        <li>Bouton <strong>Lire sur Komga</strong> dans chaque fiche de série</li>
+                        <li>Bouton <strong>Lire sur Kavita</strong> <span class="tag">non testé</span></li>
+                        <li>Lien vers le sujet de la série sur le forum ebdz, ou une recherche de son titre sur le forum</li>
+                    </ul>
+                </div>
+                <div class="feature">
+                    <h3><span class="ico">🛡️</span>Administration</h3>
+                    <ul>
+                        <li>Comptes utilisateurs avec un rôle administrateur</li>
+                        <li>Journal d'audit avec alertes et exports, journaux techniques dans l'interface</li>
+                        <li>Identifiants des services tiers chiffrés sur le disque</li>
+                        <li>Interface en français ou en anglais, au choix de chaque utilisateur</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="formats">
+                <code>.cbz</code><code>.cbr</code><code>.cb7</code><code>.zip</code><code>.rar</code><code>.7z</code><code>.pdf</code><code>.epub</code>
+            </div>
+        </div>
+    </section>
+
+    <section id="captures">
+        <div class="wrap">
+            <h2>Captures d'écran</h2>
+            <p class="intro">Une interface sombre, centrée sur les couvertures, pensée pour les grandes collections.</p>
+            <div class="gallery">
+                <figure>
+                    <a href="screenshots/fiche-serie.jpg"><img src="screenshots/fiche-serie.jpg" alt="Fiche d'une série" loading="lazy"></a>
+                    <figcaption>Fiche d'une série : métadonnées MangaBaka, volumes manquants, fichiers</figcaption>
+                </figure>
+                <figure>
+                    <a href="screenshots/bibliotheques.jpg"><img src="screenshots/bibliotheques.jpg" alt="Liste des bibliothèques" loading="lazy"></a>
+                    <figcaption>Bibliothèques et recherche globale</figcaption>
+                </figure>
+                <figure>
+                    <a href="screenshots/decouvrir.jpg"><img src="screenshots/decouvrir.jpg" alt="Page Découvrir" loading="lazy"></a>
+                    <figcaption>Découvrir : trouver une nouvelle série et l'ajouter</figcaption>
+                </figure>
+                <figure>
+                    <a href="screenshots/surveillance.jpg"><img src="screenshots/surveillance.jpg" alt="Surveillance des volumes manquants" loading="lazy"></a>
+                    <figcaption>Surveillance des volumes manquants et téléchargements</figcaption>
+                </figure>
+            </div>
+        </div>
+    </section>
+
+    <section id="installation">
+        <div class="wrap">
+            <h2>Installation</h2>
+            <p class="intro">L'image <code>cissoubaka/manga-organizer</code> est publiée pour amd64 et arm64 (un Raspberry Pi suffit).</p>
+            <div class="steps">
+                <div class="step">
+                    <h3>1. Récupérer la configuration</h3>
+<pre>git clone https://github.com/Cissoubaka/Manga_Organizer.git
+cd Manga_Organizer
+cp docker-compose.example.yml docker-compose.yml
+cp .env.example .env</pre>
+                    <p>Dans <code>docker-compose.yml</code>, ajoutez <code>image: cissoubaka/manga-organizer:latest</code>
+                        et remplacez <code>/path/to/library/</code> par le dossier contenant vos mangas.</p>
+                </div>
+                <div class="step">
+                    <h3>2. Démarrer</h3>
+<pre>docker compose up -d</pre>
+                    <p>Ouvrez <code>http://localhost:5000</code> et connectez-vous avec <code>admin</code> / <code>admin123</code> :
+                        un nouveau mot de passe est demandé dès la première connexion.</p>
+                    <p>Toutes les données sont dans le volume <code>./data</code> : c'est le seul dossier à sauvegarder.</p>
+                </div>
+                <div class="step">
+                    <h3>3. Brancher vos services</h3>
+                    <p>Dans <strong>Paramètres</strong> : Prowlarr, qBittorrent, aMule, Komga, Kavita, Discord, ebdz.
+                        Tout est facultatif.</p>
+                    <p>Pour mettre à jour plus tard :</p>
+<pre>docker compose pull
+docker compose up -d</pre>
+                </div>
+            </div>
+            <p class="intro" style="margin-top: 24px">Installation sans Docker, variables d'environnement et plus :
+                voir le <a href="https://github.com/Cissoubaka/Manga_Organizer/blob/main/README_fr.md">README</a>.</p>
+        </div>
+    </section>
+</main>
+
+<footer>
+    <div class="wrap">
+        <span>Manga Organizer est un logiciel libre sous licence
+            <a href="https://github.com/Cissoubaka/Manga_Organizer/blob/main/LICENSE">GNU AGPL-3.0</a>.</span>
+        <span>Métadonnées issues de <a href="https://mangabaka.org">MangaBaka</a>
+            (<a href="https://mangabaka.org/about/data-license">CC BY-NC-SA 4.0</a>).</span>
+    </div>
+</footer>
+
+</body>
+</html>

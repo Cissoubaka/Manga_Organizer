@@ -15,7 +15,9 @@
     <button class="tab-button" data-tab="prowlarr" onclick="switchTab('prowlarr')">Prowlarr</button>
     <button class="tab-button" data-tab="qbittorrent" onclick="switchTab('qbittorrent')">qBittorrent</button>
     <button class="tab-button" data-tab="komga" onclick="switchTab('komga')">Komga</button>
+    <button class="tab-button" data-tab="kavita" onclick="switchTab('kavita')">Kavita</button>
     <button class="tab-button" data-tab="ebdz" onclick="switchTab('ebdz')">ebdz</button>
+    <button class="tab-button" data-tab="deepscan" onclick="switchTab('deepscan')">{{ _('Scan approfondi') }}</button>
     <button class="tab-button" data-tab="monitoring" onclick="switchTab('monitoring')">{{ _('Surveillance') }}</button>
     <button class="tab-button" data-tab="badges" onclick="switchTab('badges')">{{ _('Badges') }}</button>
     <button class="tab-button" data-tab="notifications" onclick="switchTab('notifications')">{{ _('Notifications') }}</button>
@@ -449,6 +451,59 @@
         </div>
     </div>
 
+    <!-- Kavita tab -->
+    <div class="tab-content" id="tab-kavita">
+        <div class="settings-section">
+            <div class="section-header">
+                <h2>Kavita</h2>
+                <p class="section-description">
+                    {{ _("Reliez l'application à votre serveur Kavita : chaque fiche de série propose alors un lien pour la lire directement dans Kavita.") }}
+                </p>
+            </div>
+
+            <div class="settings-card">
+                <div class="form-group checkbox-group">
+                    <input type="checkbox" id="kavitaEnabled">
+                    <label for="kavitaEnabled">
+                        <strong>{{ _("Activer l'intégration Kavita") }}</strong>
+                        <span class="help-text">{{ _('Ajoute un bouton « Lire sur Kavita » dans les fiches de série') }}</span>
+                    </label>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="kavitaUrl">{{ _('Adresse de Kavita') }}</label>
+                        <input type="text" id="kavitaUrl" placeholder="http://localhost:5000">
+                        <small class="help-text">{{ _('Adresse utilisée par votre navigateur pour ouvrir Kavita') }}</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="kavitaApiKey">{{ _("Clé d'API") }}</label>
+                        <input type="password" id="kavitaApiKey" autocomplete="off">
+                        <small class="help-text">{{ _("Dans Kavita : Paramètres utilisateur > Clés d'authentification (ou Clé d'API sur les anciennes versions)") }}</small>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button class="btn btn-primary" onclick="saveKavitaSettings()">
+                        {{ _('Enregistrer') }}
+                    </button>
+                    <button class="btn btn-secondary" onclick="testKavitaConnection()">
+                        {{ _('Tester la connexion') }}
+                    </button>
+                </div>
+
+                <div id="kavitaMessage" class="message"></div>
+            </div>
+
+            <div class="help-section">
+                <p class="help-text">
+                    {{ _('Les séries sont retrouvées dans Kavita par le nom de leur dossier : Kavita doit lire les mêmes dossiers que cette application.') }}
+                </p>
+            </div>
+        </div>
+    </div>
+
     <!-- ebdz tab -->
     <div class="tab-content" id="tab-ebdz">
         <div class="settings-section">
@@ -495,6 +550,76 @@
                     <a class="btn btn-secondary" href="{{ url_for('ebdz.userscript') }}" target="_blank" rel="noopener">
                         {{ _('Installer le script') }}
                     </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Deep scan tab -->
+    <div class="tab-content" id="tab-deepscan">
+        <div class="settings-section">
+            <div class="section-header">
+                <h2>{{ _('Scan approfondi') }}</h2>
+                <p class="section-description">
+                    {{ _("Ouvre chaque fichier des bibliothèques et mesure la largeur des pages sur ses premières images. Cette résolution s'affiche dans les fiches des séries et sert à l'import pour choisir le meilleur fichier.") }}
+                </p>
+            </div>
+
+            <div class="settings-card">
+                <div class="form-group">
+                    <label for="deepScanPages">{{ _("Nombre d'images analysées par fichier") }}</label>
+                    <input type="number" id="deepScanPages" min="1" max="100" value="5" style="max-width: 120px">
+                    <small class="help-text">{{ _("Les premières images de chaque archive (cbz, cbr, cb7). La valeur médiane est retenue, une couverture d'une autre taille ne compte donc pas. Plus d'images : mesure plus sûre mais plus lente. Ce nombre sert aussi à l'import.") }}</small>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-primary" onclick="saveDeepScanSettings()">{{ _('Enregistrer') }}</button>
+                </div>
+                <div id="deepScanMessage" class="message"></div>
+            </div>
+
+            <div class="settings-card">
+                <h3>{{ _("Lancer l'analyse") }}</h3>
+                <div class="form-group">
+                    <label for="deepScanLibrary">{{ _('Bibliothèque') }}</label>
+                    <select id="deepScanLibrary" style="max-width: 360px">
+                        <option value="">{{ _('Toutes les bibliothèques') }}</option>
+                    </select>
+                </div>
+                <div class="form-group checkbox-group">
+                    <input type="checkbox" id="deepScanForce">
+                    <label for="deepScanForce">
+                        <strong>{{ _('Analyser à nouveau les fichiers déjà analysés') }}</strong>
+                        <span class="help-text">{{ _("Sinon, seuls les fichiers nouveaux ou modifiés sont ouverts, ainsi que tous les fichiers si le nombre d'images a changé.") }}</span>
+                    </label>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-primary" id="deepScanStart" onclick="startDeepScan()">{{ _("Lancer l'analyse") }}</button>
+                    <button class="btn btn-secondary" id="deepScanCancel" onclick="cancelDeepScan()" style="display: none">{{ _('Arrêter') }}</button>
+                </div>
+                <div id="deepScanProgress" style="display: none; margin-top: 14px">
+                    <div class="progress-bar-container"><div class="progress-fill" id="deepScanBar" style="width: 0%"></div></div>
+                    <small class="help-text" id="deepScanProgressText"></small>
+                </div>
+                <div id="deepScanRunMessage" class="message"></div>
+            </div>
+
+            <div class="settings-card">
+                <h3>{{ _('Résultats par bibliothèque') }}</h3>
+                <div class="table-scroll">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>{{ _('Bibliothèque') }}</th>
+                                <th class="num">{{ _('Fichiers') }}</th>
+                                <th class="num">{{ _('Analysés') }}</th>
+                                <th class="num">{{ _('< 1000 px') }}</th>
+                                <th class="num">{{ _('1000 à 1499 px') }}</th>
+                                <th class="num">{{ _('≥ 1500 px') }}</th>
+                                <th class="num">{{ _('Min / max') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody id="deepScanStats"></tbody>
+                    </table>
                 </div>
             </div>
         </div>

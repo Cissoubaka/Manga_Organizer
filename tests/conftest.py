@@ -122,12 +122,22 @@ def db(app):
     conn.close()
 
 
-def make_cbz(path, pages, junk=0):
-    """Test CBZ archive: image pages + macOS metadata (not counted)"""
+def make_cbz(path, pages, junk=0, width=None):
+    """Test CBZ archive: image pages + macOS metadata (not counted).
+
+    width: real PNG portrait pages of that width (fake bytes otherwise)
+    """
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    page = b'x' * 100
+    if width:
+        import io
+        from PIL import Image
+        buffer = io.BytesIO()
+        Image.new('L', (width, width * 3 // 2)).save(buffer, 'PNG')
+        page = buffer.getvalue()
     with zipfile.ZipFile(path, 'w') as archive:
         for i in range(pages):
-            archive.writestr(f'p{i:03}.jpg', b'x' * 100)
+            archive.writestr(f'p{i:03}.jpg', page)
         archive.writestr('__MACOSX/._p000.jpg', b'x')
         for i in range(junk):
             archive.writestr(f'junk{i}.txt', os.urandom(2000))

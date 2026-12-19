@@ -126,6 +126,7 @@ function displaySeries(series) {
             </div>
             <div class="series-card-title" title="${escapeHtml(s.title)}">${escapeHtml(s.title)}</div>
             <div class="series-card-meta">${meta}</div>
+            ${releaseCardLine(s.release)}
         </button>`;
     }).join('');
 }
@@ -227,6 +228,44 @@ function calculateSeriesBadge(series) {
     return '';
 }
 
+// ----- Teams, types and resolution of the files of a series -----
+const RELEASE_TYPE_LABELS = {
+    'digital': () => t('Digital'),
+    'scan': () => t('Scan'),
+    'scan-sp': () => t('Scan SP'),
+    'scan-dp': () => t('Scan DP'),
+};
+const RESOLUTION_CLASSES = {
+    'low': { label: () => t('< 1000 px'), test: w => w < 1000 },
+    'mid': { label: () => t('1000 à 1499 px'), test: w => w >= 1000 && w < 1500 },
+    'high': { label: () => t('≥ 1500 px'), test: w => w >= 1500 },
+};
+
+function releaseWidthText(release) {
+    if (!release || !release.width_min) return '';
+    const { width_min: min, width_max: max } = release;
+    return max > min * 1.05 ? t('{min} à {max} px', {min, max}) : t('{width} px', {width: max});
+}
+
+function releaseCardLine(release) {
+    if (!release) return '';
+    const parts = [...(release.types || []).map(k => RELEASE_TYPE_LABELS[k]()), releaseWidthText(release)]
+        .filter(Boolean);
+    return parts.length ? `<div class="series-card-release">${escapeHtml(parts.join(' · '))}</div>` : '';
+}
+
+function releaseTagsHtml(release) {
+    if (!release) return '';
+    const types = (release.types || []).map(k =>
+        `<span class="badge badge-release-type" title="${t('Type des fichiers')}">${escapeHtml(RELEASE_TYPE_LABELS[k]())}</span>`);
+    const width = releaseWidthText(release);
+    const teams = (release.teams || []).map(team =>
+        `<span class="badge badge-team" title="${t('Team')}">👥 ${escapeHtml(team)}</span>`);
+    return [...types,
+        width ? `<span class="badge badge-resolution" title="${t('Largeur des pages')}">🖼 ${escapeHtml(width)}</span>` : '',
+        ...teams].join('');
+}
+
 function filterSeries() {
     const searchTerm = document.getElementById('search').value.toLowerCase();
     let filtered = seriesData.filter(s => 
@@ -249,6 +288,19 @@ function filterSeries() {
     if (demographic) {
         filtered = filtered.filter(s => s.mangabaka_demographic === demographic);
     }
+    const team = document.getElementById('team-filter')?.value;
+    if (team) {
+        filtered = filtered.filter(s => ((s.release || {}).teams || []).includes(team));
+    }
+    const releaseType = document.getElementById('type-filter')?.value;
+    if (releaseType) {
+        filtered = filtered.filter(s => ((s.release || {}).types || []).includes(releaseType));
+    }
+    const resolution = document.getElementById('resolution-filter')?.value;
+    if (resolution) {
+        filtered = filtered.filter(s => (s.release || {}).width_max
+            && RESOLUTION_CLASSES[resolution].test(s.release.width_max));
+    }
     
     // Use getSeriesStatus for consistency with the badges
     if (seriesStatusFilter === 'completed') {
@@ -263,7 +315,7 @@ function filterSeries() {
 // Genre and audience lists built from the series of the library (with counts);
 // a list stays hidden while no series has this information
 function fillMetadataFilters() {
-    const fill = (id, valuesOf, label) => {
+    const fill = (id, valuesOf, label, order = null) => {
         const select = document.getElementById(id);
         if (!select) return;
         const counts = new Map();
@@ -271,7 +323,8 @@ function fillMetadataFilters() {
         const current = select.value;
         const options = [...counts.entries()]
             .map(([value, count]) => ({ value, count, text: label(value) }))
-            .sort((a, b) => a.text.localeCompare(b.text, uiLocale()));
+            .sort(order ? (a, b) => order.indexOf(a.value) - order.indexOf(b.value)
+                        : (a, b) => a.text.localeCompare(b.text, uiLocale()));
         select.length = 1;  // keep "All"
         options.forEach(o => select.add(new Option(`${o.text} (${o.count})`, o.value)));
         select.value = counts.has(current) ? current : '';
@@ -279,6 +332,13 @@ function fillMetadataFilters() {
     };
     fill('genre-filter', s => s.mangabaka_genres || [], g => t(g));
     fill('demographic-filter', s => s.mangabaka_demographic ? [s.mangabaka_demographic] : [], d => d);
+    fill('team-filter', s => (s.release || {}).teams || [], team => team);
+    fill('type-filter', s => (s.release || {}).types || [], k => RELEASE_TYPE_LABELS[k](), Object.keys(RELEASE_TYPE_LABELS));
+    // Resolution: class of the best file of the series
+    fill('resolution-filter', s => {
+        const width = (s.release || {}).width_max;
+        return width ? Object.keys(RESOLUTION_CLASSES).filter(k => RESOLUTION_CLASSES[k].test(width)) : [];
+    }, k => RESOLUTION_CLASSES[k].label(), Object.keys(RESOLUTION_CLASSES));
 }
 
 function setStatusFilter(status) {
@@ -305,6 +365,37 @@ function toggleUnenrichedFilter() {
     showOnlyUnenriched = !showOnlyUnenriched;
     document.getElementById('filter-unenriched-btn').classList.toggle('active', showOnlyUnenriched);
     filterSeries();
+}
+
+// Deep scan of this library; a second click while it runs offers to stop it
+async function deepScanLibrary() {
+    const state = await fetch('/api/tasks/status').then(r => r.json()).catch(() => ({}));
+    if (state.running && state.name === 'deep_scan') {
+        if (await showConfirm(t('Arrêter le scan approfondi en cours ?'), {okLabel: t('Arrêter'), danger: true})) {
+            await fetch('/api/deep-scan/cancel', { method: 'POST' });
+        }
+        return;
+    }
+    if (!await showConfirm(t('Mesurer la largeur des pages de chaque fichier de cette bibliothèque ? Seuls les fichiers nouveaux ou modifiés sont ouverts ; cela peut prendre du temps.'),
+                           {okLabel: t('Scan approfondi')})) {
+        return;
+    }
+    try {
+        const response = await fetch('/api/deep-scan/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ library_id: Number(libraryId) })
+        });
+        const start = await response.json();
+        if (!start.success) {
+            await showAlert('❌ ' + t('Erreur:') + ' ' + (start.error || t('Erreur inconnue')));
+            return;
+        }
+    } catch (error) {
+        await showAlert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
+        return;
+    }
+    await followLibraryTask('deep_scan');
 }
 
 async function scanLibrary(passedLibraryId) {
@@ -478,6 +569,14 @@ const LIBRARY_TASKS = {
         progressText: () => t('Scan en cours…'),
         resultMessage: r => '✅ ' + t('Scan terminé !\n{series_count} séries trouvées.\n\n💡 Utilisez le bouton "Enrichir" pour récupérer les infos MangaBaka', {series_count: r.series_count}),
     },
+    deep_scan: {
+        buttonId: 'deep-scan-btn',
+        idleText: t('Scan approfondi'),
+        progressText: st => st.cancel_requested ? t('Arrêt en cours…')
+            : st.total ? t('Analyse {done}/{total}…', {done: st.done, total: st.total}) : t('Analyse en cours…'),
+        resultMessage: r => (r.cancelled ? '⏹ ' + t('Analyse arrêtée.') : '✅ ' + t('Analyse terminée.')) + '\n' +
+            t('{measured} fichier(s) analysé(s), {already} déjà à jour, {unreadable} illisible(s), {skipped} ignoré(s) (PDF, EPUB ou absents)', r),
+    },
     enrich: {
         buttonId: 'enrich-btn',
         idleText: t('Enrichir'),
@@ -523,7 +622,8 @@ async function followLibraryTask(name, initialState = null) {
     // The label is in a <span> next to the icon
     const label = button && (button.querySelector('span') || button);
     if (button) {
-        button.disabled = true;
+        // The deep scan button stays active: a click while it runs offers to stop it
+        button.disabled = name !== 'deep_scan';
         label.textContent = task.progressText(initialState || {});
     }
     try {
@@ -564,7 +664,9 @@ async function resumeLibraryTask() {
 }
 
 function volumeRowHtml(v, isOneshot) {
-    const details = [v.author, v.year, v.resolution].filter(Boolean).map(escapeHtml).join(' · ');
+    // Width measured in the file (deep scan, import), otherwise the tag of the name
+    const resolution = v.page_width ? t('{width} px', {width: v.page_width}) : v.resolution;
+    const details = [v.author, v.year, resolution].filter(Boolean).map(escapeHtml).join(' · ');
     return `
         <div class="volume-item">
             <div class="volume-number">${isOneshot ? 'OS' : (v.volume_number ?? '?')}</div>
@@ -664,6 +766,7 @@ async function viewSeries(seriesId) {
                     ${data.path ? `<div class="series-detail-path" title="${t('Chemin du dossier de la série')}">${escapeHtml(data.path)}</div>` : ''}
                     ${tags.trim() ? `<div class="series-detail-tags">${tags}</div>` : ''}
                     ${genreTags ? `<div class="series-detail-tags">${genreTags}</div>` : ''}
+                    ${releaseTagsHtml(data.release) ? `<div class="series-detail-tags">${releaseTagsHtml(data.release)}</div>` : ''}
                     <dl class="meta-grid">
                         ${metaItems.map(([label, value, wide]) => `
                             <div class="meta-item${wide ? ' wide' : ''}"><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>
@@ -744,6 +847,7 @@ async function viewSeries(seriesId) {
         `;
 
         addKomgaLink(seriesId);  // not awaited: Komga may be slow
+        addKavitaLink(seriesId);  // same for Kavita
         await loadAndDisplayTags(seriesId);
 
         modalBody.querySelectorAll('.missing-volume-card').forEach(card => {
@@ -1644,6 +1748,21 @@ async function addKomgaLink(seriesId) {
             `<a class="btn btn-primary btn-sm komga-link" href="${safeUrl(data.url)}" target="_blank" rel="noopener noreferrer">${t('Lire sur Komga')} ↗</a>`);
     } catch (error) {
         // Komga unreachable: the sheet simply has no link
+    }
+}
+
+async function addKavitaLink(seriesId) {
+    // Button to read the series in Kavita, added once Kavita has answered
+    try {
+        const response = await fetch(`/api/kavita/series/${seriesId}`);
+        if (!response.ok) return;
+        const data = await response.json();
+        const actions = document.getElementById(`series-actions-${seriesId}`);
+        if (!data.url || !actions || actions.querySelector('.kavita-link')) return;
+        actions.insertAdjacentHTML('afterbegin',
+            `<a class="btn btn-primary btn-sm kavita-link" href="${safeUrl(data.url)}" target="_blank" rel="noopener noreferrer">${t('Lire sur Kavita')} ↗</a>`);
+    } catch (error) {
+        // Kavita unreachable: the sheet simply has no link
     }
 }
 

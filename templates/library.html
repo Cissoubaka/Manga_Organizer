@@ -7,6 +7,10 @@
 {% endblock %}
 {% block header_actions %}
 <button class="btn btn-secondary" id="scan-btn" onclick="scanLibrary()">{{ icon('refresh') }}<span>{{ _('Scanner') }}</span></button>
+{% if current_user.is_admin %}
+<button class="btn btn-secondary" id="deep-scan-btn" onclick="deepScanLibrary()"
+        title="{{ _('Mesure la largeur des pages de chaque fichier (réglages dans Configuration › Scan approfondi)') }}">{{ icon('search') }}<span>{{ _('Scan approfondi') }}</span></button>
+{% endif %}
 <button class="btn" id="enrich-btn" onclick="enrichAllSeries()">{{ icon('sparkles') }}<span>{{ _('Enrichir') }}</span></button>
 {% endblock %}
 
@@ -47,6 +51,15 @@
     </select>
     <select id="demographic-filter" class="filter-select" onchange="filterSeries()" aria-label="{{ _('Public') }}" hidden>
         <option value="">{{ _('Tous les publics') }}</option>
+    </select>
+    <select id="type-filter" class="filter-select" onchange="filterSeries()" aria-label="{{ _('Type des fichiers') }}" hidden>
+        <option value="">{{ _('Tous les types') }}</option>
+    </select>
+    <select id="resolution-filter" class="filter-select" onchange="filterSeries()" aria-label="{{ _('Largeur des pages') }}" hidden>
+        <option value="">{{ _('Toutes les résolutions') }}</option>
+    </select>
+    <select id="team-filter" class="filter-select" onchange="filterSeries()" aria-label="{{ _('Team') }}" hidden>
+        <option value="">{{ _('Toutes les teams') }}</option>
     </select>
     <button type="button" class="icon-btn" onclick="loadLibraryData()" title="{{ _('Recharger les données') }}">{{ icon('refresh') }}</button>
     <span class="result-count" id="result-count"></span>

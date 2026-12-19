@@ -127,7 +127,11 @@ class Config:
         'auto_assign_enabled': True,
         'auto_assign_rules': [],  # List of the auto-assignment rules
         'auto_import_interval': 60,  # in minutes
-        'auto_import_interval_unit': 'minutes'  # 'minutes', 'hours', 'days'
+        'auto_import_interval_unit': 'minutes',  # 'minutes', 'hours', 'days'
+        # When a volume is already there: ordered team list (best first)
+        'preferred_teams': [],
+        # Images measured per file for the resolution (import and deep scan)
+        'measure_pages': 5,
     }
     
     @staticmethod
@@ -196,6 +200,20 @@ class Config:
             )
         ''')
         
+        # Page width measured in the files (deep scan, import), by path.
+        # Apart from volumes, whose rows a scan rebuilds; size and mtime
+        # tell whether the file changed since.
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS file_measurements (
+                filepath TEXT PRIMARY KEY,
+                file_size INTEGER,
+                mtime REAL,
+                page_width INTEGER,
+                sample_pages INTEGER,
+                measured_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
         conn.commit()
         
         # MangaBaka metadata columns (migrates the old Nautiljon columns)

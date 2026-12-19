@@ -16,6 +16,7 @@ import json
 from flask import current_app
 import logging
 from i18n import _
+from .release_tags import bracket_tags, resolution_from_tag
 
 logger = logging.getLogger(__name__)
 
@@ -80,25 +81,23 @@ class LibraryScanner:
         # Patterns: [Digital-XXX], [XXX] where XXX >= 300, etc.
         excluded_numbers = set()  # Numbers to exclude from volume detection (resolutions)
         
-        # Pattern 1: [Digital-XXX] or [ePub-XXX] (Digital/ePub resolution)
-        digital_match = re.search(r'\[(?:Digital|ePub|[0-9]p)-(\d+)\]', name_without_ext, re.IGNORECASE)
-        if digital_match:
-            excluded_numbers.add(int(digital_match.group(1)))
-            info['resolution'] = f"Digital-{digital_match.group(1)}"
-        
-        # Pattern 2: [XXX] where XXX is a number >= 300 (typical of resolutions)
-        bracket_match = re.search(r'\[(\d{3,4})\]', name_without_ext)
-        if bracket_match:
-            bracket_num = int(bracket_match.group(1))
-            if bracket_num >= 300:  # Threshold: resolutions usually start at 300+
-                excluded_numbers.add(bracket_num)
+        # Every [...] tag giving a resolution: [Digital-1900px], [1600], [HD-1920]...
+        for tag in bracket_tags(name_without_ext):
+            px = resolution_from_tag(tag)
+            if px:
+                excluded_numbers.add(px)
+                excluded_numbers.update(int(n) for n in re.findall(r'\d+', tag))
                 if not info['resolution']:
-                    info['resolution'] = str(bracket_num)
+                    info['resolution'] = tag
+
+        # The [...] tags (language, resolution, team) are not part of the title
+        # nor of the volume number
+        without_tags = re.sub(r'\[[^\[\]]*\]', ' ', name_without_ext).strip() or name_without_ext
 
         # IMPROVEMENT: normalise the name by replacing dots, underscores and special characters with spaces
         # Except for dots inside numbers (like 1.5)
         # Dots are also kept in special patterns like "Vol." or "T.01"
-        normalized_name = name_without_ext
+        normalized_name = without_tags
 
         # Replace dots with spaces, unless preceded/followed by a digit
         normalized_name = re.sub(r'\.(?!\d)', ' ', normalized_name)  # Dot not followed by a digit
@@ -131,6 +130,7 @@ class LibraryScanner:
         if not info['volume']:
             volume_patterns = [
                 r'Tome[\s\.](\d+)',               # Tome 09, Tome.09
+                r'\bINT[\s\.]?(\d+)',              # INT03 (intégrale)
                 r'T[\s\.]?(\d+)',                 # T04, T.04, T 4
                 r'Vol\.?\s*(\d+)',                # Vol. 4, Vol 4, Vol.4
                 r'Volume[\s\.](\d+)',             # Volume 4, Volume.4
@@ -160,7 +160,7 @@ class LibraryScanner:
         else:
             # Progressively try different patterns to extract the title
             title_patterns = [
-                r'^(.+?)\s+(?:Tome|T[\s\.]?\d+|Vol|Volume|v[\s\.]?\d+|#\d+|-\s*\d+)',  # Patterns explicites
+                r'^(.+?)\s+(?:Tome|INT[\s\.]?\d+|T[\s\.]?\d+|Vol|Volume|v[\s\.]?\d+|#\d+|-\s*\d+)',  # Patterns explicites
                 r'^(.+?)\s+(\d{1,2})\s*(?:\(|\[)',  # Title before number + parenthesis/bracket (e.g. "Golden kamui 01 (Noda)")
                 r'^(.+?)\s+\d{1,2}\s+(?=[A-Za-z])',  # Title before number + word (e.g. "Golden kamui 08 Noda")
             ]
@@ -205,7 +205,9 @@ class LibraryScanner:
                 info['author'] = author_dash_match.group(1).strip()
 
         # Extract the year
-        year_match = re.search(r'\b(19\d{2}|20\d{2})\b', filename)
+        # (outside the [...] tags, where 1920 is a resolution, unless a tag is only a year)
+        year_match = (re.search(r'\b(19\d{2}|20\d{2})\b', without_tags)
+                      or re.search(r'\[\s*(19\d{2}|20\d{2})\s*\]', name_without_ext))
         if year_match:
             info['year'] = int(year_match.group(1))
 

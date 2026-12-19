@@ -23,6 +23,8 @@ Application web pour gérer une collection de mangas numériques : inventaire de
 - Plusieurs bibliothèques, chacune pointant vers un dossier du disque
 - Scan des séries et des volumes : numéros, volumes manquants, nombre de pages
 - Filtres et recherche dans les séries, tags, marquage des one-shots
+- Tags des séries lus dans les fichiers : teams, type (digital, scan, scan SP, scan DP) et résolution des pages, avec filtres
+- Scan approfondi : mesure la largeur des pages de chaque fichier sur ses premières images (nombre d'images réglable), pour une bibliothèque ou toutes
 - Renommage des fichiers d'une série selon un modèle, avec aperçu avant application
 - Renommage d'une série (son dossier) depuis sa fiche, avec ses titres MangaBaka au choix
 - Suppression d'une série depuis sa fiche : la fiche seule, ou la fiche et ses fichiers
@@ -39,7 +41,8 @@ Application web pour gérer une collection de mangas numériques : inventaire de
 - Import des fichiers d'un dossier vers la bonne série, manuel ou programmé
 - Reconnaissance du titre et du numéro de volume dans le nom du fichier
 - Création automatique des séries inconnues (optionnelle)
-- Gestion des doublons et des remplacements, historique des imports avec annulation
+- Doublons : un nouvel exemplaire ne remplace celui de la bibliothèque que s'il est meilleur, par la team (liste ordonnée des teams préférées) et par la résolution des pages mesurée dans l'archive, jamais par la taille du fichier
+- Historique des imports avec annulation
 
 **Volumes manquants et nouveautés**
 - Détection des volumes manquants et des nouveaux volumes parus
@@ -52,6 +55,7 @@ Application web pour gérer une collection de mangas numériques : inventaire de
 - Logs techniques consultables dans l'interface (filtres, recherche, suivi en direct, téléchargement), niveau normal ou détaillé
 - Notifications Discord (webhook), au choix des événements : volumes envoyés au téléchargement, nouveaux volumes, import automatique, mises à jour MangaBaka, tâches en échec, adresses IP bloquées
 - Lien vers Komga : chaque fiche de série ouvre la série dans Komga pour la lire (adresse et clé d'API de Komga dans les paramètres)
+- Lien vers Kavita : chaque fiche de série ouvre la série dans Kavita pour la lire (adresse et clé d'authentification de Kavita dans les paramètres). **Non testé** avec un vrai serveur Kavita : vos retours sont les bienvenus
 - Lien vers le forum ebdz : chaque fiche de série ouvre son sujet sur le forum ou une recherche du titre sur le forum. Le sujet se colle dans la fiche, ou s'associe depuis le forum grâce à un bouton ajouté par un script Tampermonkey. L'application n'envoie jamais de requête au forum
 - Identifiants des services tiers chiffrés sur le disque
 - Interface en anglais ou en français, au choix de chaque utilisateur (menu latéral ou page de connexion)

@@ -1,0 +1,104 @@
+"""Deep scan: page width of every file of the libraries"""
+import os
+
+from conftest import make_cbz
+
+
+def series_id_of(db, lib_id):
+    return db.execute('SELECT id FROM series WHERE library_id = ?', (lib_id,)).fetchone()[0]
+
+
+def test_deep_scan(admin, reader, library, db):
+    lib_id, lib_path = library
+    make_cbz(f'{lib_path}/Deepseries/Deepseries T01.cbz', 6, width=1500)
+    make_cbz(f'{lib_path}/Deepseries/Deepseries T02.cbz', 6, width=900)
+    make_cbz(f'{lib_path}/Deepseries/Deepseries T03.cbz', 2)  # unreadable pages
+    assert admin.post(f'/api/scan/{lib_id}').status_code == 202
+    admin.wait_task()
+
+    # Settings: between 1 and 100 images, admin only
+    assert reader.get('/api/deep-scan/config').status_code == 403
+    assert admin.post('/api/deep-scan/config', {'measure_pages': 0}).status_code == 400
+    assert admin.post('/api/deep-scan/config', {'measure_pages': 'x'}).status_code == 400
+    assert admin.post('/api/deep-scan/config', {'measure_pages': 3}).get_json()['measure_pages'] == 3
+
+    try:
+        assert admin.post('/api/deep-scan/start', {'library_id': lib_id}).status_code == 202
+        state = admin.wait_task()
+        assert state['name'] == 'deep_scan' and not state['error'], state
+        assert state['result'] == {'total': 3, 'measured': 2, 'already': 0, 'unreadable': 1,
+                                   'skipped': 0, 'cancelled': False}
+
+        stats = next(lib for lib in admin.get('/api/deep-scan/stats').get_json()['libraries']
+                     if lib['id'] == lib_id)
+        assert (stats['files'], stats['measured'], stats['under_1000'], stats['from_1500']) == (3, 2, 1, 1)
+
+        # The series sheet shows the width; it survives a new scan of the library
+        assert admin.post(f'/api/scan/{lib_id}').status_code == 202
+        admin.wait_task()
+        details = admin.get(f'/api/series/{series_id_of(db, lib_id)}').get_json()
+        widths = {v['volume_number']: v['page_width'] for v in details['volumes']}
+        assert widths == {1: 1500, 2: 900, 3: None}
+        assert details['release'] == {'teams': [], 'types': [], 'width_min': 900, 'width_max': 1500}
+        listed = admin.get(f'/api/library/{lib_id}/series').get_json()
+        assert listed[0]['release']['width_max'] == 1500
+
+        # Second run: unchanged files are not opened again
+        admin.post('/api/deep-scan/start', {})
+        assert admin.wait_task()['result']['already'] >= 3
+
+        # A modified file is measured again
+        make_cbz(f'{lib_path}/Deepseries/Deepseries T02.cbz', 6, width=1200)
+        os.utime(f'{lib_path}/Deepseries/Deepseries T02.cbz', (1, 1))
+        admin.post('/api/deep-scan/start', {'library_id': lib_id})
+        result = admin.wait_task()['result']
+        assert (result['measured'], result['already']) == (1, 2)
+
+        # force: everything again
+        admin.post('/api/deep-scan/start', {'library_id': lib_id, 'force': True})
+        assert admin.wait_task()['result']['measured'] == 2
+    finally:
+        admin.post('/api/deep-scan/config', {'measure_pages': 5})
+
+    assert admin.post('/api/deep-scan/start', {'library_id': 999999}).status_code == 404
+    assert admin.post('/api/deep-scan/cancel').status_code == 409
+
+
+def test_deep_scan_cancel(app, tmp_path):
+    """The task stops at the next file once a stop is asked"""
+    import tasks
+    from blueprints.library import deep_scan
+
+    calls = []
+
+    def fake_measure(filepath, file_format=None, pages=5):
+        calls.append(filepath)
+        tasks.request_cancel('deep_scan')
+        return 1000
+
+    original = deep_scan.measure_resolution
+    deep_scan.measure_resolution = fake_measure
+    try:
+        for i in range(3):
+            make_cbz(f'{tmp_path}/c{i}.cbz', 1)
+        db_path = app.config['DATABASE']
+        import database
+        conn = database.connect(db_path)
+        conn.execute("INSERT INTO libraries (name, path) VALUES ('Cancel lib', ?)", (str(tmp_path),))
+        lib_id = conn.execute('SELECT last_insert_rowid()').fetchone()[0]
+        conn.execute("INSERT INTO series (library_id, title, path) VALUES (?, 'C', ?)", (lib_id, str(tmp_path)))
+        series_id = conn.execute('SELECT last_insert_rowid()').fetchone()[0]
+        for i in range(3):
+            conn.execute("INSERT INTO volumes (series_id, volume_number, filepath, format) VALUES (?, ?, ?, 'cbz')",
+                         (series_id, i, f'{tmp_path}/c{i}.cbz'))
+        conn.commit()
+        conn.close()
+        with tasks.exclusive('deep_scan', 'test'):
+            result = deep_scan.run_deep_scan(db_path, lib_id, 5)
+        assert result['cancelled'] and len(calls) == 1
+    finally:
+        deep_scan.measure_resolution = original
+        conn = database.connect(app.config['DATABASE'])
+        conn.execute('DELETE FROM libraries WHERE id = ?', (lib_id,))
+        conn.commit()
+        conn.close()

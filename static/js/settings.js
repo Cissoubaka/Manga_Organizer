@@ -311,8 +311,12 @@ function switchTab(tabName) {
         loadQbittorrentSettings();
     } else if (tabName === 'komga') {
         loadKomgaSettings();
+    } else if (tabName === 'kavita') {
+        loadKavitaSettings();
     } else if (tabName === 'ebdz') {
         loadEbdzSettings();
+    } else if (tabName === 'deepscan') {
+        loadDeepScan();
     } else if (tabName === 'badges') {
         initBadgeColorPickers();
     } else if (tabName === 'monitoring') {
@@ -984,6 +988,64 @@ async function testKomgaConnection() {
 }
 
 
+// ---------------------------------------------------------------- Kavita
+async function loadKavitaSettings() {
+    try {
+        const response = await fetch('/api/kavita/config');
+        const config = await response.json();
+        document.getElementById('kavitaEnabled').checked = Boolean(config.enabled);
+        document.getElementById('kavitaUrl').value = config.url || '';
+        // The saved key is never sent back: '****' means "keep it"
+        document.getElementById('kavitaApiKey').value = config.api_key || '';
+    } catch (error) {
+        showSettingsMessage('kavitaMessage', t('Erreur lors du chargement de la configuration'), 'error');
+    }
+}
+
+function kavitaForm() {
+    return {
+        enabled: document.getElementById('kavitaEnabled').checked,
+        url: document.getElementById('kavitaUrl').value.trim(),
+        api_key: document.getElementById('kavitaApiKey').value.trim()
+    };
+}
+
+async function saveKavitaSettings() {
+    try {
+        const response = await fetch('/api/kavita/config', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(kavitaForm())
+        });
+        const data = await response.json();
+        if (data.success) {
+            showSettingsMessage('kavitaMessage', t('Configuration Kavita enregistrée !'), 'success');
+            loadKavitaSettings();
+        } else {
+            showSettingsMessage('kavitaMessage', t('Erreur:') + ' ' + data.error, 'error');
+        }
+    } catch (error) {
+        showSettingsMessage('kavitaMessage', t('Erreur de connexion:') + ' ' + error.message, 'error');
+    }
+}
+
+async function testKavitaConnection() {
+    showSettingsMessage('kavitaMessage', t('Test de connexion en cours...'), 'info');
+    try {
+        const response = await fetch('/api/kavita/test', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(kavitaForm())
+        });
+        const data = await response.json();
+        showSettingsMessage('kavitaMessage', data.success ? data.message : data.error,
+                            data.success ? 'success' : 'error');
+    } catch (error) {
+        showSettingsMessage('kavitaMessage', t('Erreur de connexion:') + ' ' + error.message, 'error');
+    }
+}
+
+
 // ----------------------------------------------------------------- ebdz
 async function loadEbdzSettings() {
     try {
@@ -1016,5 +1078,146 @@ async function saveEbdzSettings() {
         }
     } catch (error) {
         showSettingsMessage('ebdzMessage', t('Erreur de connexion:') + ' ' + error.message, 'error');
+    }
+}
+
+
+// ----------------------------------------------------------------- Deep scan
+let deepScanPolling = false;
+
+async function loadDeepScan() {
+    try {
+        const [config, stats] = await Promise.all([
+            fetch('/api/deep-scan/config').then(r => r.json()),
+            fetch('/api/deep-scan/stats').then(r => r.json()),
+        ]);
+        document.getElementById('deepScanPages').value = config.measure_pages;
+        const select = document.getElementById('deepScanLibrary');
+        const chosen = select.value;
+        select.innerHTML = `<option value="">${t('Toutes les bibliothèques')}</option>` +
+            stats.libraries.map(lib => `<option value="${lib.id}">${escapeHtml(lib.name)}</option>`).join('');
+        select.value = chosen;
+        renderDeepScanStats(stats.libraries);
+    } catch (error) {
+        showSettingsMessage('deepScanMessage', t('Erreur lors du chargement de la configuration'), 'error');
+    }
+    followDeepScan();
+}
+
+function renderDeepScanStats(libraries) {
+    const fmt = n => Number(n || 0).toLocaleString(uiLocale());
+    document.getElementById('deepScanStats').innerHTML = libraries.map(lib => `
+        <tr>
+            <td>${escapeHtml(lib.name)}</td>
+            <td class="num">${fmt(lib.files)}</td>
+            <td class="num">${fmt(lib.measured)}</td>
+            <td class="num">${fmt(lib.under_1000)}</td>
+            <td class="num">${fmt(lib.from_1000)}</td>
+            <td class="num">${fmt(lib.from_1500)}</td>
+            <td class="num">${lib.min_width ? `${lib.min_width} / ${lib.max_width} px` : '–'}</td>
+        </tr>`).join('');
+}
+
+async function saveDeepScanSettings() {
+    try {
+        const response = await fetch('/api/deep-scan/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ measure_pages: document.getElementById('deepScanPages').value })
+        });
+        const data = await response.json();
+        if (data.success) {
+            document.getElementById('deepScanPages').value = data.measure_pages;
+            showSettingsMessage('deepScanMessage', t('Configuration enregistrée'), 'success');
+        } else {
+            showSettingsMessage('deepScanMessage', t('Erreur:') + ' ' + data.error, 'error');
+        }
+    } catch (error) {
+        showSettingsMessage('deepScanMessage', t('Erreur de connexion:') + ' ' + error.message, 'error');
+    }
+}
+
+async function startDeepScan() {
+    const libraryId = document.getElementById('deepScanLibrary').value;
+    try {
+        const response = await fetch('/api/deep-scan/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                library_id: libraryId ? Number(libraryId) : null,
+                force: document.getElementById('deepScanForce').checked,
+            })
+        });
+        const data = await response.json();
+        if (!data.success) {
+            showSettingsMessage('deepScanRunMessage', t('Erreur:') + ' ' + data.error, 'error');
+            return;
+        }
+        followDeepScan();
+    } catch (error) {
+        showSettingsMessage('deepScanRunMessage', t('Erreur de connexion:') + ' ' + error.message, 'error');
+    }
+}
+
+async function cancelDeepScan() {
+    await fetch('/api/deep-scan/cancel', { method: 'POST' });
+    document.getElementById('deepScanProgressText').textContent = t('Arrêt en cours…');
+}
+
+function showDeepScanState(state) {
+    const running = state.running && state.name === 'deep_scan';
+    document.getElementById('deepScanStart').disabled = state.running;
+    document.getElementById('deepScanCancel').style.display = running ? '' : 'none';
+    document.getElementById('deepScanProgress').style.display = running ? '' : 'none';
+    if (running) {
+        const percent = state.total ? Math.floor(100 * state.done / state.total) : 0;
+        document.getElementById('deepScanBar').style.width = percent + '%';
+        document.getElementById('deepScanProgressText').textContent = state.cancel_requested
+            ? t('Arrêt en cours…')
+            : t('{done} / {total} fichiers ({percent} %) — {file}',
+                {done: state.done, total: state.total || '?', percent, file: state.message || ''});
+    } else if (state.running) {
+        showSettingsMessage('deepScanRunMessage', t('Une tâche est déjà en cours : {label}. Réessayez quand elle sera terminée.', {label: state.label}), 'info');
+    }
+}
+
+function deepScanSummary(result) {
+    const message = t('{measured} fichier(s) analysé(s), {already} déjà à jour, {unreadable} illisible(s), {skipped} ignoré(s) (PDF, EPUB ou absents)', result);
+    return result.cancelled ? t('Analyse arrêtée.') + ' ' + message : t('Analyse terminée.') + ' ' + message;
+}
+
+async function followDeepScan() {
+    if (deepScanPolling) return;
+    deepScanPolling = true;
+    try {
+        let wasRunning = false;
+        while (true) {
+            let state;
+            try {
+                const response = await fetch('/api/tasks/status');
+                if (!response.ok) break;
+                state = await response.json();
+            } catch (error) {
+                break;
+            }
+            showDeepScanState(state);
+            if (state.running && state.name === 'deep_scan') {
+                wasRunning = true;
+            } else {
+                if (wasRunning && state.name === 'deep_scan') {
+                    if (state.error) {
+                        showSettingsMessage('deepScanRunMessage', t('Erreur:') + ' ' + state.error, 'error');
+                    } else {
+                        showSettingsMessage('deepScanRunMessage', deepScanSummary(state.result || {}), 'success');
+                    }
+                    const stats = await fetch('/api/deep-scan/stats').then(r => r.json());
+                    renderDeepScanStats(stats.libraries);
+                }
+                break;
+            }
+            await new Promise(resolve => setTimeout(resolve, 2000));
+        }
+    } finally {
+        deepScanPolling = false;
     }
 }

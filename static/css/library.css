@@ -228,6 +228,7 @@
 }
 .series-card-meta { font-size: 0.78rem; color: var(--text-faint); margin-top: -4px; }
 .series-card-meta .warn { color: var(--warning); }
+.series-card-release { font-size: 0.72rem; color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ==========================================================================
    Series sheet (modal window)

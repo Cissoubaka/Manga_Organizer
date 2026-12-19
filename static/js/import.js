@@ -291,6 +291,7 @@ function displayImportFiles() {
                                     </div>
                                     <div class="import-file-meta">
                                         ${file.parsed.volume ? `<span class="badge">${t('Vol. {volume}', {volume: file.parsed.volume})}</span>` : ''}
+                                        ${releaseBadges(file.release)}
                                         <span class="badge">💾 ${formatBytes(file.file_size)}</span>
                                         <span class="badge">📁 ${escapeHtml(file.relative_path)}</span>
                                     </div>
@@ -867,12 +868,46 @@ async function loadAutoImportConfig() {
         document.getElementById('auto-import-path').value = config.import_path || '';
         document.getElementById('auto-import-interval').value = config.auto_import_interval || 60;
         document.getElementById('auto-import-interval-unit').value = config.auto_import_interval_unit || t('minutes');
+        document.getElementById('preferred-teams').value = (config.preferred_teams || []).join('\n');
         
         showAutoImportStatus(t('Configuration chargée'), 'success');
     } catch (error) {
         console.error('Erreur lors du chargement de la configuration:', error);
         showAutoImportStatus(t('Erreur lors du chargement'), 'error');
     }
+}
+
+async function saveQualityConfig() {
+    const status = document.getElementById('quality-status');
+    status.textContent = '';
+    try {
+        const response = await fetch('/api/import/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                preferred_teams: document.getElementById('preferred-teams').value.split('\n'),
+            })
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || t('Erreur lors de la sauvegarde'));
+        }
+        document.getElementById('preferred-teams').value = (result.config.preferred_teams || []).join('\n');
+        status.textContent = t('Enregistré');
+    } catch (error) {
+        await showAlert('❌ ' + error.message);
+    }
+}
+
+function releaseBadges(release) {
+    if (!release) return '';
+    let html = '';
+    if (release.resolution) {
+        const title = release.measured ? t('Résolution mesurée sur les premières images') : t('Résolution lue dans le nom du fichier');
+        html += `<span class="badge" title="${title}">🖼 ${release.resolution} px${release.measured ? '' : ' ?'}</span>`;
+    }
+    if (release.team) html += `<span class="badge badge-accent" title="${t('Team')}">👥 ${escapeHtml(release.team)}</span>`;
+    return html;
 }
 
 async function saveAutoImportConfig() {
@@ -1101,7 +1136,7 @@ async function showHistoryDetails(operationId) {
                     <td>
                         <div class="file-cell">${escapeHtml(f.filename)}</div>
                         <div class="path-cell">${escapeHtml(f.source_path || '-')} → ${escapeHtml(f.destination_path || '-')}</div>
-                        ${f.message ? `<div class="text-danger" style="font-size: 0.8rem">${escapeHtml(f.message)}</div>` : ''}
+                        ${f.message ? `<div class="${f.status === 'error' ? 'text-danger' : 'text-muted'}" style="font-size: 0.8rem">${escapeHtml(f.message)}</div>` : ''}
                     </td>
                     <td>${escapeHtml(f.series_title || '-')}</td>
                     <td><span class="badge badge-info">${escapeHtml(f.action || '-')}</span></td>

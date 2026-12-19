@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Manga Organizer: manage your digital manga collection</title>
+    <meta name="description" content="Self-hosted web application to manage a digital manga collection: libraries, MangaBaka metadata, file import, missing volume tracking and downloads.">
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+    <link rel="alternate" hreflang="fr" href="fr.html">
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+    <div class="wrap">
+        <a class="brand" href="#top"><img src="assets/logo.svg" alt="">Manga Organizer</a>
+        <nav>
+            <a href="#features">Features</a>
+            <a href="#screenshots">Screenshots</a>
+            <a href="#install">Install</a>
+            <a href="https://github.com/Cissoubaka/Manga_Organizer">GitHub</a>
+            <a class="lang" href="fr.html" hreflang="fr" lang="fr">Français</a>
+        </nav>
+    </div>
+</header>
+
+<main id="top">
+    <div class="hero">
+        <div class="wrap">
+            <h1>Your digital manga collection,<br><span>finally organized</span></h1>
+            <p class="lead">A self-hosted web application to inventory your libraries, fetch covers and metadata,
+                import new files into the right series and track the volumes you are missing.</p>
+            <div class="buttons">
+                <a class="btn btn-primary" href="#install">Get started</a>
+                <a class="btn" href="https://github.com/Cissoubaka/Manga_Organizer">View on GitHub</a>
+                <a class="btn" href="https://github.com/Cissoubaka/Manga_Organizer/releases">Releases</a>
+            </div>
+            <a href="screenshots/en/library.jpg">
+                <img class="hero-shot" src="screenshots/en/library.jpg"
+                     alt="A library: covers, status of each series and owned volumes">
+            </a>
+        </div>
+    </div>
+
+    <section id="features">
+        <div class="wrap">
+            <h2>Features</h2>
+            <p class="intro">Everything runs on your own server, in a single Docker container. Free software, no account, no tracking.</p>
+            <div class="features">
+                <div class="feature">
+                    <h3><span class="ico">📚</span>Libraries</h3>
+                    <ul>
+                        <li>Several libraries, each pointing to a folder on disk</li>
+                        <li>Scan of series and volumes: numbers, missing volumes, page count</li>
+                        <li>Filters by genre and audience, search, tags, one-shot marking</li>
+                        <li>Rename a series or its files, delete a series, move it to another library</li>
+                    </ul>
+                </div>
+                <div class="feature">
+                    <h3><span class="ico">🏷️</span>MangaBaka metadata</h3>
+                    <ul>
+                        <li>Cover, status, number of volumes, publisher, authors, years</li>
+                        <li>Genres, audience, main themes, rating, anime adaptation</li>
+                        <li>Enrichment of a whole library in the background, or series by series</li>
+                        <li>Nightly update of ongoing series</li>
+                    </ul>
+                </div>
+                <div class="feature">
+                    <h3><span class="ico">📥</span>Import</h3>
+                    <ul>
+                        <li>Files of a folder imported into the right series, manually or on a schedule</li>
+                        <li>Title and volume number recognized in the file name</li>
+                        <li>Duplicates: the better copy wins, by preferred team and measured page resolution</li>
+                        <li>History with undo</li>
+                        <li>New series found and created from the <em>Discover</em> page</li>
+                    </ul>
+                </div>
+                <div class="feature">
+                    <h3><span class="ico">🔎</span>Missing volumes and releases</h3>
+                    <ul>
+                        <li>Detection of missing and newly released volumes</li>
+                        <li>Search on <a href="https://prowlarr.com">Prowlarr</a> indexers, sorted by relevance</li>
+                        <li>Downloads sent to qBittorrent or aMule/eMule, manually or automatically</li>
+                        <li>Discord notifications, with the choice of events</li>
+                    </ul>
+                </div>
+                <div class="feature">
+                    <h3><span class="ico">📖</span>Read and discuss</h3>
+                    <ul>
+                        <li><strong>Read on Komga</strong> button in each series sheet</li>
+                        <li><strong>Read on Kavita</strong> button <span class="tag">untested</span></li>
+                        <li>Link to the series topic on the ebdz forum, or a forum search on its title</li>
+                    </ul>
+                </div>
+                <div class="feature">
+                    <h3><span class="ico">🛡️</span>Administration</h3>
+                    <ul>
+                        <li>User accounts with an administrator role</li>
+                        <li>Audit log with alerts and exports, technical logs in the interface</li>
+                        <li>Third-party credentials encrypted on disk</li>
+                        <li>Interface in English or French, chosen by each user</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="formats">
+                <code>.cbz</code><code>.cbr</code><code>.cb7</code><code>.zip</code><code>.rar</code><code>.7z</code><code>.pdf</code><code>.epub</code>
+            </div>
+        </div>
+    </section>
+
+    <section id="screenshots">
+        <div class="wrap">
+            <h2>Screenshots</h2>
+            <p class="intro">A dark, cover-first interface, made for large collections.</p>
+            <div class="gallery">
+                <figure>
+                    <a href="screenshots/en/series-sheet.jpg"><img src="screenshots/en/series-sheet.jpg" alt="Series sheet" loading="lazy"></a>
+                    <figcaption>Series sheet: MangaBaka metadata, missing volumes, files</figcaption>
+                </figure>
+                <figure>
+                    <a href="screenshots/en/libraries.jpg"><img src="screenshots/en/libraries.jpg" alt="Library list" loading="lazy"></a>
+                    <figcaption>Libraries and global search</figcaption>
+                </figure>
+                <figure>
+                    <a href="screenshots/en/discover.jpg"><img src="screenshots/en/discover.jpg" alt="Discover page" loading="lazy"></a>
+                    <figcaption>Discover: find a new series and add it</figcaption>
+                </figure>
+                <figure>
+                    <a href="screenshots/en/monitoring.jpg"><img src="screenshots/en/monitoring.jpg" alt="Missing volume monitoring" loading="lazy"></a>
+                    <figcaption>Missing volume monitoring and downloads</figcaption>
+                </figure>
+            </div>
+        </div>
+    </section>
+
+    <section id="install">
+        <div class="wrap">
+            <h2>Install</h2>
+            <p class="intro">The image <code>cissoubaka/manga-organizer</code> is published for amd64 and arm64 (a Raspberry Pi is enough).</p>
+            <div class="steps">
+                <div class="step">
+                    <h3>1. Get the configuration</h3>
+<pre>git clone https://github.com/Cissoubaka/Manga_Organizer.git
+cd Manga_Organizer
+cp docker-compose.example.yml docker-compose.yml
+cp .env.example .env</pre>
+                    <p>In <code>docker-compose.yml</code>, add <code>image: cissoubaka/manga-organizer:latest</code>
+                        and replace <code>/path/to/library/</code> with the folder containing your manga.</p>
+                </div>
+                <div class="step">
+                    <h3>2. Start</h3>
+<pre>docker compose up -d</pre>
+                    <p>Open <code>http://localhost:5000</code> and log in with <code>admin</code> / <code>admin123</code>:
+                        a new password is required at the first login.</p>
+                    <p>All data lives in the <code>./data</code> volume: it is the only folder to back up.</p>
+                </div>
+                <div class="step">
+                    <h3>3. Connect your services</h3>
+                    <p>In <strong>Settings</strong>: Prowlarr, qBittorrent, aMule, Komga, Kavita, Discord, ebdz.
+                        Everything is optional.</p>
+                    <p>To update later:</p>
+<pre>docker compose pull
+docker compose up -d</pre>
+                </div>
+            </div>
+            <p class="intro" style="margin-top: 24px">Installation without Docker, environment variables and more:
+                see the <a href="https://github.com/Cissoubaka/Manga_Organizer#readme">README</a>.</p>
+        </div>
+    </section>
+</main>
+
+<footer>
+    <div class="wrap">
+        <span>Manga Organizer is free software under the
+            <a href="https://github.com/Cissoubaka/Manga_Organizer/blob/main/LICENSE">GNU AGPL-3.0</a> license.</span>
+        <span>Metadata from <a href="https://mangabaka.org">MangaBaka</a>
+            (<a href="https://mangabaka.org/about/data-license">CC BY-NC-SA 4.0</a>).</span>
+    </div>
+</footer>
+
+</body>
+</html>

@@ -17,6 +17,8 @@ from flask import current_app
 import database
 from security_utils import is_within, is_safe_component
 from .scanner import LibraryScanner, SUPPORTED_EXTENSIONS
+from .release_tags import release_info, compare_releases, parse_release, measure_resolution
+from . import deep_scan
 import logging
 from i18n import _
 
@@ -33,11 +35,12 @@ def is_special_dir(name):
     return name in (OLD_FILES_DIR, DOUBLONS_DIR) or name.startswith(UNDO_DIR_PREFIX)
 
 
-def list_import_files(import_path, min_age_seconds=0):
+def list_import_files(import_path, min_age_seconds=0, measure=False, pages=5):
     """Lists the importable files of an import folder.
 
     min_age_seconds: skips files modified too recently
     (download probably still in progress).
+    measure: measures the resolution of the pages (shown before importing).
     """
     now = time.time()
     files_found = []
@@ -59,6 +62,7 @@ def list_import_files(import_path, min_age_seconds=0):
                 'relative_path': os.path.relpath(filepath, import_path),
                 'file_size': stat.st_size,
                 'parsed': LibraryScanner.parse_filename(filename),
+                'release': release_info(filepath, pages=pages) if measure else parse_release(filename),
             })
     return files_found
 
@@ -192,12 +196,16 @@ def _insert_volume(cursor, series_id, parsed, target_path, file_size, page_count
     ))
 
 
-def _import_one(db_path, scanner, file_data, import_base, old_files_dir, doublons_dir):
+def _import_one(db_path, scanner, file_data, import_base, old_files_dir, doublons_dir,
+                quality=None):
     """Imports a file. Returns the history record.
 
     Moves already done are rolled back if a later step fails,
     so that a moved file never ends up without a database row.
+    quality: {'preferred_teams': [...], 'pages': images measured per file},
+    used to choose between this file and a copy already in the library.
     """
+    quality = quality or {}
     if not isinstance(file_data, dict):
         raise ImportFailure(_('Entrée invalide'))
 
@@ -236,13 +244,23 @@ def _import_one(db_path, scanner, file_data, import_base, old_files_dir, doublon
 
         existing = _find_existing_volume(cursor, series_id, parsed)
 
-        if existing and source_size <= existing['file_size']:
-            # Duplicate not bigger than the existing file: set aside
-            doublon_path = unique_path(doublons_dir, filename)
-            move(source_path, doublon_path)
-            record.update(action='skipped', destination_path=doublon_path, series_id=series_id,
-                          message=_('Volume déjà présent ({file_size} octets)', file_size=existing['file_size']))
-            return record
+        reason = ''
+        pages = quality.get('pages') or 5
+        source_width = None
+        if existing:
+            source_width = measure_resolution(source_path, pages=pages)
+            old_width = deep_scan.page_width(cursor, existing['filepath'], pages)
+            replace, reason = compare_releases(
+                release_info(source_path, measured=source_width or 0),
+                release_info(existing['filepath'], measured=old_width or 0),
+                quality.get('preferred_teams') or [])
+            if not replace:
+                # Not better than the copy in the library: set aside
+                doublon_path = unique_path(doublons_dir, filename)
+                move(source_path, doublon_path)
+                record.update(action='skipped', destination_path=doublon_path, series_id=series_id,
+                              message=_('Volume déjà présent : {reason}', reason=reason))
+                return record
 
         os.makedirs(target_dir, exist_ok=True)
         if series_id is None:
@@ -259,7 +277,7 @@ def _import_one(db_path, scanner, file_data, import_base, old_files_dir, doublon
             move(existing['filepath'], old_dest)
             cursor.execute('DELETE FROM volumes WHERE id = ?', (existing['id'],))
             record.update(action='replaced', previous_path=existing['filepath'],
-                          previous_moved_to=old_dest)
+                          previous_moved_to=old_dest, message=reason)
         else:
             record['action'] = 'imported'
 
@@ -267,6 +285,8 @@ def _import_one(db_path, scanner, file_data, import_base, old_files_dir, doublon
         move(source_path, target_path)
         page_count = scanner.get_page_count(target_path, parsed['format'])
         _insert_volume(cursor, series_id, parsed, target_path, source_size, page_count)
+        if source_width:
+            deep_scan.store_width(cursor, target_path, source_width, pages)
         conn.commit()
 
         record.update(destination_path=target_path, series_id=series_id)
@@ -283,6 +303,14 @@ def _import_one(db_path, scanner, file_data, import_base, old_files_dir, doublon
         conn.close()
 
 
+def quality_settings():
+    """Team preferences from the import settings"""
+    from .routes import load_library_import_config
+    config = load_library_import_config()
+    return {'preferred_teams': config.get('preferred_teams') or [],
+            'pages': config.get('measure_pages') or 5}
+
+
 def run_import(files_to_import, import_base_path, operation_type='manual_import'):
     """Imports a list of files and logs the operation.
 
@@ -296,6 +324,7 @@ def run_import(files_to_import, import_base_path, operation_type='manual_import'
 
     db_path = current_app.config['DATABASE']
     scanner = LibraryScanner(db_path)
+    quality = quality_settings()
     operation_id = str(uuid.uuid4())
     log_import_operation(operation_id, operation_type, import_base_path, 'started')
 
@@ -312,7 +341,7 @@ def run_import(files_to_import, import_base_path, operation_type='manual_import'
     for file_data in files_to_import:
         try:
             record = _import_one(db_path, scanner, file_data, import_base_path,
-                                 old_files_dir, doublons_dir)
+                                 old_files_dir, doublons_dir, quality)
             counts[record['action']] += 1
             if record.get('series_id'):
                 touched_series.add(record['series_id'])

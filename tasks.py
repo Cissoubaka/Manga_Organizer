@@ -33,6 +33,7 @@ _state = {
     'result': None,
     'error': None,
     'context': None,
+    'cancel_requested': False,
 }
 
 
@@ -61,6 +62,21 @@ def progress(done=None, total=None, message=None):
             _state['message'] = message
 
 
+def request_cancel(name=None):
+    """Asks the running task to stop (if it is name). The task checks cancelled()."""
+    with _state_lock:
+        if not _state['running'] or (name and _state['name'] != name):
+            return False
+        _state['cancel_requested'] = True
+        return True
+
+
+def cancelled():
+    """True when a stop of the running task was asked"""
+    with _state_lock:
+        return _state['cancel_requested']
+
+
 def _begin(name, label, context=None):
     if not _lock.acquire(blocking=False):
         raise TaskBusy(status().get('label') or _('tâche inconnue'))
@@ -70,7 +86,7 @@ def _begin(name, label, context=None):
             'started_at': time.time(), 'finished_at': None,
             'done': 0, 'total': None, 'message': None,
             'result': None, 'error': None,
-            'context': context,
+            'context': context, 'cancel_requested': False,
         })
     logger.info(f"Tâche démarrée : {label}")
 

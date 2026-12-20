@@ -27,7 +27,16 @@ def test_deep_scan(admin, reader, library, db):
         state = admin.wait_task()
         assert state['name'] == 'deep_scan' and not state['error'], state
         assert state['result'] == {'total': 3, 'measured': 2, 'already': 0, 'unreadable': 1,
-                                   'skipped': 0, 'cancelled': False}
+                                   'skipped': 0, 'missing': 0, 'cancelled': False}
+
+        # Results window: counts by format and the unreadable file with its reason
+        report = admin.get(f'/api/deep-scan/report?library_id={lib_id}').get_json()
+        assert report['formats'] == [{'format': 'cbz', 'files': 3, 'measured': 2, 'unreadable': 1,
+                                      'not_measurable': 0, 'pending': 0}]
+        assert report['totals'] == {'unreadable': 1, 'not_measurable': 0, 'pending': 0}
+        assert report['unreadable'][0]['filename'] == 'Deepseries T03.cbz'
+        assert report['unreadable'][0]['error']
+        assert reader.get('/api/deep-scan/report').status_code == 403
 
         stats = next(lib for lib in admin.get('/api/deep-scan/stats').get_json()['libraries']
                      if lib['id'] == lib_id)
@@ -74,10 +83,10 @@ def test_deep_scan_cancel(app, tmp_path):
     def fake_measure(filepath, file_format=None, pages=5):
         calls.append(filepath)
         tasks.request_cancel('deep_scan')
-        return 1000
+        return 1000, None
 
-    original = deep_scan.measure_resolution
-    deep_scan.measure_resolution = fake_measure
+    original = deep_scan.measure_resolution_detailed
+    deep_scan.measure_resolution_detailed = fake_measure
     try:
         for i in range(3):
             make_cbz(f'{tmp_path}/c{i}.cbz', 1)
@@ -97,8 +106,22 @@ def test_deep_scan_cancel(app, tmp_path):
             result = deep_scan.run_deep_scan(db_path, lib_id, 5)
         assert result['cancelled'] and len(calls) == 1
     finally:
-        deep_scan.measure_resolution = original
+        deep_scan.measure_resolution_detailed = original
         conn = database.connect(app.config['DATABASE'])
         conn.execute('DELETE FROM libraries WHERE id = ?', (lib_id,))
         conn.commit()
         conn.close()
+
+
+def test_report_pending_and_not_measurable(admin, library):
+    lib_id, lib_path = library
+    make_cbz(f'{lib_path}/Pdfseries/Pdfseries T01.cbz', 3, width=1200)
+    os.makedirs(f'{lib_path}/Pdfseries', exist_ok=True)
+    with open(f'{lib_path}/Pdfseries/Pdfseries T02.pdf', 'wb') as f:
+        f.write(b'%PDF-1.4\n%%EOF\n')
+    admin.post(f'/api/scan/{lib_id}')
+    admin.wait_task()
+    report = admin.get(f'/api/deep-scan/report?library_id={lib_id}').get_json()
+    assert report['totals'] == {'unreadable': 0, 'not_measurable': 1, 'pending': 1}
+    assert report['not_measurable'][0]['format'] == 'pdf'
+    assert report['pending'][0]['filename'] == 'Pdfseries T01.cbz'

@@ -1023,3 +1023,19 @@ a.copy-button, a.add-button { display: inline-flex; align-items: center; text-de
 .results-far-toggle input { width: auto; margin: 0; }
 .result-far { padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; color: var(--warning, #f5a524);
               border: 1px solid currentColor; opacity: 0.85; }
+
+/* Deep scan results window */
+.deep-scan-report { max-width: 980px; }
+.deep-scan-report-summary { margin: 4px 0 18px; padding: 10px 14px; border-radius: 10px; background: var(--success-soft, var(--surface-2)); }
+.deep-scan-report-summary.warn { background: var(--warning-soft, var(--surface-2)); }
+.deep-scan-report-h { font-size: 1rem; margin: 8px 0; }
+.deep-scan-report-ok { margin-top: 16px; color: var(--success); }
+.deep-scan-section { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 12px; }
+.deep-scan-section > summary { cursor: pointer; font-weight: 600; }
+.deep-scan-section > p { font-size: 0.85rem; margin: 6px 0 10px; }
+.deep-scan-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.deep-scan-files li { padding: 8px 12px; border-radius: 10px; background: var(--surface-2); min-width: 0; }
+.deep-scan-file-name { font-weight: 500; overflow-wrap: anywhere; }
+.deep-scan-file-meta { font-size: 0.78rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.deep-scan-file-meta .mono { display: block; color: var(--text-faint); }
+.deep-scan-file-error { font-size: 0.8rem; color: var(--danger); margin-top: 2px; overflow-wrap: anywhere; }

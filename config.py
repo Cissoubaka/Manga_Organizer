@@ -213,6 +213,11 @@ class Config:
                 measured_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         ''')
+        # Reason why a file could not be measured (added after the table)
+        try:
+            cursor.execute('ALTER TABLE file_measurements ADD COLUMN error TEXT')
+        except sqlite3.OperationalError:
+            pass
 
         conn.commit()
         

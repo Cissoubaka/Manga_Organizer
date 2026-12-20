@@ -24,7 +24,7 @@ Application web pour gérer une collection de mangas numériques : inventaire de
 - Scan des séries et des volumes : numéros, volumes manquants, nombre de pages
 - Filtres et recherche dans les séries, tags, marquage des one-shots
 - Tags des séries lus dans les fichiers : teams, type (digital, scan, scan SP, scan DP) et résolution des pages, avec filtres
-- Scan approfondi : mesure la largeur des pages de chaque fichier sur ses premières images (nombre d'images réglable), pour une bibliothèque ou toutes
+- Scan approfondi : mesure la largeur des pages de chaque fichier sur ses premières images (nombre d'images réglable), pour une bibliothèque ou toutes, avec une fenêtre de résultats : décompte par format de fichier et fichiers qui n'ont pas pu être mesurés, avec la raison
 - Renommage des fichiers d'une série selon un modèle, avec aperçu avant application
 - Renommage d'une série (son dossier) depuis sa fiche, avec ses titres MangaBaka au choix
 - Suppression d'une série depuis sa fiche : la fiche seule, ou la fiche et ses fichiers

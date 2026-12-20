@@ -12,7 +12,7 @@ import os
 import database
 import tasks
 from i18n import _
-from .release_tags import measure_resolution, SAMPLE_PAGES, MAX_SAMPLE_PAGES
+from .release_tags import measure_resolution_detailed, SAMPLE_PAGES, MAX_SAMPLE_PAGES
 
 logger = logging.getLogger(__name__)
 
@@ -52,26 +52,27 @@ def known_width(cursor, filepath, pages):
     return None
 
 
-def store_width(cursor, filepath, width, pages):
-    """Keeps the width measured for a file (None: unreadable, not measured again)"""
+def store_width(cursor, filepath, width, pages, error=None):
+    """Keeps the width measured for a file (None: unreadable, with the reason)"""
     state = _file_state(filepath)
     if not state:
         return
     cursor.execute('''
-        INSERT INTO file_measurements (filepath, file_size, mtime, page_width, sample_pages, measured_at)
-        VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        INSERT INTO file_measurements (filepath, file_size, mtime, page_width, sample_pages,
+                                       measured_at, error)
+        VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?)
         ON CONFLICT(filepath) DO UPDATE SET file_size = excluded.file_size, mtime = excluded.mtime,
             page_width = excluded.page_width, sample_pages = excluded.sample_pages,
-            measured_at = excluded.measured_at
-    ''', (filepath, state[0], state[1], width, pages))
+            measured_at = excluded.measured_at, error = excluded.error
+    ''', (filepath, state[0], state[1], width, pages, None if width else error))
 
 
 def page_width(cursor, filepath, pages=SAMPLE_PAGES):
     """Width of the pages of a file: the one already measured, otherwise measured and kept"""
     width = known_width(cursor, filepath, pages)
     if width is None:
-        width = measure_resolution(filepath, pages=pages)
-        store_width(cursor, filepath, width, pages)
+        width, error = measure_resolution_detailed(filepath, pages=pages)
+        store_width(cursor, filepath, width, pages, error)
     return width
 
 
@@ -101,20 +102,22 @@ def run_deep_scan(db_path, library_id=None, pages=SAMPLE_PAGES, force=False):
         files = [(row[0], (row[1] or '').lower()) for row in cursor.fetchall() if row[0]]
         total = len(files)
         counts = {'total': total, 'measured': 0, 'already': 0, 'unreadable': 0,
-                  'skipped': 0, 'cancelled': False}
+                  'skipped': 0, 'missing': 0, 'cancelled': False}
         tasks.progress(done=0, total=total)
 
         for index, (filepath, file_format) in enumerate(files, 1):
             if tasks.cancelled():
                 counts['cancelled'] = True
                 break
-            if file_format not in MEASURABLE_FORMATS or not os.path.isfile(filepath):
+            if not os.path.isfile(filepath):
+                counts['missing'] += 1
+            elif file_format not in MEASURABLE_FORMATS:
                 counts['skipped'] += 1
             elif not force and _is_done(cursor, filepath, pages):
                 counts['already'] += 1
             else:
-                width = measure_resolution(filepath, file_format, pages)
-                store_width(cursor, filepath, width, pages)
+                width, error = measure_resolution_detailed(filepath, file_format, pages)
+                store_width(cursor, filepath, width, pages, error)
                 counts['measured' if width else 'unreadable'] += 1
             if index % COMMIT_EVERY == 0:
                 conn.commit()
@@ -152,5 +155,61 @@ def library_stats(db_path):
                  'min_width': r[4], 'max_width': r[5],
                  'under_1000': r[6] or 0, 'from_1000': r[7] or 0, 'from_1500': r[8] or 0}
                 for r in cursor.fetchall()]
+    finally:
+        conn.close()
+
+
+REPORT_LIMIT = 500
+
+
+def report(db_path, library_id=None):
+    """Results of the deep scan: counts by format and the files not measured.
+
+    formats: [{format, files, measured, unreadable, not_measurable, pending}]
+    unreadable: files opened without a width, with the reason;
+    not_measurable: PDF, EPUB... (no image archive to open);
+    pending: archives not analysed yet. Lists limited to REPORT_LIMIT.
+    """
+    conn = database.connect(db_path, timeout=30.0)
+    try:
+        cursor = conn.cursor()
+        where, params = '', ()
+        if library_id:
+            where, params = 'WHERE s.library_id = ?', (library_id,)
+        cursor.execute(f'''
+            SELECT v.filepath, v.filename, LOWER(COALESCE(v.format, '')), s.id, s.title, l.name,
+                   m.filepath IS NOT NULL, m.page_width, m.error
+            FROM volumes v JOIN series s ON v.series_id = s.id JOIN libraries l ON l.id = s.library_id
+            LEFT JOIN file_measurements m ON m.filepath = v.filepath
+            {where} ORDER BY l.name, s.title, v.volume_number, v.filename
+        ''', params)
+        formats = {}
+        lists = {'unreadable': [], 'not_measurable': [], 'pending': []}
+        totals = {'unreadable': 0, 'not_measurable': 0, 'pending': 0}
+        for filepath, filename, fmt, series_id, title, library, done, width, error in cursor.fetchall():
+            row = formats.setdefault(fmt or '?', {'format': fmt or '?', 'files': 0, 'measured': 0,
+                                                  'unreadable': 0, 'not_measurable': 0, 'pending': 0})
+            row['files'] += 1
+            if fmt not in MEASURABLE_FORMATS:
+                kind = 'not_measurable'
+            elif not done:
+                kind = 'pending'
+            elif width:
+                row['measured'] += 1
+                continue
+            else:
+                kind = 'unreadable'
+            row[kind] += 1
+            totals[kind] += 1
+            if len(lists[kind]) < REPORT_LIMIT:
+                lists[kind].append({'filename': filename, 'filepath': filepath, 'format': fmt,
+                                    'series_id': series_id, 'series_title': title,
+                                    'library': library, 'error': error})
+        return {
+            'formats': sorted(formats.values(), key=lambda r: -r['files']),
+            'totals': totals,
+            'limit': REPORT_LIMIT,
+            **lists,
+        }
     finally:
         conn.close()

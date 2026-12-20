@@ -1115,7 +1115,10 @@ function renderDeepScanStats(libraries) {
             <td class="num">${fmt(lib.from_1000)}</td>
             <td class="num">${fmt(lib.from_1500)}</td>
             <td class="num">${lib.min_width ? `${lib.min_width} / ${lib.max_width} px` : '–'}</td>
+            <td><button class="btn btn-ghost btn-sm" data-report="${lib.id}" data-name="${escapeHtml(lib.name)}">${t('Détails')}</button></td>
         </tr>`).join('');
+    document.querySelectorAll('#deepScanStats [data-report]').forEach(button => button.addEventListener('click', () =>
+        showDeepScanReport({libraryId: Number(button.dataset.report), title: button.dataset.name})));
 }
 
 async function saveDeepScanSettings() {
@@ -1182,7 +1185,7 @@ function showDeepScanState(state) {
 }
 
 function deepScanSummary(result) {
-    const message = t('{measured} fichier(s) analysé(s), {already} déjà à jour, {unreadable} illisible(s), {skipped} ignoré(s) (PDF, EPUB ou absents)', result);
+    const message = t('{measured} fichier(s) analysé(s), {already} déjà à jour, {unreadable} illisible(s), {skipped} non analysable(s) (PDF, EPUB), {missing} absent(s) du disque', {missing: 0, ...result});
     return result.cancelled ? t('Analyse arrêtée.') + ' ' + message : t('Analyse terminée.') + ' ' + message;
 }
 
@@ -1209,6 +1212,10 @@ async function followDeepScan() {
                         showSettingsMessage('deepScanRunMessage', t('Erreur:') + ' ' + state.error, 'error');
                     } else {
                         showSettingsMessage('deepScanRunMessage', deepScanSummary(state.result || {}), 'success');
+                        const libraryId = (state.context || {}).library_id;
+                        const select = document.getElementById('deepScanLibrary');
+                        const option = libraryId ? [...select.options].find(o => Number(o.value) === libraryId) : null;
+                        showDeepScanReport({libraryId, title: option ? option.text : '', result: state.result});
                     }
                     const stats = await fetch('/api/deep-scan/stats').then(r => r.json());
                     renderDeepScanStats(stats.libraries);

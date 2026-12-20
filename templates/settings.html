@@ -604,7 +604,10 @@
             </div>
 
             <div class="settings-card">
-                <h3>{{ _('Résultats par bibliothèque') }}</h3>
+                <div class="card-header" style="margin-bottom: 8px">
+                    <h3>{{ _('Résultats par bibliothèque') }}</h3>
+                    <button class="btn btn-secondary btn-sm" onclick="showDeepScanReport({})">{{ _('Détails de toutes les bibliothèques') }}</button>
+                </div>
                 <div class="table-scroll">
                     <table class="table">
                         <thead>
@@ -616,6 +619,7 @@
                                 <th class="num">{{ _('1000 à 1499 px') }}</th>
                                 <th class="num">{{ _('≥ 1500 px') }}</th>
                                 <th class="num">{{ _('Min / max') }}</th>
+                                <th></th>
                             </tr>
                         </thead>
                         <tbody id="deepScanStats"></tbody>
@@ -1002,5 +1006,6 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/deep-scan-report.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', filename='js/settings.js') }}"></script>
 {% endblock %}

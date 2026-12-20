@@ -367,6 +367,15 @@ function toggleUnenrichedFilter() {
     filterSeries();
 }
 
+function openDeepScanReport(result = null) {
+    showDeepScanReport({
+        libraryId: Number(libraryId),
+        title: document.getElementById('library-title').textContent,
+        result,
+        onSeries: viewSeries,
+    });
+}
+
 // Deep scan of this library; a second click while it runs offers to stop it
 async function deepScanLibrary() {
     const state = await fetch('/api/tasks/status').then(r => r.json()).catch(() => ({}));
@@ -574,8 +583,8 @@ const LIBRARY_TASKS = {
         idleText: t('Scan approfondi'),
         progressText: st => st.cancel_requested ? t('Arrêt en cours…')
             : st.total ? t('Analyse {done}/{total}…', {done: st.done, total: st.total}) : t('Analyse en cours…'),
-        resultMessage: r => (r.cancelled ? '⏹ ' + t('Analyse arrêtée.') : '✅ ' + t('Analyse terminée.')) + '\n' +
-            t('{measured} fichier(s) analysé(s), {already} déjà à jour, {unreadable} illisible(s), {skipped} ignoré(s) (PDF, EPUB ou absents)', r),
+        // The result is shown in the results window (deep-scan-report.js)
+        resultMessage: () => '',
     },
     enrich: {
         buttonId: 'enrich-btn',
@@ -609,6 +618,10 @@ function markTaskSeen(state) {
 
 async function showTaskResult(name, state) {
     markTaskSeen(state);
+    if (name === 'deep_scan' && !state.error) {
+        openDeepScanReport(state.result);
+        return;
+    }
     if (state.error) {
         await showAlert('❌ ' + t('Erreur:') + ' ' + state.error);
     } else {

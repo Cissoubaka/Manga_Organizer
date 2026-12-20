@@ -226,13 +226,14 @@ def _read_7z(filepath, name):
                           capture_output=True, timeout=60, check=True).stdout
 
 
-def measure_resolution(filepath, file_format=None, pages=SAMPLE_PAGES):
+def measure_resolution_detailed(filepath, file_format=None, pages=SAMPLE_PAGES):
     """Width in pixels of the pages, measured on the first images of the archive.
 
     Width, as in the tags ([Digital-1920] = 1920 px wide pages): the height
     of a webtoon strip means nothing. The median of the first `pages`
-    images, so that a cover of another size does not count. None for a PDF, an EPUB
-    or an unreadable archive.
+    images, so that a cover of another size does not count.
+    Returns (width, error): width None with the reason when the file cannot
+    be measured (PDF, EPUB, unreadable archive, no image).
     """
     file_format = (file_format or filepath.rsplit('.', 1)[-1]).lower()
     pages = max(1, min(int(pages or SAMPLE_PAGES), MAX_SAMPLE_PAGES))
@@ -253,12 +254,19 @@ def measure_resolution(filepath, file_format=None, pages=SAMPLE_PAGES):
             for name in _image_names(list_7z(filepath))[:pages]:
                 widths.append(_page_width(_read_7z(filepath, name)))
         else:
-            return None
+            return None, _('Format non analysable ({format})', format=file_format)
     except Exception as e:
         logger.info(f"Résolution illisible pour {filepath} : {e}")
-        return None
+        return None, (str(e) or type(e).__name__)[:300]
     widths = [h for h in widths if h]
-    return int(median(widths)) if widths else None
+    if not widths:
+        return None, _("Aucune image dans l'archive")
+    return int(median(widths)), None
+
+
+def measure_resolution(filepath, file_format=None, pages=SAMPLE_PAGES):
+    """Width in pixels of the pages (see measure_resolution_detailed), or None"""
+    return measure_resolution_detailed(filepath, file_format, pages)[0]
 
 
 def release_info(filepath, filename=None, pages=SAMPLE_PAGES, measured=None):

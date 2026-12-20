@@ -24,7 +24,7 @@ Web application to manage a digital manga collection: library inventory, metadat
 - Scan of series and volumes: numbers, missing volumes, page count
 - Filters and search in series, tags, one-shot marking
 - Series tags read from the files: release teams, type (digital, scan, scan SP, scan DP) and page resolution, with filters
-- Deep scan: measures the page width of every file on its first images (number of images set in the settings), for a whole library or all of them
+- Deep scan: measures the page width of every file on its first images (number of images set in the settings), for a whole library or all of them, with a results window: counts by file format and the files that could not be measured, with the reason
 - Renaming of a series' files from a pattern, with a preview before applying
 - Renaming of a series (its folder) from its sheet, with its MangaBaka titles to choose from
 - Deletion of a series from its sheet: the sheet only, or the sheet and its files

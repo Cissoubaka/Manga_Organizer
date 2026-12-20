@@ -10,6 +10,8 @@
 {% if current_user.is_admin %}
 <button class="btn btn-secondary" id="deep-scan-btn" onclick="deepScanLibrary()"
         title="{{ _('Mesure la largeur des pages de chaque fichier (réglages dans Configuration › Scan approfondi)') }}">{{ icon('search') }}<span>{{ _('Scan approfondi') }}</span></button>
+<button class="icon-btn" id="deep-scan-report-btn" onclick="openDeepScanReport()"
+        title="{{ _('Résultats du scan approfondi') }}" aria-label="{{ _('Résultats du scan approfondi') }}">{{ icon('logs') }}</button>
 {% endif %}
 <button class="btn" id="enrich-btn" onclick="enrichAllSeries()">{{ icon('sparkles') }}<span>{{ _('Enrichir') }}</span></button>
 {% endblock %}
@@ -80,5 +82,6 @@
 {% block scripts %}
 <script>const libraryId = {{ library_id }};</script>
 <script src="{{ url_for('static', filename='js/mangabaka.js') }}"></script>
+<script src="{{ url_for('static', filename='js/deep-scan-report.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', filename='js/library.js') }}"></script>
 {% endblock %}

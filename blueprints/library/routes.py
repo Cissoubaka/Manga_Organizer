@@ -1527,6 +1527,16 @@ def deep_scan_stats():
     return jsonify({'success': True, 'libraries': deep_scan.library_stats(current_app.config['DATABASE'])})
 
 
+@library_bp.route('/api/deep-scan/report', methods=['GET'])
+@login_required
+@admin_required
+def deep_scan_report():
+    """Counts by format and files not measured (library_id: one library)"""
+    library_id = request.args.get('library_id', type=int)
+    return jsonify({'success': True,
+                    **deep_scan.report(current_app.config['DATABASE'], library_id)})
+
+
 @library_bp.route('/api/deep-scan/start', methods=['POST'])
 @login_required
 @admin_required

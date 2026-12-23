@@ -8,6 +8,7 @@ from typing import Dict
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 
+import database
 import notifications
 import tasks
 from i18n import _
@@ -125,7 +126,8 @@ class MissingVolumeScheduler:
             if missing.get('enabled', True):
                 log_stats(monitor_manager.run_missing_volume_check(
                     search_enabled=missing.get('search_enabled', True),
-                    download_enabled=missing.get('auto_download_enabled', False)))
+                    download_enabled=missing.get('auto_download_enabled', False),
+                    upgrade_enabled=missing.get('upgrade_enabled', False)))
             new = config.get('monitor_new_volumes', {})
             if new.get('enabled', False):
                 log_stats(monitor_manager.run_new_volume_check(
@@ -200,6 +202,34 @@ class MonitorManager:
             stats.setdefault('failed_downloads', []).append((title, vol_num, msg))
             logger.warning(f"{title} vol. {vol_num} : {msg}")
 
+    def _search_upgrades(self, series, cutoff, download_enabled, stats):
+        """Better copies of the volumes of a series below the cutoff"""
+        from blueprints.library import quality
+        title = series['title']
+        conn = database.connect(self.detector.db_path, timeout=30.0)
+        try:
+            volumes = quality.volumes_to_upgrade(conn.cursor(), series['series_id'], cutoff)
+        finally:
+            conn.close()
+        for volume in volumes:
+            vol_num = volume['volume_number']
+            try:
+                results = self.searcher.search_for_volume(title, vol_num, series['search_sources'])
+            except Exception as e:
+                msg = _('Erreur recherche {title} vol {vol_num}: {error}', title=title, vol_num=vol_num, error=e)
+                stats['errors'].append(msg)
+                logger.error(msg)
+                continue
+            stats['upgrades_searched'] += 1
+            better = [r for r in results if r.get('volume_match') and r.get('link')
+                      and quality.is_upgrade(r.get('quality') or {}, volume['quality'], cutoff['teams'])]
+            if not better:
+                continue
+            stats['upgrades_found'] += 1
+            logger.info(f"Meilleure version trouvée : {title} vol. {vol_num} ({better[0]['title']})")
+            if download_enabled and series['auto_download_enabled']:
+                self._try_download(better, title, vol_num, stats)
+
     @staticmethod
     def _notify(stats):
         """One Discord summary per run (volumes sent, failures, new volumes)"""
@@ -208,11 +238,15 @@ class MonitorManager:
         notifications.downloads_failed(stats.get('failed_downloads', []))
 
     def run_missing_volume_check(self, search_enabled: bool = True,
-                                 download_enabled: bool = False) -> Dict:
+                                 download_enabled: bool = False,
+                                 upgrade_enabled: bool = False) -> Dict:
         """Searches the missing volumes of the monitored series.
 
         A download is sent only if automatic sending is enabled
         globally (download_enabled) AND for the series.
+        upgrade_enabled: also searches better copies of the volumes below
+        the quality cutoff (import settings); only the results that the
+        import would take in place of the file are kept.
         """
         self.initialize()
         check_start = datetime.now()
@@ -224,13 +258,19 @@ class MonitorManager:
             'searches_performed': 0,
             'results_found': 0,
             'downloads_sent': 0,
+            'upgrades_searched': 0,
+            'upgrades_found': 0,
             'errors': [],
             'duration_seconds': 0,
             'cache_stats': {},
         }
 
+        from blueprints.library import quality
+        cutoff = quality.load_cutoff() if upgrade_enabled and search_enabled else None
+
         try:
-            series_list = [s for s in self.detector.get_monitored_series() if s['enabled']]
+            series_list = [s for s in self.detector.get_monitored_series(include_complete=bool(cutoff))
+                           if s['enabled']]
             stats['total_series'] = len(series_list)
             stats['total_missing'] = sum(len(s['missing_volumes']) for s in series_list)
 
@@ -254,6 +294,9 @@ class MonitorManager:
 
                         if download_enabled and series['auto_download_enabled'] and results:
                             self._try_download(results, title, vol_num, stats)
+
+                if cutoff and sources:
+                    self._search_upgrades(series, cutoff, download_enabled, stats)
 
                 if series['monitor_id']:
                     self.detector.update_last_checked(series['monitor_id'])

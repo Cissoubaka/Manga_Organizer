@@ -9,6 +9,8 @@ from . import library_bp
 from .scanner import LibraryScanner
 from . import importer
 from . import deep_scan
+from . import comicinfo
+from . import quality
 from .release_tags import clean_team_list, parse_release, summarize_series
 from paths import atomic_write_json
 from security_utils import is_within, is_safe_component
@@ -16,6 +18,7 @@ import sqlite3
 import database
 import json
 import os
+import re
 import shutil
 
 import tasks
@@ -403,14 +406,16 @@ def get_library_series(library_id):
 
         # Teams, types and resolution, from the file names and the measures
         cursor.execute('''
-            SELECT v.series_id, v.filename, m.page_width
+            SELECT v.series_id, v.filename, m.page_width, v.volume_number
             FROM volumes v JOIN series s ON v.series_id = s.id
             LEFT JOIN file_measurements m ON m.filepath = v.filepath
             WHERE s.library_id = ?
         ''', (library_id,))
-        files_by_series = {}
-        for series_id, filename, width in cursor.fetchall():
+        files_by_series, numbered_by_series = {}, {}
+        for series_id, filename, width, number in cursor.fetchall():
             files_by_series.setdefault(series_id, []).append((filename, width))
+            numbered_by_series.setdefault(series_id, []).append((number, filename, width))
+        cutoff = quality.load_cutoff()
 
         series_list = []
         for row in series_rows:
@@ -434,6 +439,7 @@ def get_library_series(library_id):
                 'mangabaka_demographic': row[13],
                 'mangabaka_type': row[14],
                 'release': summarize_series(files_by_series.get(row[0], [])),
+                'upgrade_count': len(quality.files_to_upgrade(numbered_by_series.get(row[0], []), cutoff)),
             })
 
         conn.close()
@@ -475,7 +481,7 @@ def get_series_details(series_id):
         cursor.execute('''
             SELECT v.id, v.part_number, v.part_name, v.volume_number, v.filename, v.filepath,
                    v.author, v.year, v.resolution, v.file_size, v.page_count, v.format,
-                   m.page_width
+                   m.page_width, m.filepath IS NOT NULL, m.error, m.damaged_pages
             FROM volumes v LEFT JOIN file_measurements m ON m.filepath = v.filepath
             WHERE v.series_id = ?
             ORDER BY v.part_number, v.volume_number
@@ -497,8 +503,20 @@ def get_series_details(series_id):
                 'page_count': vol[10],
                 'format': vol[11],
                 'page_width': vol[12],
+                # Deep scan: archive opened without any readable page, or some
+                # pages that could not be read
+                'unreadable': bool(vol[13]) and not vol[12]
+                              and (vol[11] or '').lower() in deep_scan.MEASURABLE_FORMATS,
+                'read_error': vol[14],
+                'damaged_pages': deep_scan._json_list(vol[15]),
             })
         release = summarize_series([(v['filename'], v['page_width']) for v in volumes])
+        # Below the quality cutoff (import settings): reasons per file
+        cutoff = quality.load_cutoff()
+        to_upgrade = {item['volume_number'] for item in quality.volumes_to_upgrade(cursor, series_id, cutoff)}
+        for v in volumes:
+            v['upgrade'] = (quality.upgrade_reasons(quality.file_quality(v['filename'], v['page_width']), cutoff)
+                            if v['volume_number'] in to_upgrade else [])
 
         conn.close()
 
@@ -1418,6 +1436,16 @@ def import_config():
         config['import_path'] = import_path
     if 'preferred_teams' in data:
         config['preferred_teams'] = clean_team_list(data['preferred_teams'])
+    if 'upgrade_min_width' in data:
+        try:
+            width = int(data['upgrade_min_width'] or 0)
+        except (TypeError, ValueError):
+            width = -1
+        if not 0 <= width <= 20000:
+            return jsonify({'error': _('Largeur minimale invalide (0 à 20000 px)')}), 400
+        config['upgrade_min_width'] = width
+    if 'upgrade_preferred_team' in data:
+        config['upgrade_preferred_team'] = bool(data['upgrade_preferred_team'])
     if 'auto_import_interval' in data:
         config['auto_import_interval'] = data['auto_import_interval']
     if 'auto_import_interval_unit' in data:
@@ -1575,3 +1603,135 @@ def deep_scan_cancel():
     if not tasks.request_cancel('deep_scan'):
         return jsonify({'success': False, 'error': _('Aucun scan approfondi en cours')}), 409
     return jsonify({'success': True})
+
+
+# ========== COMICINFO.XML ==========
+
+@library_bp.route('/api/comicinfo/config', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def comicinfo_config():
+    """Language written in the ComicInfo.xml files"""
+    config = load_library_import_config()
+    if request.method == 'POST':
+        data = request.get_json(silent=True) or {}
+        language = str(data.get('language') or '').strip().lower()
+        if language and not re.fullmatch(r'[a-z]{2,3}(-[a-z0-9]{2,8})?', language):
+            return jsonify({'success': False, 'error': _('Code de langue invalide (exemple : fr)')}), 400
+        config['comicinfo_language'] = language
+        if not save_library_import_config(config):
+            return jsonify({'success': False, 'error': _('Erreur lors de la sauvegarde')}), 500
+    return jsonify({'success': True, 'language': config.get('comicinfo_language') or ''})
+
+
+@library_bp.route('/api/comicinfo/start', methods=['POST'])
+@login_required
+@admin_required
+def comicinfo_start():
+    """Writes ComicInfo.xml in the CBZ of a series (series_id), a library
+    (library_id) or every library, as a background task"""
+    data = request.get_json(silent=True) or {}
+    series_id = data.get('series_id') or None
+    library_id = data.get('library_id') or None
+    conn = get_db_connection()
+    try:
+        if series_id:
+            row = conn.execute('SELECT title, library_id FROM series WHERE id = ?', (int(series_id),)).fetchone()
+            if not row:
+                return jsonify({'success': False, 'error': _('Série introuvable')}), 404
+            label = _('Métadonnées ComicInfo de « {title} »', title=row[0])
+            context = {'series_id': int(series_id), 'library_id': row[1]}
+        elif library_id:
+            row = conn.execute('SELECT name FROM libraries WHERE id = ?', (int(library_id),)).fetchone()
+            if not row:
+                return jsonify({'success': False, 'error': _('Bibliothèque non trouvée')}), 404
+            label = _('Métadonnées ComicInfo de la bibliothèque « {library_name} »', library_name=row[0])
+            context = {'library_id': int(library_id)}
+        else:
+            label = _('Métadonnées ComicInfo de toutes les bibliothèques')
+            context = {'library_id': None}
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'error': _('Requête invalide')}), 400
+    finally:
+        conn.close()
+    language = load_library_import_config().get('comicinfo_language') or ''
+    try:
+        tasks.run_in_background('comicinfo', label, comicinfo.run_comicinfo,
+                                current_app.config['DATABASE'],
+                                context.get('library_id') if not series_id else None,
+                                context.get('series_id'), language,
+                                task_context={**context, 'comicinfo': True})
+    except tasks.TaskBusy as e:
+        return busy_response(e)
+    log_audit('USER', f'Écriture des ComicInfo.xml lancée ({label})')
+    return jsonify({'success': True, 'started': True}), 202
+
+
+@library_bp.route('/api/comicinfo/cancel', methods=['POST'])
+@login_required
+@admin_required
+def comicinfo_cancel():
+    if not tasks.request_cancel('comicinfo'):
+        return jsonify({'success': False, 'error': _('Aucune écriture de ComicInfo en cours')}), 409
+    return jsonify({'success': True})
+
+
+# ========== DUPLICATES IN A LIBRARY ==========
+
+@library_bp.route('/api/library/<int:library_id>/duplicates')
+@login_required
+def library_duplicates(library_id):
+    """Volumes present in several files, with the copy to keep suggested"""
+    conn = database.connect(current_app.config['DATABASE'])
+    try:
+        cursor = conn.cursor()
+        if not cursor.execute('SELECT 1 FROM libraries WHERE id = ?', (library_id,)).fetchone():
+            return jsonify({'error': _('Bibliothèque introuvable')}), 404
+        teams = load_library_import_config().get('preferred_teams') or []
+        groups = quality.find_duplicates(cursor, library_id, teams)
+    finally:
+        conn.close()
+    for group in groups:
+        for item in group['files']:
+            item.pop('filepath', None)  # server paths stay on the server
+    return jsonify({'groups': groups, 'import_path_set': bool(load_library_import_config().get('import_path'))})
+
+
+@library_bp.route('/api/library/<int:library_id>/duplicates/resolve', methods=['POST'])
+@login_required
+@admin_required
+def resolve_library_duplicates(library_id):
+    """Keeps the chosen copies ({keep: [volume ids]}); the other copies of
+    the same volumes go to the _old_files folder of the import folder"""
+    data = request.get_json(silent=True) or {}
+    keep = data.get('keep')
+    if not isinstance(keep, list) or not keep or len(keep) > 10000:
+        return jsonify({'error': _('Requête invalide')}), 400
+    try:
+        keep_ids = [int(value) for value in keep]
+    except (TypeError, ValueError):
+        return jsonify({'error': _('Requête invalide')}), 400
+    import_path = load_library_import_config().get('import_path')
+    if not import_path or not os.path.isdir(import_path):
+        return jsonify({'error': _("Indiquez d'abord un répertoire d'import (page Import) : les fichiers retirés vont dans son dossier _old_files")}), 400
+
+    conn = database.connect(current_app.config['DATABASE'])
+    try:
+        placeholders = ','.join('?' * len(keep_ids))
+        allowed = {row[0] for row in conn.execute(f'''
+            SELECT v.id FROM volumes v JOIN series s ON s.id = v.series_id
+            WHERE s.library_id = ? AND v.id IN ({placeholders})''', (library_id, *keep_ids))}
+    finally:
+        conn.close()
+    if len(allowed) != len(set(keep_ids)):
+        return jsonify({'error': _('Volume introuvable dans cette bibliothèque')}), 404
+
+    result = quality.remove_duplicates(current_app.config['DATABASE'], keep_ids,
+                                       os.path.join(import_path, importer.OLD_FILES_DIR))
+    moved = result['moved']
+    for source, target in moved:
+        logger.info(f"Doublon retiré : {source} → {target}")
+    if moved:
+        log_audit('USER', f'Doublons retirés de la bibliothèque {library_id} : {len(moved)} fichier(s)')
+    return jsonify({'success': not result['errors'], 'moved': len(moved), 'errors': result['errors'],
+                    'folder': os.path.join(import_path, importer.OLD_FILES_DIR)})

@@ -581,6 +581,7 @@ input[type=number] { font-variant-numeric: tabular-nums; }
 .badge-release-type { background: var(--info-soft); color: var(--info); }
 .badge-resolution { background: var(--surface-3); color: var(--text); font-variant-numeric: tabular-nums; }
 .badge-team { background: var(--accent-soft); color: var(--accent-text); }
+.badge-team-preferred { background: var(--success-soft); color: var(--success); font-weight: 600; }
 
 /* Status pill of a series (colour in --badge) */
 .status-badge {
@@ -1039,3 +1040,16 @@ a.copy-button, a.add-button { display: inline-flex; align-items: center; text-de
 .deep-scan-file-meta { font-size: 0.78rem; color: var(--text-muted); overflow-wrap: anywhere; }
 .deep-scan-file-meta .mono { display: block; color: var(--text-faint); }
 .deep-scan-file-error { font-size: 0.8rem; color: var(--danger); margin-top: 2px; overflow-wrap: anywhere; }
+
+/* Duplicates window */
+.duplicates-window { max-width: 1040px; }
+.dup-intro { margin: 4px 0 14px; }
+.dup-group { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; }
+.dup-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 8px; }
+.dup-series { font-weight: 600; color: var(--text); }
+.dup-table td { vertical-align: top; }
+.dup-table td:first-child { width: 28px; }
+.dup-file { max-width: 460px; overflow-wrap: anywhere; }
+.dup-reason { font-size: 0.78rem; margin-top: 2px; }
+.dup-keep td { background: var(--success-soft, transparent); }
+.dup-note { flex: 1; font-size: 0.82rem; align-self: center; }

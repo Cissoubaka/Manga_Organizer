@@ -27,13 +27,13 @@ def test_deep_scan(admin, reader, library, db):
         state = admin.wait_task()
         assert state['name'] == 'deep_scan' and not state['error'], state
         assert state['result'] == {'total': 3, 'measured': 2, 'already': 0, 'unreadable': 1,
-                                   'skipped': 0, 'missing': 0, 'cancelled': False}
+                                   'damaged': 0, 'skipped': 0, 'missing': 0, 'cancelled': False}
 
         # Results window: counts by format and the unreadable file with its reason
         report = admin.get(f'/api/deep-scan/report?library_id={lib_id}').get_json()
         assert report['formats'] == [{'format': 'cbz', 'files': 3, 'measured': 2, 'unreadable': 1,
-                                      'not_measurable': 0, 'pending': 0}]
-        assert report['totals'] == {'unreadable': 1, 'not_measurable': 0, 'pending': 0}
+                                      'damaged': 0, 'not_measurable': 0, 'pending': 0}]
+        assert report['totals'] == {'unreadable': 1, 'damaged': 0, 'not_measurable': 0, 'pending': 0}
         assert report['unreadable'][0]['filename'] == 'Deepseries T03.cbz'
         assert report['unreadable'][0]['error']
         assert reader.get('/api/deep-scan/report').status_code == 403
@@ -83,7 +83,7 @@ def test_deep_scan_cancel(app, tmp_path):
     def fake_measure(filepath, file_format=None, pages=5):
         calls.append(filepath)
         tasks.request_cancel('deep_scan')
-        return 1000, None
+        return 1000, None, []
 
     original = deep_scan.measure_resolution_detailed
     deep_scan.measure_resolution_detailed = fake_measure
@@ -122,6 +122,43 @@ def test_report_pending_and_not_measurable(admin, library):
     admin.post(f'/api/scan/{lib_id}')
     admin.wait_task()
     report = admin.get(f'/api/deep-scan/report?library_id={lib_id}').get_json()
-    assert report['totals'] == {'unreadable': 0, 'not_measurable': 1, 'pending': 1}
+    assert report['totals'] == {'unreadable': 0, 'damaged': 0, 'not_measurable': 1, 'pending': 1}
     assert report['not_measurable'][0]['format'] == 'pdf'
     assert report['pending'][0]['filename'] == 'Pdfseries T01.cbz'
+
+
+def make_damaged_cbz(path, width=1200):
+    """CBZ whose 2nd page is an HTML error page saved as .jpg"""
+    import io, zipfile
+    from PIL import Image
+    buffer = io.BytesIO()
+    Image.new('L', (width, width * 3 // 2)).save(buffer, 'PNG')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with zipfile.ZipFile(path, 'w') as archive:
+        archive.writestr('01.png', buffer.getvalue())
+        archive.writestr('02.jpg', b'<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">')
+        for i in range(3, 8):
+            archive.writestr(f'{i:02}.png', buffer.getvalue())
+
+
+def test_pages_abimees(admin, library, db):
+    """Measured on the readable pages; the damaged ones are listed"""
+    from blueprints.library.release_tags import measure_resolution_detailed
+    lib_id, lib_path = library
+    make_damaged_cbz(f'{lib_path}/Damaged/Damaged T01.cbz')
+    width, error, damaged = measure_resolution_detailed(f'{lib_path}/Damaged/Damaged T01.cbz', pages=5)
+    assert (width, error, damaged) == (1200, None, ['02.jpg'])
+
+    admin.post(f'/api/scan/{lib_id}')
+    admin.wait_task()
+    admin.post('/api/deep-scan/start', {'library_id': lib_id})
+    assert admin.wait_task()['result']['damaged'] == 1
+
+    report = admin.get(f'/api/deep-scan/report?library_id={lib_id}').get_json()
+    assert report['totals']['damaged'] == 1
+    entry = report['damaged'][0]
+    assert (entry['damaged_pages'], entry['volume_number'], entry['library_id']) == (['02.jpg'], 1, lib_id)
+
+    series_id = db.execute('SELECT id FROM series WHERE library_id = ?', (lib_id,)).fetchone()[0]
+    volume = admin.get(f'/api/series/{series_id}').get_json()['volumes'][0]
+    assert (volume['page_width'], volume['damaged_pages'], volume['unreadable']) == (1200, ['02.jpg'], False)

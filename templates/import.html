@@ -164,6 +164,33 @@
         <span id="quality-status" class="text-muted" style="align-self: center"></span>
     </div>
 </section>
+
+<!-- Quality cutoff: volumes to improve -->
+<section class="card" style="margin-top: 24px">
+    <div class="card-header">
+        <div>
+            <div class="card-title">{{ _('Volumes à améliorer') }}</div>
+            <p class="text-muted" style="font-size: 0.88rem">{{ _("Un volume en dessous de ce seuil est marqué « à améliorer » sur la fiche de sa série. La surveillance peut en chercher de meilleures versions (Configuration › Surveillance) ; un résultat n'est retenu que si l'import le prendrait à la place du fichier présent.") }}</p>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label for="upgrade-min-width">{{ _('Largeur minimale des pages (px)') }}</label>
+        <input type="number" id="upgrade-min-width" min="0" max="20000" step="10" placeholder="0" style="max-width: 160px">
+        <small class="form-help">{{ _("0 : pas de seuil de résolution. Les fichiers dont la résolution est inconnue (PDF, non mesurés, sans tag) ne sont pas marqués.") }}</small>
+    </div>
+
+    <label class="checkbox-label">
+        <input type="checkbox" id="upgrade-preferred-team">
+        <span>{{ _('Exiger une team préférée') }}</span>
+    </label>
+    <small class="form-help" style="margin: 4px 0 18px 26px">{{ _("Un volume d'une team absente de la liste des teams préférées, ou sans team, est à améliorer.") }}</small>
+
+    <div class="form-actions" style="justify-content: flex-start">
+        <button class="btn" onclick="saveUpgradeConfig()">{{ _('Enregistrer') }}</button>
+        <span id="upgrade-status" class="text-muted" style="align-self: center"></span>
+    </div>
+</section>
 {% endblock %}
 
 {% block modals %}

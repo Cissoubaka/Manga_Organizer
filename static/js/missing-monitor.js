@@ -926,6 +926,7 @@ async function runManualCheck() {
             '• ' + t('{results_found} résultats trouvés', {results_found: stats.results_found}) + '\n' +
             '• ' + t('{downloads_sent} envoi(s) au client de téléchargement', {downloads_sent: stats.downloads_sent || 0}) +
             (stats.skipped_already_sent ? '\n• ' + t('{skipped_already_sent} déjà envoyé(s) récemment', {skipped_already_sent: stats.skipped_already_sent}) : '') +
+            (stats.upgrades_searched ? '\n• ' + t('{found} meilleure(s) version(s) trouvée(s) pour {searched} volume(s) à améliorer', {found: stats.upgrades_found || 0, searched: stats.upgrades_searched}) : '') +
             (errors ? '\n• ⚠️ ' + t('{errors} erreur(s) de recherche', {errors}) : ''),
             errors ? 'warning' : 'success'
         );

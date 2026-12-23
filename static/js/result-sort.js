@@ -12,7 +12,39 @@ const RESULT_SORTS = {
     seeders: (a, b) => (b.seeders || 0) - (a.seeders || 0),
     size: (a, b) => (b.size || 0) - (a.size || 0),
     date: (a, b) => (Date.parse(b.publish_date) || 0) - (Date.parse(a.publish_date) || 0),
+    // Preferred team first (import settings), then the resolution of the title
+    quality: (a, b) => qualityRank(a) - qualityRank(b)
+        || ((b.quality || {}).resolution || 0) - ((a.quality || {}).resolution || 0)
+        || (b.relevance ?? 0) - (a.relevance ?? 0) || (b.seeders || 0) - (a.seeders || 0),
 };
+
+function qualityRank(result) {
+    const rank = (result.quality || {}).team_rank;
+    return rank == null ? Number.MAX_SAFE_INTEGER : rank;
+}
+
+const QUALITY_TYPE_LABELS = {
+    'digital': () => t('Digital'),
+    'scan': () => t('Scan'),
+    'scan-sp': () => t('Scan SP'),
+    'scan-dp': () => t('Scan DP'),
+};
+
+/** Type, resolution and team read in the title of a result */
+function qualityBadges(result) {
+    const quality = result.quality || {};
+    const esc = text => String(text ?? '').replace(/[&<>"']/g, c => (
+        {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    const badges = [];
+    if (quality.type) badges.push(`<span class="badge badge-release-type">${esc(QUALITY_TYPE_LABELS[quality.type]())}</span>`);
+    if (quality.resolution) badges.push(`<span class="badge badge-resolution">${esc(t('{width} px', {width: quality.resolution}))}</span>`);
+    if (quality.team) {
+        const preferred = quality.team_rank != null;
+        badges.push(`<span class="badge ${preferred ? 'badge-team-preferred' : 'badge-team'}"
+            title="${preferred ? esc(t('Team préférée n° {rank}', {rank: quality.team_rank + 1})) : esc(t('Team'))}">${preferred ? '★ ' : ''}${esc(quality.team)}</span>`);
+    }
+    return badges.join('');
+}
 
 function isFarResult(result) {
     return result.relevance != null && result.relevance < CLOSE_RELEVANCE;
@@ -46,7 +78,7 @@ function refreshSortedResults(key) {
 
 function sortControlsHtml(key, view, farCount, allFar) {
     if (!view.results.length) return '';
-    const options = [['relevance', t('Pertinence')], ['seeders', t('Seeders')],
+    const options = [['relevance', t('Pertinence')], ['quality', t('Qualité')], ['seeders', t('Seeders')],
                      ['size', t('Taille')], ['date', t('Date')]]
         .map(([value, label]) => `<option value="${value}"${view.sort === value ? ' selected' : ''}>${label}</option>`)
         .join('');

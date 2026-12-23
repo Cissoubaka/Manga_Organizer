@@ -51,7 +51,11 @@ def komga_test():
 @komga_bp.route('/series/<int:series_id>')
 @login_required
 def komga_series_link(series_id):
-    """Link to read a series in Komga: {enabled, url}. url is null if not found."""
+    """Link to read a series in Komga: {enabled, url, progress, books}.
+
+    url is null if not found; progress and books give the reading progress
+    of the Komga user owning the API key (books: by file name).
+    """
     config = client.load_config()
     if not config['enabled']:
         return jsonify({'enabled': False, 'url': None})
@@ -63,9 +67,35 @@ def komga_series_link(series_id):
     if not row:
         return jsonify({'error': _('Série introuvable')}), 404
     try:
-        return jsonify({'enabled': True, 'url': client.series_link(series_id, row[0], row[1])})
+        details = client.series_details(series_id, row[0], row[1]) or {}
+        return jsonify({'enabled': True, 'url': details.get('url'),
+                        'progress': details.get('progress'), 'books': details.get('books') or {}})
     except PermissionError as e:
         return jsonify({'enabled': True, 'url': None, 'error': str(e)})
     except (requests.RequestException, ValueError) as e:
         logger.warning(f"Komga injoignable : {type(e).__name__}")
         return jsonify({'enabled': True, 'url': None, 'error': _('Komga injoignable')})
+
+
+
+@komga_bp.route('/progress')
+@login_required
+def komga_progress():
+    """Reading progress of the series of a library: {enabled, progress: {id: ...}}"""
+    library_id = request.args.get('library_id', type=int)
+    conn = database.connect(current_app.config['DATABASE'])
+    try:
+        rows = conn.execute('SELECT id, title, path FROM series WHERE library_id = ?',
+                            (library_id,)).fetchall()
+    finally:
+        conn.close()
+    try:
+        progress = client.progress_by_series(rows)
+    except PermissionError as e:
+        return jsonify({'enabled': True, 'progress': {}, 'error': str(e)})
+    except (requests.RequestException, ValueError) as e:
+        logger.warning(f"Komga injoignable : {type(e).__name__}")
+        return jsonify({'enabled': True, 'progress': {}, 'error': _('Komga injoignable')})
+    if progress is None:
+        return jsonify({'enabled': False, 'progress': {}})
+    return jsonify({'enabled': True, 'progress': {str(k): v for k, v in progress.items()}})

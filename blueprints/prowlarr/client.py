@@ -202,8 +202,30 @@ def tracker_from_url(info_url):
         return info_url[:50]
 
 
+def preferred_teams():
+    """Ordered team preferences of the import settings ([] outside the app)"""
+    try:
+        from blueprints.library.routes import load_library_import_config
+        return load_library_import_config().get('preferred_teams') or []
+    except Exception:
+        return []
+
+
+def result_quality(title, teams):
+    """Team, type and resolution read in a result title, with the rank of the team"""
+    from blueprints.library.release_tags import parse_release, team_rank
+    info = parse_release(f'{title or ""}.cbz')
+    return {'team': info['team'], 'type': info['type'], 'resolution': info['resolution'],
+            'team_rank': team_rank(info['team'], teams)}
+
+
 def format_results(query, items, source=None):
-    """Results sorted by relevance then seeders (irrelevant ones are dropped)"""
+    """Results sorted by relevance then seeders (irrelevant ones are dropped).
+
+    Each result carries its quality (team, type, resolution read in the title)
+    for the quality sort.
+    """
+    teams = preferred_teams()
     results = []
     for item in items:
         score = relevance_score(query, item.get('title'))
@@ -224,6 +246,7 @@ def format_results(query, items, source=None):
             'tracker': tracker_from_url(info_url),
             'info_url': info_url,
             'relevance': score,
+            'quality': result_quality(item.get('title'), teams),
         }
         if source:
             result['source'] = source

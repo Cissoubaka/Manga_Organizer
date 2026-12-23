@@ -869,6 +869,8 @@ async function loadAutoImportConfig() {
         document.getElementById('auto-import-interval').value = config.auto_import_interval || 60;
         document.getElementById('auto-import-interval-unit').value = config.auto_import_interval_unit || t('minutes');
         document.getElementById('preferred-teams').value = (config.preferred_teams || []).join('\n');
+        document.getElementById('upgrade-min-width').value = config.upgrade_min_width || '';
+        document.getElementById('upgrade-preferred-team').checked = !!config.upgrade_preferred_team;
         
         showAutoImportStatus(t('Configuration chargée'), 'success');
     } catch (error) {
@@ -893,6 +895,28 @@ async function saveQualityConfig() {
             throw new Error(result.error || t('Erreur lors de la sauvegarde'));
         }
         document.getElementById('preferred-teams').value = (result.config.preferred_teams || []).join('\n');
+        status.textContent = t('Enregistré');
+    } catch (error) {
+        await showAlert('❌ ' + error.message);
+    }
+}
+
+async function saveUpgradeConfig() {
+    const status = document.getElementById('upgrade-status');
+    status.textContent = '';
+    try {
+        const response = await fetch('/api/import/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                upgrade_min_width: parseInt(document.getElementById('upgrade-min-width').value) || 0,
+                upgrade_preferred_team: document.getElementById('upgrade-preferred-team').checked,
+            })
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || t('Erreur lors de la sauvegarde'));
+        }
         status.textContent = t('Enregistré');
     } catch (error) {
         await showAlert('❌ ' + error.message);

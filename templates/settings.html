@@ -18,6 +18,7 @@
     <button class="tab-button" data-tab="kavita" onclick="switchTab('kavita')">Kavita</button>
     <button class="tab-button" data-tab="ebdz" onclick="switchTab('ebdz')">ebdz</button>
     <button class="tab-button" data-tab="deepscan" onclick="switchTab('deepscan')">{{ _('Scan approfondi') }}</button>
+    <button class="tab-button" data-tab="comicinfo" onclick="switchTab('comicinfo')">ComicInfo</button>
     <button class="tab-button" data-tab="monitoring" onclick="switchTab('monitoring')">{{ _('Surveillance') }}</button>
     <button class="tab-button" data-tab="badges" onclick="switchTab('badges')">{{ _('Badges') }}</button>
     <button class="tab-button" data-tab="notifications" onclick="switchTab('notifications')">{{ _('Notifications') }}</button>
@@ -629,6 +630,56 @@
         </div>
     </div>
 
+    <!-- ComicInfo tab -->
+    <div class="tab-content" id="tab-comicinfo">
+        <div class="settings-section">
+            <div class="section-header">
+                <h2>{{ _('Métadonnées dans les fichiers (ComicInfo.xml)') }}</h2>
+                <p class="section-description">
+                    {{ _("Écrit dans chaque CBZ un fichier ComicInfo.xml avec les informations de la fiche de la série : titre, numéro, nombre de volumes, auteurs, éditeur, genres, thèmes, lien MangaBaka, sens de lecture, team. Komga, Kavita et la plupart des lecteurs le lisent.") }}
+                </p>
+            </div>
+
+            <div class="settings-card">
+                <ul class="help-text" style="margin: 0 0 12px 18px; line-height: 1.6">
+                    <li>{{ _("Les fichiers sont réécrits à côté de l'original puis le remplacent une fois complets ; les pages ne changent pas.") }}</li>
+                    <li>{{ _("Un ComicInfo.xml déjà présent est mis à jour : seuls les champs connus de l'application sont remplacés, les autres sont gardés.") }}</li>
+                    <li>{{ _("Les CBR et CB7 ne peuvent pas être modifiés et sont ignorés, comme les PDF et EPUB.") }}</li>
+                    <li>{{ _("Komga et Kavita relisent les fichiers modifiés à leur prochain scan.") }}</li>
+                </ul>
+                <div class="form-group">
+                    <label for="comicInfoLanguage">{{ _('Langue des fichiers (code ISO)') }}</label>
+                    <input type="text" id="comicInfoLanguage" placeholder="fr" maxlength="12" style="max-width: 120px">
+                    <small class="help-text">{{ _("Par exemple fr ou en. Laissez vide pour ne pas l'écrire.") }}</small>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-primary" onclick="saveComicInfoSettings()">{{ _('Enregistrer') }}</button>
+                </div>
+                <div id="comicInfoMessage" class="message"></div>
+            </div>
+
+            <div class="settings-card">
+                <h3>{{ _('Écrire les métadonnées') }}</h3>
+                <div class="form-group">
+                    <label for="comicInfoLibrary">{{ _('Bibliothèque') }}</label>
+                    <select id="comicInfoLibrary" style="max-width: 360px">
+                        <option value="">{{ _('Toutes les bibliothèques') }}</option>
+                    </select>
+                    <small class="help-text">{{ _("Pour une seule série, utilisez le bouton « Écrire les métadonnées » de sa fiche.") }}</small>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-primary" id="comicInfoStart" onclick="startComicInfo()">{{ _('Écrire les métadonnées') }}</button>
+                    <button class="btn btn-secondary" id="comicInfoCancel" onclick="cancelComicInfo()" style="display: none">{{ _('Arrêter') }}</button>
+                </div>
+                <div id="comicInfoProgress" style="display: none; margin-top: 14px">
+                    <div class="progress-bar-container"><div class="progress-fill" id="comicInfoBar" style="width: 0%"></div></div>
+                    <small class="help-text" id="comicInfoProgressText"></small>
+                </div>
+                <div id="comicInfoRunMessage" class="message"></div>
+            </div>
+        </div>
+    </div>
+
     <!-- Badges tab -->
     <div class="tab-content" id="tab-badges">
         <div class="settings-section">
@@ -877,6 +928,14 @@
                             <input type="checkbox" id="settingsMissingProwlarr" checked>
                             <label for="settingsMissingProwlarr">Prowlarr</label>
                         </div>
+                    </div>
+
+                    <div class="form-group checkbox-group">
+                        <input type="checkbox" id="settingsMissingUpgrade">
+                        <label for="settingsMissingUpgrade">
+                            <strong>{{ _('Chercher de meilleures versions') }}</strong>
+                            <span class="help-text">{{ _("Cherche aussi les volumes à améliorer (seuil de qualité réglé sur la page Import) et ne garde que les résultats meilleurs que le fichier présent, selon la règle de l'import") }}</span>
+                        </label>
                     </div>
 
                     <div class="form-group checkbox-group">

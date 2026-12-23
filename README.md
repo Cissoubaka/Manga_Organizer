@@ -25,6 +25,10 @@ Web application to manage a digital manga collection: library inventory, metadat
 - Filters and search in series, tags, one-shot marking
 - Series tags read from the files: release teams, type (digital, scan, scan SP, scan DP) and page resolution, with filters
 - Deep scan: measures the page width of every file on its first images (number of images set in the settings), for a whole library or all of them, with a results window: counts by file format and the files that could not be measured, with the reason
+- Damaged files: a page that cannot be read is skipped and the next ones are measured; damaged and unreadable files are listed, in the results window and on the series sheet, with the pages concerned and a button to search a replacement on Prowlarr
+- Volumes to improve: a quality threshold (minimum page width, preferred team required) marks the volumes below it on the series sheets, with a filter in the library; monitoring can look for better copies of them on Prowlarr and keeps only the results the import would take in place of the file
+- Duplicates: a window lists the volumes present in several files in a library (chapters, spin-offs and half volumes are not mistaken for copies), suggests the copy to keep by the import rule, and moves the others to the _old_files folder of the import folder, never deleting them
+- ComicInfo.xml: writes the series metadata (title, number, authors, publisher, genres, themes, MangaBaka link, reading direction, team) into the CBZ files, for one series or a whole library, read by Komga, Kavita and most readers. An existing ComicInfo.xml keeps its other fields
 - Renaming of a series' files from a pattern, with a preview before applying
 - Renaming of a series (its folder) from its sheet, with its MangaBaka titles to choose from
 - Deletion of a series from its sheet: the sheet only, or the sheet and its files
@@ -46,7 +50,8 @@ Web application to manage a digital manga collection: library inventory, metadat
 
 **Missing volumes and new releases**
 - Detection of missing volumes and newly released volumes
-- Search on [Prowlarr](https://prowlarr.com) indexers, results sorted by relevance, seeders, size or date, distant results hidden
+- Search on [Prowlarr](https://prowlarr.com) indexers, results sorted by relevance, quality, seeders, size or date, distant results hidden
+- Quality of each result read from its title: team (preferred teams marked with ★), type (digital, scan) and resolution; the quality sort and automatic monitoring follow the order of the preferred teams
 - Sending downloads to qBittorrent or aMule/eMule, manually or automatically
 
 **Administration**
@@ -55,6 +60,7 @@ Web application to manage a digital manga collection: library inventory, metadat
 - Technical logs viewable in the interface (filters, search, live follow, download), normal or detailed level
 - Discord notifications (webhook), with the choice of events: volumes sent for download, new volumes, automatic import, MangaBaka updates, failed tasks, blocked IP addresses
 - Komga link: each series sheet opens the series in Komga to read it (Komga address and API key in the settings)
+- Komga reading progress: read or in-progress series marked on the cards, a reading filter (not started, reading, read), and on the sheet the volumes read or the page reached. The progress is the one of the Komga user owning the API key
 - Kavita link: each series sheet opens the series in Kavita to read it (Kavita address and auth key in the settings). **Untested** against a real Kavita server: feedback welcome
 - ebdz forum link: each series sheet opens its topic on the forum or a forum search on its title. The topic is pasted in the sheet, or linked from the forum with a button added by a Tampermonkey script. The application never sends any request to the forum
 - Third-party service credentials encrypted on disk

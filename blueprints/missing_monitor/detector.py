@@ -41,11 +41,11 @@ class MissingVolumeDetector:
     def __init__(self, db_path=None):
         self.db_path = db_path or current_app.config['DATABASE']
     
-    def get_monitored_series(self) -> List[Dict]:
+    def get_monitored_series(self, include_complete=False) -> List[Dict]:
         """Gets every monitored series with missing volumes
 
-        Returns:
-            List of the series with missing volumes
+        include_complete: also the series without any missing volume
+        (search of better copies)
         """
         conn = database.connect(self.db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
@@ -79,7 +79,7 @@ class MissingVolumeDetector:
         for row in cursor.fetchall():
             missing_vols = volumes_to_search(row[4], row[13], row[5], bool(row[14]))
             
-            if missing_vols:
+            if missing_vols or include_complete:
                 series_list.append({
                     'series_id': row[0],
                     'title': row[1],

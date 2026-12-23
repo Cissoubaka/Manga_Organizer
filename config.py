@@ -130,8 +130,13 @@ class Config:
         'auto_import_interval_unit': 'minutes',  # 'minutes', 'hours', 'days'
         # When a volume is already there: ordered team list (best first)
         'preferred_teams': [],
+        # Quality cutoff: volumes below it are "to improve" (0 / False = off)
+        'upgrade_min_width': 0,
+        'upgrade_preferred_team': False,
         # Images measured per file for the resolution (import and deep scan)
         'measure_pages': 5,
+        # LanguageISO written in ComicInfo.xml ('' = not written)
+        'comicinfo_language': '',
     }
     
     @staticmethod
@@ -213,11 +218,13 @@ class Config:
                 measured_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         ''')
-        # Reason why a file could not be measured (added after the table)
-        try:
-            cursor.execute('ALTER TABLE file_measurements ADD COLUMN error TEXT')
-        except sqlite3.OperationalError:
-            pass
+        # Reason why a file could not be measured, and its damaged pages
+        # (JSON list), both added after the table
+        for column in ('error TEXT', 'damaged_pages TEXT'):
+            try:
+                cursor.execute(f'ALTER TABLE file_measurements ADD COLUMN {column}')
+            except sqlite3.OperationalError:
+                pass
 
         conn.commit()
         

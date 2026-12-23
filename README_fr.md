@@ -25,6 +25,10 @@ Application web pour gérer une collection de mangas numériques : inventaire de
 - Filtres et recherche dans les séries, tags, marquage des one-shots
 - Tags des séries lus dans les fichiers : teams, type (digital, scan, scan SP, scan DP) et résolution des pages, avec filtres
 - Scan approfondi : mesure la largeur des pages de chaque fichier sur ses premières images (nombre d'images réglable), pour une bibliothèque ou toutes, avec une fenêtre de résultats : décompte par format de fichier et fichiers qui n'ont pas pu être mesurés, avec la raison
+- Fichiers abîmés : une page illisible est sautée et les suivantes sont mesurées ; les fichiers abîmés ou illisibles sont listés, dans la fenêtre de résultats et sur la fiche de la série, avec les pages concernées et un bouton pour chercher un remplaçant sur Prowlarr
+- Volumes à améliorer : un seuil de qualité (largeur minimale des pages, team préférée exigée) marque les volumes en dessous sur les fiches des séries, avec un filtre dans la bibliothèque ; la surveillance peut en chercher de meilleures versions sur Prowlarr et ne garde que les résultats que l'import prendrait à la place du fichier
+- Doublons : une fenêtre liste les volumes présents en plusieurs fichiers dans une bibliothèque (chapitres, hors-séries et demi-volumes ne sont pas pris pour des copies), propose le fichier à garder selon la règle de l'import, et déplace les autres dans le dossier _old_files du répertoire d'import, sans jamais les supprimer
+- ComicInfo.xml : écrit les métadonnées de la série (titre, numéro, auteurs, éditeur, genres, thèmes, lien MangaBaka, sens de lecture, team) dans les fichiers CBZ, pour une série ou une bibliothèque entière, lues par Komga, Kavita et la plupart des lecteurs. Un ComicInfo.xml existant garde ses autres champs
 - Renommage des fichiers d'une série selon un modèle, avec aperçu avant application
 - Renommage d'une série (son dossier) depuis sa fiche, avec ses titres MangaBaka au choix
 - Suppression d'une série depuis sa fiche : la fiche seule, ou la fiche et ses fichiers
@@ -46,7 +50,8 @@ Application web pour gérer une collection de mangas numériques : inventaire de
 
 **Volumes manquants et nouveautés**
 - Détection des volumes manquants et des nouveaux volumes parus
-- Recherche sur les indexeurs [Prowlarr](https://prowlarr.com), résultats triés par pertinence, seeders, taille ou date, résultats éloignés masqués
+- Recherche sur les indexeurs [Prowlarr](https://prowlarr.com), résultats triés par pertinence, qualité, seeders, taille ou date, résultats éloignés masqués
+- Qualité de chaque résultat lue dans son titre : team (teams préférées marquées d'une ★), type (digital, scan) et résolution ; le tri par qualité et la surveillance automatique suivent l'ordre des teams préférées
 - Envoi des téléchargements vers qBittorrent ou aMule/eMule, manuel ou automatique
 
 **Administration**
@@ -55,6 +60,7 @@ Application web pour gérer une collection de mangas numériques : inventaire de
 - Logs techniques consultables dans l'interface (filtres, recherche, suivi en direct, téléchargement), niveau normal ou détaillé
 - Notifications Discord (webhook), au choix des événements : volumes envoyés au téléchargement, nouveaux volumes, import automatique, mises à jour MangaBaka, tâches en échec, adresses IP bloquées
 - Lien vers Komga : chaque fiche de série ouvre la série dans Komga pour la lire (adresse et clé d'API de Komga dans les paramètres)
+- Progression de lecture Komga : séries lues ou en cours marquées sur les vignettes, filtre de lecture (non commencées, en cours, lues), et sur la fiche les volumes lus ou la page atteinte. La progression est celle de l'utilisateur Komga propriétaire de la clé d'API
 - Lien vers Kavita : chaque fiche de série ouvre la série dans Kavita pour la lire (adresse et clé d'authentification de Kavita dans les paramètres). **Non testé** avec un vrai serveur Kavita : vos retours sont les bienvenus
 - Lien vers le forum ebdz : chaque fiche de série ouvre son sujet sur le forum ou une recherche du titre sur le forum. Le sujet se colle dans la fiche, ou s'associe depuis le forum grâce à un bouton ajouté par un script Tampermonkey. L'application n'envoie jamais de requête au forum
 - Identifiants des services tiers chiffrés sur le disque

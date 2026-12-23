@@ -9,6 +9,7 @@ if (typeof window.libraryId === 'undefined') {
 let seriesData = [];
 let showOnlyMissing = false;
 let showOnlyUnenriched = false;
+let showOnlyUpgrade = false;
 let seriesStatusFilter = 'all'; // 'all', 'completed', 'ongoing'
 let currentSeriesTitle = '';
 
@@ -64,14 +65,64 @@ async function loadLibraryData(options = {}) {
         console.log('Données chargées:', series.length, 'séries');
         
         seriesData = series;
+        const upgradeChip = document.getElementById('filter-upgrade-btn');
+        if (upgradeChip) {
+            const count = series.filter(s => s.upgrade_count > 0).length;
+            upgradeChip.hidden = !count && !showOnlyUpgrade;
+        }
+        applyReadingProgress();
         fillMetadataFilters();
         updateStats(stats);
         // Apply the active search and filters again
         filterSeries();
+        loadReadingProgress();  // not awaited: Komga may be slow
     } catch (error) {
         console.error('Erreur dans loadLibraryData:', error);
         grid.innerHTML = `<div class="no-data"><h3>${t('Erreur de chargement')}</h3><p>${escapeHtml(error.message)}</p></div>`;
     }
+}
+
+// Komga reading progress by series id (null while unknown or Komga disabled)
+let readingProgress = null;
+
+async function loadReadingProgress() {
+    try {
+        const response = await fetch(`/api/komga/progress?library_id=${libraryId}`);
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!data.enabled || data.error) return;
+        readingProgress = data.progress || {};
+        applyReadingProgress();
+        const select = document.getElementById('reading-filter');
+        if (select) select.hidden = false;
+        filterSeries();
+    } catch (error) {
+        // Komga unreachable: no reading progress
+    }
+}
+
+function applyReadingProgress() {
+    if (!readingProgress) return;
+    seriesData.forEach(s => { s.reading = readingProgress[String(s.id)] || null; });
+}
+
+const READING_LABELS = {
+    read: () => t('Lue'),
+    in_progress: () => t('En cours de lecture'),
+    unread: () => t('Non commencée'),
+};
+
+function readingBadge(progress) {
+    // Small pill: ✓ read, ▶ read/total in progress, nothing when unread
+    if (!progress || !progress.total) return '';
+    if (progress.status === 'read') {
+        return `<span class="reading-pill reading-read" title="${t('Lue')}">✓</span>`;
+    }
+    if (progress.status === 'in_progress') {
+        const title = t('{read} / {total} volumes lus', {read: progress.read, total: progress.total});
+        return `<span class="reading-pill reading-progress" title="${escapeHtml(title)}">▶ ${progress.read}/${progress.total}</span>`;
+    }
+    return '';
 }
 
 function updateStats(stats) {
@@ -116,6 +167,9 @@ function displaySeries(series) {
         } else {
             meta = s.total_volumes > 1 ? t('{count} volumes', {count: s.total_volumes}) : t('{count} volume', {count: s.total_volumes});
         }
+        if (s.upgrade_count) {
+            meta += ` · <span class="upgrade-note">${t('{count} à améliorer', {count: s.upgrade_count})}</span>`;
+        }
         return `
         <button type="button" class="series-card" onclick="viewSeries(${s.id})">
             <div class="series-cover">
@@ -123,6 +177,7 @@ function displaySeries(series) {
                 <div class="cover-badges">${calculateSeriesBadge(s)}${s.mangabaka_demographic
                     ? `<span class="cover-demographic">${escapeHtml(s.mangabaka_demographic)}</span>` : ''}</div>
                 <span class="cover-count${missing.length ? ' has-missing' : ''}">${count}</span>
+                ${readingBadge(s.reading)}
             </div>
             <div class="series-card-title" title="${escapeHtml(s.title)}">${escapeHtml(s.title)}</div>
             <div class="series-card-meta">${meta}</div>
@@ -276,6 +331,10 @@ function filterSeries() {
         filtered = filtered.filter(s => s.missing_volumes.length > 0);
     }
     
+    if (showOnlyUpgrade) {
+        filtered = filtered.filter(s => s.upgrade_count > 0);
+    }
+
     if (showOnlyUnenriched) {
         filtered = filtered.filter(s => !s.mangabaka_url);
     }
@@ -302,6 +361,11 @@ function filterSeries() {
             && RESOLUTION_CLASSES[resolution].test(s.release.width_max));
     }
     
+    const reading = document.getElementById('reading-filter')?.value;
+    if (reading && readingProgress) {
+        filtered = filtered.filter(s => (s.reading ? s.reading.status : 'unread') === reading);
+    }
+
     // Use getSeriesStatus for consistency with the badges
     if (seriesStatusFilter === 'completed') {
         filtered = filtered.filter(s => getSeriesStatus(s) === 'completed');
@@ -361,6 +425,22 @@ function toggleMissingFilter() {
     filterSeries();
 }
 
+function toggleUpgradeFilter() {
+    showOnlyUpgrade = !showOnlyUpgrade;
+    document.getElementById('filter-upgrade-btn').classList.toggle('active', showOnlyUpgrade);
+    filterSeries();
+}
+
+function openDuplicates() {
+    showDuplicates({
+        libraryId: Number(libraryId),
+        title: document.getElementById('library-title').textContent,
+        canEdit: window.IS_ADMIN,
+        onSeries: viewSeries,
+        onDone: () => loadLibraryData({ quiet: true }),
+    });
+}
+
 function toggleUnenrichedFilter() {
     showOnlyUnenriched = !showOnlyUnenriched;
     document.getElementById('filter-unenriched-btn').classList.toggle('active', showOnlyUnenriched);
@@ -373,7 +453,49 @@ function openDeepScanReport(result = null) {
         title: document.getElementById('library-title').textContent,
         result,
         onSeries: viewSeries,
+        onReplace: file => searchMissingVolume(file.series_title, file.volume_number),
     });
+}
+
+// ComicInfo.xml written in the CBZ of a series (background task)
+async function writeSeriesComicInfo(seriesId) {
+    if (!await showConfirm(t('Écrire un ComicInfo.xml dans chaque CBZ de « {title} » ? Les fichiers sont réécrits (les pages ne changent pas) ; un ComicInfo.xml déjà présent est mis à jour, ses autres champs sont gardés. Les CBR et CB7 sont ignorés.', {title: currentSeriesTitle}),
+                           {okLabel: t('Écrire les métadonnées')})) {
+        return;
+    }
+    const button = document.getElementById(`comicinfo-btn-${seriesId}`);
+    try {
+        const response = await fetch('/api/comicinfo/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ series_id: seriesId })
+        });
+        const start = await response.json();
+        if (!start.success) {
+            await showAlert('❌ ' + t('Erreur:') + ' ' + (start.error || t('Erreur inconnue')));
+            return;
+        }
+        if (button) button.disabled = true;
+        const state = await MangaBakaAPI.waitForTask(st => {
+            if (button && st.total) button.textContent = t('Écriture {done}/{total}…', {done: st.done, total: st.total});
+        });
+        await showAlert(comicInfoSummary(state));
+    } catch (error) {
+        await showAlert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.textContent = t('Écrire les métadonnées');
+        }
+    }
+}
+
+function comicInfoSummary(state) {
+    if (state.error) return '❌ ' + t('Erreur:') + ' ' + state.error;
+    const r = state.result || {};
+    let message = (r.failed ? '⚠️ ' : '✅ ') + t('{written} fichier(s) mis à jour, {unchanged} déjà à jour, {skipped} ignoré(s) (CBR, CB7, PDF, EPUB ou absents), {failed} en erreur', r);
+    (r.errors || []).slice(0, 5).forEach(e => { message += `\n- ${e.file} : ${e.error}`; });
+    return message;
 }
 
 // Deep scan of this library; a second click while it runs offers to stop it
@@ -680,17 +802,49 @@ function volumeRowHtml(v, isOneshot) {
     // Width measured in the file (deep scan, import), otherwise the tag of the name
     const resolution = v.page_width ? t('{width} px', {width: v.page_width}) : v.resolution;
     const details = [v.author, v.year, resolution].filter(Boolean).map(escapeHtml).join(' · ');
+    const damaged = v.damaged_pages || [];
+    const upgrade = v.upgrade || [];
+    let problem = '';
+    const badges = [];
+    const notes = [];
+    if (v.unreadable || damaged.length) {
+        const label = v.unreadable ? t('Illisible') : t('{count} page(s) abîmée(s)', {count: damaged.length});
+        const detail = [v.read_error, damaged.length ? t('Pages : {pages}', {pages: damaged.join(', ')}) : '']
+            .filter(Boolean).join(' — ');
+        badges.push(`<span class="badge badge-danger" title="${escapeHtml(detail)}">⚠ ${escapeHtml(label)}</span>`);
+        notes.push(detail);
+    }
+    if (upgrade.length) {
+        const detail = upgrade.join(' · ');
+        badges.push(`<span class="badge badge-warning" title="${escapeHtml(detail)}">${t('À améliorer')}</span>`);
+        notes.push(detail);
+    }
+    if (v.duplicate) {
+        badges.push(`<span class="badge" title="${t('Ce volume est présent en plusieurs fichiers (bouton Doublons de la bibliothèque)')}">${t('Doublon')}</span>`);
+    }
+    if (badges.length) {
+        const search = (v.unreadable || damaged.length || upgrade.length) && v.volume_number != null;
+        problem = `<div class="volume-problem">
+            ${badges.join('')}
+            <span class="text-faint">${escapeHtml(notes.filter(Boolean).join(' — '))}</span>
+            ${search ? `<button type="button" class="btn btn-secondary btn-sm"
+                onclick="searchMissingVolume(currentSeriesTitle, ${Number(v.volume_number)})">${
+                v.unreadable || damaged.length ? t('Chercher un remplaçant') : t('Chercher mieux')}</button>` : ''}
+        </div>`;
+    }
     return `
-        <div class="volume-item">
+        <div class="volume-item${v.unreadable || damaged.length ? ' volume-damaged' : ''}${upgrade.length ? ' volume-upgrade' : ''}" data-filename="${escapeHtml(String(v.filename || '').toLowerCase())}">
             <div class="volume-number">${isOneshot ? 'OS' : (v.volume_number ?? '?')}</div>
             <div style="min-width: 0">
                 <div class="volume-filename" title="${escapeHtml(v.filename)}">${escapeHtml(v.filename)}</div>
                 ${details ? `<div class="volume-sub">${details}</div>` : ''}
+                ${problem}
             </div>
             <div class="volume-meta">
                 <span>${v.page_count} p.</span>
                 <span>${formatBytes(v.file_size)}</span>
                 <span class="fmt">${escapeHtml((v.format || '').toUpperCase())}</span>
+                <span class="volume-reading"></span>
             </div>
         </div>`;
 }
@@ -710,6 +864,16 @@ async function viewSeries(seriesId) {
         }
         const data = await response.json();
         currentSeriesTitle = data.title;
+        // Same volume in several files: marked on each copy
+        const copies = {};
+        (data.volumes || []).forEach(v => {
+            if (v.volume_number == null || data.is_oneshot) return;
+            const key = `${v.part_number ?? ''}/${v.volume_number}`;
+            copies[key] = (copies[key] || 0) + 1;
+        });
+        (data.volumes || []).forEach(v => {
+            v.duplicate = v.volume_number != null && copies[`${v.part_number ?? ''}/${v.volume_number}`] > 1;
+        });
 
         const mb = data.mangabaka || {};
         const enriched = Boolean(mb.url);
@@ -762,6 +926,8 @@ async function viewSeries(seriesId) {
             <button class="btn btn-secondary btn-sm" id="oneshot-btn-${seriesId}" onclick="toggleOneshot(${seriesId})">
                 ${data.is_oneshot ? t('Ce n\'est pas un one-shot') : t('Marquer comme one-shot')}
             </button>
+            ${window.IS_ADMIN ? `<button class="btn btn-secondary btn-sm" id="comicinfo-btn-${seriesId}" onclick="writeSeriesComicInfo(${seriesId})"
+                title="${t('Écrit un ComicInfo.xml (titre, numéro, auteurs, genres…) dans chaque CBZ, lu par Komga et Kavita')}">${t('Écrire les métadonnées')}</button>` : ''}
             <button class="btn btn-danger-ghost btn-sm" onclick="toggleSeriesDelete(${seriesId})">${t('Supprimer la série')}</button>`;
 
         const hero = `
@@ -1115,7 +1281,7 @@ async function searchMissingVolume(seriesTitle, volumeNumber) {
     try {
         const params = new URLSearchParams();
         params.append('query', seriesTitle);
-        params.append(t('volume'), volumeNumber);
+        params.append('volume', volumeNumber);
 
         const response = await fetch(`/api/search?${params}`);
         const data = await response.json();
@@ -1163,7 +1329,7 @@ function renderVolumeSearchResults(seriesTitle, volumeNumber, total, results, co
             <div class="result-card">
                 <div class="result-content">
                     <div class="result-title">${escapeHtml(result.title)}</div>
-                    <div class="result-meta"><span class="result-category">${escapeHtml(result.indexer || 'Prowlarr')}</span>${farResultBadge(result)}${meta}</div>
+                    <div class="result-meta"><span class="result-category">${escapeHtml(result.indexer || 'Prowlarr')}</span>${farResultBadge(result)}${qualityBadges(result)}${meta}</div>
                     ${result.description ? `<div class="description">${escapeHtml(result.description)}</div>` : ''}
                 </div>
                 <div class="result-actions">
@@ -1757,11 +1923,35 @@ async function addKomgaLink(seriesId) {
         const data = await response.json();
         const actions = document.getElementById(`series-actions-${seriesId}`);
         if (!data.url || !actions || actions.querySelector('.komga-link')) return;
+        const progress = data.progress;
+        const label = progress && progress.total
+            ? `<span class="reading-summary reading-${progress.status}">${escapeHtml(READING_LABELS[progress.status]())} · ${escapeHtml(t('{read} / {total} volumes lus', {read: progress.read, total: progress.total}))}</span>`
+            : '';
         actions.insertAdjacentHTML('afterbegin',
-            `<a class="btn btn-primary btn-sm komga-link" href="${safeUrl(data.url)}" target="_blank" rel="noopener noreferrer">${t('Lire sur Komga')} ↗</a>`);
+            `<a class="btn btn-primary btn-sm komga-link" href="${safeUrl(data.url)}" target="_blank" rel="noopener noreferrer">${t('Lire sur Komga')} ↗</a>${label}`);
+        showVolumeReading(document.getElementById('modal-body') || document, data.books || {});
     } catch (error) {
         // Komga unreachable: the sheet simply has no link
     }
+}
+
+function showVolumeReading(root, books) {
+    // Read / in progress mark on each volume, matched by file name
+    const byName = {};
+    Object.entries(books).forEach(([name, book]) => { byName[name.toLowerCase()] = book; });
+    root.querySelectorAll('.volume-item[data-filename]').forEach(row => {
+        const book = byName[row.dataset.filename];
+        const cell = row.querySelector('.volume-reading');
+        if (!book || !cell) return;
+        if (book.completed) {
+            cell.className = 'volume-reading reading-read';
+            cell.textContent = t('Lu');
+        } else if (book.page > 0) {
+            cell.className = 'volume-reading reading-progress';
+            cell.textContent = book.pages ? t('p. {page}/{pages}', {page: book.page, pages: book.pages})
+                                          : t('p. {page}', {page: book.page});
+        }
+    });
 }
 
 async function addKavitaLink(seriesId) {

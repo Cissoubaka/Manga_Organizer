@@ -1,5 +1,6 @@
 """
-Komga integration: link each series of the library to its page in Komga.
+Komga integration: link each series of the library to its page in Komga,
+and show the reading progress of the Komga user owning the API key.
 
 Komga (https://komga.org) reads the same folders as this application. A series
 is found by its folder name, the name of the library folder settling
@@ -27,6 +28,8 @@ TIMEOUT = 8
 CACHE_SECONDS = 3600        # series found
 MISS_CACHE_SECONDS = 300    # series not found: retried sooner
 SEARCH_SIZE = 50
+PAGE_SIZE = 500             # series fetched per request for the progress
+PROGRESS_CACHE_SECONDS = 60
 
 _cache = {}
 _cache_lock = threading.Lock()
@@ -72,6 +75,10 @@ def base_url(url):
 def clear_cache():
     with _cache_lock:
         _cache.clear()
+        _all_series_cache.clear()
+
+
+_all_series_cache = {}
 
 
 # --------------------------------------------------------------------- API
@@ -163,3 +170,99 @@ def series_link(series_id, title, path):
     with _cache_lock:
         _cache[key] = (time.time() + (CACHE_SECONDS if link else MISS_CACHE_SECONDS), link)
     return link
+
+
+
+# ---------------------------------------------------------- Reading progress
+def reading_progress(komga_series):
+    """{total, read, in_progress, unread, status} of a Komga series
+
+    status: 'read' (every book read), 'in_progress' (some read or started)
+    or 'unread'. The progress is the one of the Komga user owning the key.
+    """
+    total = komga_series.get('booksCount') or 0
+    read = komga_series.get('booksReadCount') or 0
+    in_progress = komga_series.get('booksInProgressCount') or 0
+    unread = komga_series.get('booksUnreadCount')
+    if unread is None:
+        unread = max(total - read - in_progress, 0)
+    if total and read >= total:
+        status = 'read'
+    elif read or in_progress:
+        status = 'in_progress'
+    else:
+        status = 'unread'
+    return {'total': total, 'read': read, 'in_progress': in_progress, 'unread': unread,
+            'status': status}
+
+
+def all_series(config):
+    """Every Komga series (cached for a minute)"""
+    key = config['url']
+    with _cache_lock:
+        cached = _all_series_cache.get(key)
+    if cached and cached[0] > time.time():
+        return cached[1]
+    series, page = [], 0
+    while True:
+        data = _get(config['url'], config['api_key_decrypted'], '/api/v1/series',
+                    {'page': page, 'size': PAGE_SIZE}) or {}
+        series.extend(data.get('content') or [])
+        page += 1
+        if data.get('last', True) or page >= (data.get('totalPages') or 0) or page > 1000:
+            break
+    with _cache_lock:
+        _all_series_cache[key] = (time.time() + PROGRESS_CACHE_SECONDS, series)
+    return series
+
+
+def progress_by_series(rows):
+    """{series id: progress} for the rows (id, title, path) found in Komga.
+
+    None when Komga is not set up.
+    """
+    config = load_config()
+    if not (config['enabled'] and config['url'] and config['api_key_decrypted']):
+        return None
+    komga = all_series(config)
+    by_folder, by_title = {}, {}
+    for item in komga:
+        by_folder.setdefault(_folders(item.get('url'))[0], []).append(item)
+        by_title.setdefault(_title(item), []).append(item)
+    result = {}
+    for series_id, title, path in rows:
+        name = _folders(path)[0]
+        candidates = by_folder.get(name) or by_title.get((title or '').casefold().strip()) or []
+        found = pick_series(candidates, title, path)
+        if found:
+            result[series_id] = {**reading_progress(found),
+                                 'url': f"{config['url']}/series/{found['id']}"}
+    return result
+
+
+def series_details(series_id, title, path):
+    """Link, progress and per-file progress of a series in Komga, or None.
+
+    books: {file name (lower case): {'completed', 'page', 'pages'}}
+    """
+    config = load_config()
+    if not (config['enabled'] and config['url'] and config['api_key_decrypted']):
+        return None
+    link = series_link(series_id, title, path)
+    if not link:
+        return {'url': None, 'progress': None, 'books': {}}
+    komga_id = link.rstrip('/').rsplit('/', 1)[-1]
+    api_key = config['api_key_decrypted']
+    series = _get(config['url'], api_key, f'/api/v1/series/{komga_id}') or {}
+    data = _get(config['url'], api_key, f'/api/v1/series/{komga_id}/books',
+                {'size': 2000, 'sort': 'metadata.numberSort,asc'}) or {}
+    books = {}
+    for book in data.get('content') or []:
+        filename = os.path.basename(unquote(str(book.get('url') or '')).replace('\\', '/')).casefold()
+        if not filename:
+            continue
+        progress = book.get('readProgress') or {}
+        books[filename] = {'completed': bool(progress.get('completed')),
+                           'page': progress.get('page') or 0,
+                           'pages': (book.get('media') or {}).get('pagesCount') or 0}
+    return {'url': link, 'progress': reading_progress(series), 'books': books}

@@ -88,6 +88,8 @@ def get_default_monitor_config():
             'enabled': True,
             'search_enabled': True,
             'auto_download_enabled': False,
+            # Also look for better copies of the volumes below the quality cutoff
+            'upgrade_enabled': False,
             'search_sources': ['prowlarr'],
             'check_interval': 12,  # Default 12 hours
             'check_interval_unit': 'hours'  # Default in hours
@@ -290,6 +292,7 @@ def monitor_config():
                 'enabled': missing_config.get('enabled', True),
                 'search_enabled': missing_config.get('search_enabled', True),
                 'auto_download_enabled': missing_config.get('auto_download_enabled', False),
+                'upgrade_enabled': bool(missing_config.get('upgrade_enabled', False)),
                 'search_sources': missing_config.get('search_sources', ['prowlarr']),
                 'check_interval': int(missing_config.get('check_interval', 12)),
                 'check_interval_unit': missing_config.get('check_interval_unit', 'hours')
@@ -532,7 +535,8 @@ def run_monitor_check():
                         _checked(monitor_manager.run_missing_volume_check),
                         search_enabled=bool(data.get('search_enabled', missing.get('search_enabled', True))),
                         download_enabled=bool(data.get('auto_download',
-                                                       missing.get('auto_download_enabled', False))))
+                                                       missing.get('auto_download_enabled', False))),
+                        upgrade_enabled=bool(data.get('upgrade', missing.get('upgrade_enabled', False))))
 
 
 @missing_monitor_bp.route('/run-check-new-volumes', methods=['POST'])

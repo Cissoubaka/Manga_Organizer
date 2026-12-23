@@ -180,8 +180,9 @@ class MissingVolumeSearcher:
         return results
 
     def _deduplicate_and_rank(self, results: List[Dict]) -> List[Dict]:
-        """Deduplicates by link and puts the exact volume matches first
-        (the relevance/seeders order given by the source is kept)"""
+        """Deduplicates by link and puts the exact volume matches first, the
+        preferred teams first among them (otherwise the relevance/seeders
+        order given by the source is kept)"""
         seen_links = set()
         unique_results = []
         for result in results:
@@ -190,5 +191,12 @@ class MissingVolumeSearcher:
                 seen_links.add(link)
                 unique_results.append(result)
 
-        # Stable sort: volume_match first, then the original order
-        return sorted(unique_results, key=lambda r: not r.get('volume_match'))
+        def team_rank(result):
+            # Preferred team (import settings) first, if anyone shares the file
+            rank = (result.get('quality') or {}).get('team_rank')
+            if rank is None or result.get('seeders') == 0:
+                return float('inf')
+            return rank
+
+        # Stable sort: volume_match first, then the preferred team, then the original order
+        return sorted(unique_results, key=lambda r: (not r.get('volume_match'), team_rank(r)))

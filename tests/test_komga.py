@@ -33,7 +33,7 @@ def komga(app, monkeypatch):
     if os.path.exists(client.CONFIG_FILE):
         os.remove(client.CONFIG_FILE)
     client.clear_cache()
-    state = {'series': [], 'calls': [], 'status': 200}
+    state = {'series': [], 'calls': [], 'status': 200, 'books': {}}
 
     def fake_get(url, params=None, timeout=None, headers=None):
         state['calls'].append((url, params, headers))
@@ -41,7 +41,13 @@ def komga(app, monkeypatch):
             return FakeResponse({}, state['status'])
         if url.endswith('/api/v1/libraries'):
             return FakeResponse([{'id': 'L1'}, {'id': 'L2'}])
-        return FakeResponse({'content': state['series']})
+        path = url.split('/api/v1/series', 1)[1]
+        if path.endswith('/books'):
+            return FakeResponse({'content': state['books'].get(path.split('/')[1], [])})
+        if path:
+            found = [s for s in state['series'] if s['id'] == path.strip('/')]
+            return FakeResponse(found[0] if found else {}, 200 if found else 404)
+        return FakeResponse({'content': state['series'], 'last': True})
 
     monkeypatch.setattr(client.requests, 'get', fake_get)
     yield state
@@ -112,12 +118,13 @@ def test_lien_trouve_par_le_dossier(admin, reader, db, komga):
                        komga_series('C3', 'One Piece Party', '/books/Shonen/One Piece Party')]
     # Any logged-in user gets the link; homonyms settled by the library folder
     data = reader.get(f'/api/komga/series/{series_id}').get_json()
-    assert data == {'enabled': True, 'url': 'http://komga.local:25600/series/B2'}
+    assert data['enabled'] and data['url'] == 'http://komga.local:25600/series/B2'
 
-    # Cached: no new request
-    calls = len(komga['calls'])
+    # Link cached: no new search
+    searches = lambda: sum(1 for url, params, _ in komga['calls'] if params and 'search' in params)
+    calls = searches()
     reader.get(f'/api/komga/series/{series_id}')
-    assert len(komga['calls']) == calls
+    assert searches() == calls
 
 
 def test_dossier_renomme_trouve_par_le_titre(admin, db, komga):
@@ -131,7 +138,8 @@ def test_serie_absente_de_komga(admin, db, komga):
     configure(admin)
     series_id = add_series(db, 'Inconnue', '/mangas/Inconnue')
     komga['series'] = [komga_series('Z1', 'Autre', '/books/Autre')]
-    assert admin.get(f'/api/komga/series/{series_id}').get_json() == {'enabled': True, 'url': None}
+    data = admin.get(f'/api/komga/series/{series_id}').get_json()
+    assert data['enabled'] and data['url'] is None and data['books'] == {}
 
 
 def test_komga_desactive_ou_injoignable(admin, db, komga):
@@ -149,3 +157,61 @@ def test_folders_depuis_url_de_fichier():
     from blueprints.komga.client import _folders
     assert _folders('file:///books/Shonen/One%20Piece/') == ('one piece', 'shonen')
     assert _folders('C:\\Mangas\\Naruto') == ('naruto', 'mangas')
+
+
+def test_progression_de_lecture():
+    from blueprints.komga.client import reading_progress
+    assert reading_progress({'booksCount': 3, 'booksReadCount': 3})['status'] == 'read'
+    assert reading_progress({'booksCount': 3, 'booksReadCount': 1})['status'] == 'in_progress'
+    assert reading_progress({'booksCount': 3, 'booksInProgressCount': 1})['status'] == 'in_progress'
+    progress = reading_progress({'booksCount': 3})
+    assert progress['status'] == 'unread' and progress['unread'] == 3
+    assert reading_progress({})['status'] == 'unread'
+
+
+def test_progression_par_serie_de_la_bibliotheque(admin, reader, db, komga):
+    library_id = db.execute("INSERT INTO libraries (name, path) VALUES ('Test', '/mangas')").lastrowid
+    db.commit()
+    add = lambda title, path: db.execute(
+        'INSERT INTO series (library_id, title, path, total_volumes) VALUES (?, ?, ?, 1)',
+        (library_id, title, path)).lastrowid
+    naruto, bleach, absent = add('Naruto', '/mangas/Naruto'), add('Bleach', '/mangas/Bleach'), add('Absente', '/mangas/Absente')
+    db.commit()
+
+    # Komga disabled: nothing is asked
+    assert reader.get(f'/api/komga/progress?library_id={library_id}').get_json() == {'enabled': False, 'progress': {}}
+    assert komga['calls'] == []
+
+    configure(admin)
+    komga['series'] = [{**komga_series('N1', 'Naruto', '/books/Naruto'), 'booksCount': 72, 'booksReadCount': 72},
+                       {**komga_series('B1', 'Bleach', '/books/Bleach'), 'booksCount': 74, 'booksReadCount': 10,
+                        'booksInProgressCount': 1}]
+    data = reader.get(f'/api/komga/progress?library_id={library_id}').get_json()
+    assert data['enabled']
+    assert data['progress'][str(naruto)]['status'] == 'read'
+    assert data['progress'][str(bleach)]['status'] == 'in_progress'
+    assert data['progress'][str(bleach)]['url'].endswith('/series/B1')
+    assert str(absent) not in data['progress']
+
+
+def test_progression_par_volume(admin, db, komga):
+    configure(admin)
+    series_id = add_series(db, 'Bleach', '/mangas/Bleach')
+    komga['series'] = [{**komga_series('B1', 'Bleach', '/books/Bleach'), 'booksCount': 2, 'booksReadCount': 1}]
+    komga['books'] = {'B1': [
+        {'url': 'file:///books/Bleach/Bleach%20T01.cbz', 'readProgress': {'page': 180, 'completed': True},
+         'media': {'pagesCount': 180}},
+        {'url': 'file:///books/Bleach/Bleach T02.CBZ', 'readProgress': {'page': 12, 'completed': False},
+         'media': {'pagesCount': 190}},
+    ]}
+    data = admin.get(f'/api/komga/series/{series_id}').get_json()
+    assert data['progress']['status'] == 'in_progress'
+    assert data['books']['bleach t01.cbz'] == {'completed': True, 'page': 180, 'pages': 180}
+    assert data['books']['bleach t02.cbz'] == {'completed': False, 'page': 12, 'pages': 190}
+
+
+def test_progression_komga_injoignable(admin, db, komga):
+    configure(admin)
+    komga['status'] = 500
+    data = admin.get('/api/komga/progress?library_id=1').get_json()
+    assert data['progress'] == {} and data['error']

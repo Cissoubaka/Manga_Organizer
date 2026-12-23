@@ -5,7 +5,9 @@
  *   showDeepScanReport({libraryId, title, result})
  *
  * result: optional result of the scan that just ended (shown on top).
- * onSeries: optional function(seriesId) to open a series sheet.
+ * onSeries: optional function(seriesId) to open a series sheet (otherwise
+ *   the series name links to its library page).
+ * onReplace: optional function(file) to search a replacement on Prowlarr.
  */
 (function () {
     const esc = text => String(text ?? '').replace(/[&<>"']/g, c => (
@@ -36,7 +38,8 @@
         if (!result) return '';
         const parts = [
             [t('analysés'), result.measured], [t('déjà à jour'), result.already],
-            [t('illisibles'), result.unreadable], [t('non analysables'), result.skipped],
+            [t('illisibles'), result.unreadable], [t('avec des pages abîmées'), result.damaged],
+            [t('non analysables'), result.skipped],
             [t('absents du disque'), result.missing],
         ].filter(([, n]) => n);
         return `<p class="deep-scan-report-summary ${result.cancelled ? 'warn' : ''}">
@@ -50,15 +53,16 @@
         return `<div class="table-scroll"><table class="table">
             <thead><tr><th>${t('Format')}</th><th class="num">${t('Fichiers')}</th>
                 <th class="num">${t('Analysés')}</th><th class="num">${t('Illisibles')}</th>
+                <th class="num">${t('Pages abîmées')}</th>
                 <th class="num">${t('Non analysables')}</th><th class="num">${t('Pas encore analysés')}</th></tr></thead>
             <tbody>${formats.map(f => `<tr>
                 <td><span class="badge">${esc(f.format.toUpperCase())}</span></td>
-                ${cell(f.files)}${cell(f.measured)}${cell(f.unreadable, 'text-danger')}
+                ${cell(f.files)}${cell(f.measured)}${cell(f.unreadable, 'text-danger')}${cell(f.damaged, 'text-danger')}
                 ${cell(f.not_measurable, 'text-warning')}${cell(f.pending)}</tr>`).join('')}</tbody>
         </table></div>`;
     }
 
-    function filesHtml(files, total, limit, withError, onSeries) {
+    function filesHtml(files, total, limit, withError, onSeries, onReplace) {
         if (!total) return '';
         const more = total > files.length
             ? `<p class="text-faint">${t('{shown} premiers fichiers sur {total}', {shown: fmt(files.length), total: fmt(total)})}</p>` : '';
@@ -66,11 +70,16 @@
             <li>
                 <div class="deep-scan-file-name" title="${esc(f.filepath)}">${esc(f.filename)}</div>
                 <div class="deep-scan-file-meta">
-                    ${onSeries ? `<a href="#" data-series="${f.series_id}">${esc(f.series_title)}</a>` : esc(f.series_title)}
+                    ${onSeries ? `<a href="#" data-series="${f.series_id}">${esc(f.series_title)}</a>`
+                        : `<a href="/library/${f.library_id}?series=${f.series_id}">${esc(f.series_title)}</a>`}
                     · ${esc(f.library)}
                     <span class="mono">${esc(f.filepath)}</span>
                 </div>
                 ${withError && f.error ? `<div class="deep-scan-file-error">${esc(f.error)}</div>` : ''}
+                ${withError && (f.damaged_pages || []).length ? `<div class="deep-scan-file-error">${
+                    esc(t('Pages illisibles : {pages}', {pages: f.damaged_pages.join(', ')}))}</div>` : ''}
+                ${withError && onReplace && f.volume_number != null ? `<button type="button" class="btn btn-secondary btn-sm"
+                    data-replace="${files.indexOf(f)}">${t('Chercher un remplaçant')}</button>` : ''}
             </li>`).join('')}</ul>${more}`;
     }
 
@@ -80,7 +89,8 @@
             <summary>${title}</summary><p class="text-muted">${help}</p>${body}</details>`;
     }
 
-    window.showDeepScanReport = async function ({libraryId = null, title = '', result = null, onSeries = null} = {}) {
+    window.showDeepScanReport = async function ({libraryId = null, title = '', result = null,
+                                                 onSeries = null, onReplace = null} = {}) {
         const el = modal();
         const body = el.querySelector('.deep-scan-report-body');
         body.innerHTML = `<div class="loading"><div class="spinner"></div></div>`;
@@ -105,15 +115,27 @@
             ${formatsHtml(data.formats)}
             ${section(t('Fichiers illisibles ({count})', {count: fmt(totals.unreadable)}),
                 t("L'archive n'a pas pu être ouverte, ou ses images n'ont pas pu être lues. Le fichier est peut-être abîmé ou incomplet."),
-                filesHtml(data.unreadable, totals.unreadable, data.limit, true, onSeries), true)}
+                totals.unreadable ? `<div data-list="unreadable">${filesHtml(data.unreadable, totals.unreadable, data.limit, true, onSeries, onReplace)}</div>` : '', true)}
+            ${section(t('Pages abîmées ({count})', {count: fmt(totals.damaged)}),
+                t("Certaines des premières pages n'ont pas pu être lues (image abîmée, page d'erreur enregistrée comme image…) : la résolution a été mesurée sur les autres. Seules les pages regardées par le scan sont vérifiées."),
+                totals.damaged ? `<div data-list="damaged">${filesHtml(data.damaged, totals.damaged, data.limit, true, onSeries, onReplace)}</div>` : '', true)}
             ${section(t('Formats non analysables ({count})', {count: fmt(totals.not_measurable)}),
                 t("PDF et EPUB ne sont pas des archives d'images : leur résolution vient seulement du tag du nom."),
                 filesHtml(data.not_measurable, totals.not_measurable, data.limit, false, onSeries))}
             ${section(t('Pas encore analysés ({count})', {count: fmt(totals.pending)}),
                 t('Fichiers ajoutés depuis le dernier scan approfondi, ou scan arrêté avant eux.'),
                 filesHtml(data.pending, totals.pending, data.limit, false, onSeries))}
-            ${!totals.unreadable && !totals.not_measurable && !totals.pending
+            ${!totals.unreadable && !totals.damaged && !totals.not_measurable && !totals.pending
                 ? `<p class="deep-scan-report-ok">✅ ${t('Tous les fichiers ont été analysés.')}</p>` : ''}`;
+        if (onReplace) {
+            body.querySelectorAll('[data-list]').forEach(list => {
+                const files = data[list.dataset.list];
+                list.querySelectorAll('[data-replace]').forEach(button => button.addEventListener('click', () => {
+                    el.classList.remove('active');
+                    onReplace(files[Number(button.dataset.replace)]);
+                }));
+            });
+        }
         if (onSeries) {
             body.querySelectorAll('a[data-series]').forEach(a => a.addEventListener('click', e => {
                 e.preventDefault();

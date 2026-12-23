@@ -27,6 +27,8 @@ function prowlarrResultHtml(result) {
     const meta = [];
     meta.push(`<span class="result-category">${escapeHtml(result.indexer || 'Prowlarr')}</span>`);
     if (isFarResult(result)) meta.push(farResultBadge(result));
+    const quality = qualityBadges(result);
+    if (quality) meta.push(quality);
     if (result.tracker) {
         meta.push(result.info_url
             ? `<a href="${safeUrl(result.info_url)}" target="_blank" rel="noopener">${escapeHtml(result.tracker)}</a>`

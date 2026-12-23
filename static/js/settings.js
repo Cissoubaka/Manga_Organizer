@@ -317,6 +317,8 @@ function switchTab(tabName) {
         loadEbdzSettings();
     } else if (tabName === 'deepscan') {
         loadDeepScan();
+    } else if (tabName === 'comicinfo') {
+        loadComicInfo();
     } else if (tabName === 'badges') {
         initBadgeColorPickers();
     } else if (tabName === 'monitoring') {
@@ -717,6 +719,8 @@ async function loadMonitoringConfig() {
         if (settingsMonitorMissing) settingsMonitorMissing.checked = missingConfig.enabled !== false;
         if (settingsMissingSearch) settingsMissingSearch.checked = missingConfig.search_enabled !== false;
         if (settingsMissingAutoDownload) settingsMissingAutoDownload.checked = missingConfig.auto_download_enabled || false;
+        const settingsMissingUpgrade = document.getElementById('settingsMissingUpgrade');
+        if (settingsMissingUpgrade) settingsMissingUpgrade.checked = missingConfig.upgrade_enabled || false;
         
         // Load the frequencies for the missing volumes
         if (missingCheckInterval) missingCheckInterval.value = missingConfig.check_interval || 12;
@@ -816,6 +820,7 @@ async function saveMonitoringConfig() {
                 enabled: settingsMonitorMissing.checked,
                 search_enabled: settingsMissingSearch.checked,
                 auto_download_enabled: settingsMissingAutoDownload.checked,
+                upgrade_enabled: document.getElementById('settingsMissingUpgrade')?.checked || false,
                 search_sources: missingSources,
                 check_interval: missingInterval,
                 check_interval_unit: missingUnit
@@ -1185,7 +1190,7 @@ function showDeepScanState(state) {
 }
 
 function deepScanSummary(result) {
-    const message = t('{measured} fichier(s) analysé(s), {already} déjà à jour, {unreadable} illisible(s), {skipped} non analysable(s) (PDF, EPUB), {missing} absent(s) du disque', {missing: 0, ...result});
+    const message = t('{measured} fichier(s) analysé(s), {already} déjà à jour, {unreadable} illisible(s), {damaged} avec des pages abîmées, {skipped} non analysable(s) (PDF, EPUB), {missing} absent(s) du disque', {missing: 0, damaged: 0, ...result});
     return result.cancelled ? t('Analyse arrêtée.') + ' ' + message : t('Analyse terminée.') + ' ' + message;
 }
 
@@ -1226,5 +1231,119 @@ async function followDeepScan() {
         }
     } finally {
         deepScanPolling = false;
+    }
+}
+
+
+// ----------------------------------------------------------------- ComicInfo
+let comicInfoPolling = false;
+
+async function loadComicInfo() {
+    try {
+        const [config, stats] = await Promise.all([
+            fetch('/api/comicinfo/config').then(r => r.json()),
+            fetch('/api/deep-scan/stats').then(r => r.json()),
+        ]);
+        document.getElementById('comicInfoLanguage').value = config.language || '';
+        const select = document.getElementById('comicInfoLibrary');
+        const chosen = select.value;
+        select.innerHTML = `<option value="">${t('Toutes les bibliothèques')}</option>` +
+            stats.libraries.map(lib => `<option value="${lib.id}">${escapeHtml(lib.name)}</option>`).join('');
+        select.value = chosen;
+    } catch (error) {
+        showSettingsMessage('comicInfoMessage', t('Erreur lors du chargement de la configuration'), 'error');
+    }
+    followComicInfo();
+}
+
+async function saveComicInfoSettings() {
+    try {
+        const response = await fetch('/api/comicinfo/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ language: document.getElementById('comicInfoLanguage').value })
+        });
+        const data = await response.json();
+        if (data.success) {
+            document.getElementById('comicInfoLanguage').value = data.language;
+            showSettingsMessage('comicInfoMessage', t('Configuration enregistrée'), 'success');
+        } else {
+            showSettingsMessage('comicInfoMessage', t('Erreur:') + ' ' + data.error, 'error');
+        }
+    } catch (error) {
+        showSettingsMessage('comicInfoMessage', t('Erreur de connexion:') + ' ' + error.message, 'error');
+    }
+}
+
+async function startComicInfo() {
+    const select = document.getElementById('comicInfoLibrary');
+    const name = select.value ? select.options[select.selectedIndex].text : t('Toutes les bibliothèques');
+    if (!await showConfirm(t('Écrire un ComicInfo.xml dans chaque CBZ de « {name} » ? Les fichiers sont réécrits (les pages ne changent pas). Cela peut prendre du temps.', {name}),
+                           {okLabel: t('Écrire les métadonnées')})) {
+        return;
+    }
+    try {
+        const response = await fetch('/api/comicinfo/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ library_id: select.value ? Number(select.value) : null })
+        });
+        const data = await response.json();
+        if (!data.success) {
+            showSettingsMessage('comicInfoRunMessage', t('Erreur:') + ' ' + data.error, 'error');
+            return;
+        }
+        followComicInfo();
+    } catch (error) {
+        showSettingsMessage('comicInfoRunMessage', t('Erreur de connexion:') + ' ' + error.message, 'error');
+    }
+}
+
+async function cancelComicInfo() {
+    await fetch('/api/comicinfo/cancel', { method: 'POST' });
+    document.getElementById('comicInfoProgressText').textContent = t('Arrêt en cours…');
+}
+
+async function followComicInfo() {
+    if (comicInfoPolling) return;
+    comicInfoPolling = true;
+    try {
+        let wasRunning = false;
+        while (true) {
+            let state;
+            try {
+                const response = await fetch('/api/tasks/status');
+                if (!response.ok) break;
+                state = await response.json();
+            } catch (error) {
+                break;
+            }
+            const running = state.running && state.name === 'comicinfo';
+            document.getElementById('comicInfoStart').disabled = state.running;
+            document.getElementById('comicInfoCancel').style.display = running ? '' : 'none';
+            document.getElementById('comicInfoProgress').style.display = running ? '' : 'none';
+            if (running) {
+                wasRunning = true;
+                const percent = state.total ? Math.floor(100 * state.done / state.total) : 0;
+                document.getElementById('comicInfoBar').style.width = percent + '%';
+                document.getElementById('comicInfoProgressText').textContent = state.cancel_requested
+                    ? t('Arrêt en cours…')
+                    : t('{done} / {total} fichiers ({percent} %) — {file}',
+                        {done: state.done, total: state.total || '?', percent, file: state.message || ''});
+            } else {
+                if (wasRunning && state.name === 'comicinfo') {
+                    const r = state.result || {};
+                    const message = state.error ? t('Erreur:') + ' ' + state.error
+                        : (r.cancelled ? t('Écriture arrêtée.') + ' ' : '') +
+                          t('{written} fichier(s) mis à jour, {unchanged} déjà à jour, {skipped} ignoré(s) (CBR, CB7, PDF, EPUB ou absents), {failed} en erreur', r) +
+                          (r.errors || []).slice(0, 5).map(e => ` — ${e.file} : ${e.error}`).join('');
+                    showSettingsMessage('comicInfoRunMessage', message, state.error || r.failed ? 'error' : 'success');
+                }
+                break;
+            }
+            await new Promise(resolve => setTimeout(resolve, 2000));
+        }
+    } finally {
+        comicInfoPolling = false;
     }
 }

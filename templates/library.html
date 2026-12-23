@@ -13,6 +13,8 @@
 <button class="icon-btn" id="deep-scan-report-btn" onclick="openDeepScanReport()"
         title="{{ _('Résultats du scan approfondi') }}" aria-label="{{ _('Résultats du scan approfondi') }}">{{ icon('logs') }}</button>
 {% endif %}
+<button class="btn btn-secondary" id="duplicates-btn" onclick="openDuplicates()"
+        title="{{ _('Volumes présents en plusieurs fichiers') }}">{{ icon('library') }}<span>{{ _('Doublons') }}</span></button>
 <button class="btn" id="enrich-btn" onclick="enrichAllSeries()">{{ icon('sparkles') }}<span>{{ _('Enrichir') }}</span></button>
 {% endblock %}
 
@@ -48,6 +50,8 @@
     </div>
     <button type="button" class="chip" id="filter-btn" onclick="toggleMissingFilter()">{{ _('Volumes manquants') }}</button>
     <button type="button" class="chip" id="filter-unenriched-btn" onclick="toggleUnenrichedFilter()">{{ _('Non enrichies') }}</button>
+    <button type="button" class="chip" id="filter-upgrade-btn" onclick="toggleUpgradeFilter()" hidden
+            title="{{ _('Séries avec des volumes sous le seuil de qualité (page Import)') }}">{{ _('À améliorer') }}</button>
     <select id="genre-filter" class="filter-select" onchange="filterSeries()" aria-label="{{ _('Genre') }}" hidden>
         <option value="">{{ _('Tous les genres') }}</option>
     </select>
@@ -62,6 +66,12 @@
     </select>
     <select id="team-filter" class="filter-select" onchange="filterSeries()" aria-label="{{ _('Team') }}" hidden>
         <option value="">{{ _('Toutes les teams') }}</option>
+    </select>
+    <select id="reading-filter" class="filter-select" onchange="filterSeries()" aria-label="{{ _('Lecture (Komga)') }}" hidden>
+        <option value="">{{ _('Toute lecture') }}</option>
+        <option value="unread">{{ _('Non commencées') }}</option>
+        <option value="in_progress">{{ _('En cours de lecture') }}</option>
+        <option value="read">{{ _('Lues') }}</option>
     </select>
     <button type="button" class="icon-btn" onclick="loadLibraryData()" title="{{ _('Recharger les données') }}">{{ icon('refresh') }}</button>
     <span class="result-count" id="result-count"></span>
@@ -83,5 +93,6 @@
 <script>const libraryId = {{ library_id }};</script>
 <script src="{{ url_for('static', filename='js/mangabaka.js') }}"></script>
 <script src="{{ url_for('static', filename='js/deep-scan-report.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', filename='js/duplicates.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', filename='js/library.js') }}"></script>
 {% endblock %}

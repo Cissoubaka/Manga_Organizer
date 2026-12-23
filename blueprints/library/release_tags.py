@@ -31,7 +31,7 @@ MAX_SAMPLE_PAGES = 100
 LANGUAGE_WORDS = {
     'fr', 'vf', 'french', 'francais', 'français', 'en', 'eng', 'english', 'vo', 'vostfr',
     'jp', 'jap', 'japanese', 'es', 'esp', 'spanish', 'de', 'ger', 'german', 'it', 'ita',
-    'multi',
+    'multi', 'us', 'uk',
 }
 DESCRIPTIVE_WORDS = {
     'manga', 'manhwa', 'manhua', 'comics', 'comic', 'bd', 'webtoon', 'digital', 'numerique',
@@ -40,12 +40,18 @@ DESCRIPTIVE_WORDS = {
     'améliorés', 'ameliores', 'color', 'couleur', 'couleurs', 'integrale', 'intégrale',
     'complete', 'complet', 'fixed', 'repack', 'proper', 'v2', 'v3', 'ocr', 'retail', 'c2c',
     'px', 'u', 'n&b', 'nb', 'intégral', 'integral', 'jpn', 'webp', 'oneshot', 'one', 'shot',
-    'os', 'extra', 'artbook',
+    'os', 'extra', 'artbook', 'notag', 'raw',
 }
 
 # Resolution glued to a team name: "PapriKa-Digital-1920", "Digital-1598-PapriKa"
 GLUED_RESOLUTION_RE = re.compile(
     r'(?:digital|e-?book\s+officiel|officiel|scan\s*(?:sp|dp)?)[\s_-]*(\d{3,5})(?:px|u|\+)*',
+    re.IGNORECASE)
+
+# Scene naming: "Title.T05.FRENCH.CBZ.eBook-NEO.RIP-Club", the team after the
+# hyphen that follows a format word
+SCENE_TEAM_RE = re.compile(
+    r'(?:^|[.\s_])(ebook|cbz|cbr|web|webrip|digital|scan|scans|french|vf|fr)-([A-Za-z0-9][^\s\[\]()]*)$',
     re.IGNORECASE)
 
 BRACKET_RE = re.compile(r'\[([^\[\]]+)\]')
@@ -155,6 +161,13 @@ def parse_release(filename):
             and not _is_descriptive(trailing.group(1)):
         team = trailing.group(1).strip()
         tags.append(team)
+    if not team:
+        scene = SCENE_TEAM_RE.search(base)
+        if scene and not _is_descriptive(scene.group(2)):
+            team = scene.group(2)
+            tags.append(team)
+            if not kind and scene.group(1).lower() in DIGITAL_WORDS | {'web'}:
+                kind = 'digital'
     return {'tags': tags, 'resolution': resolution, 'team': team, 'type': kind}
 
 
@@ -231,37 +244,50 @@ def measure_resolution_detailed(filepath, file_format=None, pages=SAMPLE_PAGES):
 
     Width, as in the tags ([Digital-1920] = 1920 px wide pages): the height
     of a webtoon strip means nothing. The median of the first `pages`
-    images, so that a cover of another size does not count.
-    Returns (width, error): width None with the reason when the file cannot
-    be measured (PDF, EPUB, unreadable archive, no image).
+    readable images, so that a cover of another size does not count.
+    A page that cannot be read (damaged, an HTML error page saved as .jpg…)
+    is set aside and the next one is looked at, up to `pages` more.
+
+    Returns (width, error, damaged): width None with the reason when the
+    file cannot be measured (PDF, EPUB, unreadable archive, no readable
+    image); damaged lists the pages that could not be read.
     """
     file_format = (file_format or filepath.rsplit('.', 1)[-1]).lower()
     pages = max(1, min(int(pages or SAMPLE_PAGES), MAX_SAMPLE_PAGES))
-    widths = []
+    widths, damaged = [], []
+
+    def measure_pages(names, read):
+        for name in names[:pages * 2]:
+            if len(widths) >= pages:
+                break
+            try:
+                widths.append(_page_width(read(name)))
+            except Exception as e:
+                logger.info(f"Page illisible {name} dans {filepath} : {e}")
+                damaged.append(name)
+
     try:
         if file_format in ('cbz', 'zip'):
             with ZipFile(filepath) as archive:
-                for name in _image_names(archive.namelist())[:pages]:
-                    with archive.open(name) as member:
-                        widths.append(_page_width(member.read()))
+                measure_pages(_image_names(archive.namelist()), archive.read)
         elif file_format in ('cbr', 'rar'):
             import rarfile
             with rarfile.RarFile(filepath) as archive:
-                for name in _image_names(archive.namelist())[:pages]:
-                    widths.append(_page_width(archive.read(name)))
+                measure_pages(_image_names(archive.namelist()), archive.read)
         elif file_format in ('cb7', '7z'):
             from .scanner import list_7z
-            for name in _image_names(list_7z(filepath))[:pages]:
-                widths.append(_page_width(_read_7z(filepath, name)))
+            measure_pages(_image_names(list_7z(filepath)), lambda name: _read_7z(filepath, name))
         else:
-            return None, _('Format non analysable ({format})', format=file_format)
+            return None, _('Format non analysable ({format})', format=file_format), []
     except Exception as e:
         logger.info(f"Résolution illisible pour {filepath} : {e}")
-        return None, (str(e) or type(e).__name__)[:300]
-    widths = [h for h in widths if h]
+        return None, (str(e) or type(e).__name__)[:300], damaged
+    widths = [w for w in widths if w]
     if not widths:
-        return None, _("Aucune image dans l'archive")
-    return int(median(widths)), None
+        if damaged:
+            return None, _('Aucune image lisible parmi les premières pages'), damaged
+        return None, _("Aucune image dans l'archive"), []
+    return int(median(widths)), None, damaged
 
 
 def measure_resolution(filepath, file_format=None, pages=SAMPLE_PAGES):

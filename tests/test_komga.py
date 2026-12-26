@@ -47,6 +47,8 @@ def komga(app, monkeypatch):
         if path:
             found = [s for s in state['series'] if s['id'] == path.strip('/')]
             return FakeResponse(found[0] if found else {}, 200 if found else 404)
+        if state.get('search_misses') and params and 'search' in params:
+            return FakeResponse({'content': [], 'last': True})
         return FakeResponse({'content': state['series'], 'last': True})
 
     monkeypatch.setattr(client.requests, 'get', fake_get)
@@ -215,3 +217,14 @@ def test_progression_komga_injoignable(admin, db, komga):
     komga['status'] = 500
     data = admin.get('/api/komga/progress?library_id=1').get_json()
     assert data['progress'] == {} and data['error']
+
+
+def test_recherche_komga_sans_resultat(admin, db, komga):
+    # The Komga search finds nothing for "Gantz E" (titled "Gantz:E" there):
+    # the series is found in the full list by its folder
+    configure(admin)
+    series_id = add_series(db, 'Gantz E', '/mangas/En cours/Gantz E')
+    komga['series'] = [komga_series('G1', 'Gantz', '/books/Finis/Gantz'),
+                       komga_series('G2', 'Gantz:E', '/books/En cours/Gantz E')]
+    komga['search_misses'] = True
+    assert admin.get(f'/api/komga/series/{series_id}').get_json()['url'].endswith('/series/G2')

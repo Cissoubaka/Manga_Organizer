@@ -152,7 +152,9 @@ def find_series(config, title, path):
         found = pick_series((data or {}).get('content') or [], title, path)
         if found:
             return found
-    return None
+    # The Komga search misses some titles ("Gantz E", titled "Gantz:E" in
+    # Komga, finds nothing): last resort, the full list of series
+    return pick_series(all_series(config), title, path)
 
 
 def series_link(series_id, title, path):

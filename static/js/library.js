@@ -498,6 +498,53 @@ function comicInfoSummary(state) {
     return message;
 }
 
+// Deep scan of one series: every file is measured again
+async function deepScanSeries(seriesId) {
+    const button = document.getElementById(`deep-scan-series-btn-${seriesId}`);
+    try {
+        const response = await fetch('/api/deep-scan/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ series_id: seriesId })
+        });
+        const start = await response.json();
+        if (!start.success) {
+            await showAlert('❌ ' + t('Erreur:') + ' ' + (start.error || t('Erreur inconnue')));
+            return;
+        }
+        if (button) button.disabled = true;
+        const state = await MangaBakaAPI.waitForTask(st => {
+            if (button && st.total) button.textContent = t('Analyse {done}/{total}…', {done: st.done, total: st.total});
+        });
+        markTaskSeen(state);
+        if (state.error) {
+            await showAlert('❌ ' + t('Erreur:') + ' ' + state.error);
+            return;
+        }
+        const r = state.result || {};
+        const parts = [
+            t('{count} analysé(s)', {count: r.measured || 0}),
+            r.unreadable ? t('{count} illisible(s)', {count: r.unreadable}) : '',
+            r.damaged ? t('{count} avec des pages abîmées', {count: r.damaged}) : '',
+            r.skipped ? t('{count} non analysable(s) (PDF, EPUB…)', {count: r.skipped}) : '',
+            r.missing ? t('{count} absent(s) du disque', {count: r.missing}) : '',
+        ].filter(Boolean);
+        await showAlert(((r.unreadable || r.damaged) ? '⚠️ ' : '✅ ') + t('Scan approfondi terminé : {details}', {details: parts.join(', ')}));
+        // The sheet shows the new widths and damaged pages
+        if (document.getElementById(`series-actions-${seriesId}`)) viewSeries(seriesId);
+        if (typeof loadLibraryData === 'function' && document.getElementById('series-grid')) {
+            loadLibraryData({ quiet: true });
+        }
+    } catch (error) {
+        await showAlert('❌ ' + t('Erreur de connexion:') + ' ' + error.message);
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.textContent = t('Scan approfondi');
+        }
+    }
+}
+
 // Deep scan of this library; a second click while it runs offers to stop it
 async function deepScanLibrary() {
     const state = await fetch('/api/tasks/status').then(r => r.json()).catch(() => ({}));
@@ -926,6 +973,8 @@ async function viewSeries(seriesId) {
             <button class="btn btn-secondary btn-sm" id="oneshot-btn-${seriesId}" onclick="toggleOneshot(${seriesId})">
                 ${data.is_oneshot ? t('Ce n\'est pas un one-shot') : t('Marquer comme one-shot')}
             </button>
+            ${window.IS_ADMIN ? `<button class="btn btn-secondary btn-sm" id="deep-scan-series-btn-${seriesId}" onclick="deepScanSeries(${seriesId})"
+                title="${t('Mesure de nouveau la largeur des pages de chaque fichier de la série et liste les pages abîmées')}">${t('Scan approfondi')}</button>` : ''}
             ${window.IS_ADMIN ? `<button class="btn btn-secondary btn-sm" id="comicinfo-btn-${seriesId}" onclick="writeSeriesComicInfo(${seriesId})"
                 title="${t('Écrit un ComicInfo.xml (titre, numéro, auteurs, genres…) dans chaque CBZ, lu par Komga et Kavita')}">${t('Écrire les métadonnées')}</button>` : ''}
             <button class="btn btn-danger-ghost btn-sm" onclick="toggleSeriesDelete(${seriesId})">${t('Supprimer la série')}</button>`;

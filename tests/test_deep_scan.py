@@ -162,3 +162,54 @@ def test_pages_abimees(admin, library, db):
     series_id = db.execute('SELECT id FROM series WHERE library_id = ?', (lib_id,)).fetchone()[0]
     volume = admin.get(f'/api/series/{series_id}').get_json()['volumes'][0]
     assert (volume['page_width'], volume['damaged_pages'], volume['unreadable']) == (1200, ['02.jpg'], False)
+
+
+def test_illisible_avant_040_remesure(admin, library, db):
+    """A file marked unreadable by an older version (no list of damaged
+    pages) is measured again on its readable pages"""
+    lib_id, lib_path = library
+    path = f'{lib_path}/Oldbad/Oldbad T01.cbz'
+    make_damaged_cbz(path)
+    admin.post(f'/api/scan/{lib_id}')
+    admin.wait_task()
+    admin.post('/api/deep-scan/start', {'library_id': lib_id})
+    admin.wait_task()
+    # As written before 0.4.0: an error, no width, no list
+    db.execute("UPDATE file_measurements SET page_width = NULL, error = 'cannot identify image file', "
+               "damaged_pages = NULL WHERE filepath = ?", (path,))
+    db.commit()
+
+    admin.post('/api/deep-scan/start', {'library_id': lib_id})
+    result = admin.wait_task()['result']
+    assert (result['measured'], result['damaged'], result['unreadable']) == (1, 1, 0)
+    row = db.execute('SELECT page_width, error, damaged_pages FROM file_measurements WHERE filepath = ?',
+                     (path,)).fetchone()
+    assert row == (1200, None, '["02.jpg"]')
+
+    # Measured again only once
+    admin.post('/api/deep-scan/start', {'library_id': lib_id})
+    assert admin.wait_task()['result']['already'] == 1
+
+
+def test_scan_approfondi_d_une_serie(admin, reader, library, db):
+    lib_id, lib_path = library
+    make_cbz(f'{lib_path}/Onlyme/Onlyme T01.cbz', 6, width=1500)
+    make_cbz(f'{lib_path}/Onlyme/Onlyme T02.cbz', 6, width=1500)
+    make_cbz(f'{lib_path}/Notme/Notme T01.cbz', 6, width=1500)
+    admin.post(f'/api/scan/{lib_id}')
+    admin.wait_task()
+    series_id = db.execute("SELECT id FROM series WHERE title = 'Onlyme'").fetchone()[0]
+
+    assert reader.post('/api/deep-scan/start', {'series_id': series_id}).status_code == 403
+    assert admin.post('/api/deep-scan/start', {'series_id': 999999}).status_code == 404
+
+    assert admin.post('/api/deep-scan/start', {'series_id': series_id}).status_code == 202
+    state = admin.wait_task()
+    assert state['context']['series_id'] == series_id and state['context']['library_id'] is None
+    assert (state['result']['total'], state['result']['measured']) == (2, 2)
+    measured = {row[0] for row in db.execute('SELECT filepath FROM file_measurements')}
+    assert f'{lib_path}/Notme/Notme T01.cbz' not in measured
+
+    # The files of the series are measured again, even unchanged
+    admin.post('/api/deep-scan/start', {'series_id': series_id})
+    assert admin.wait_task()['result']['measured'] == 2

@@ -1459,5 +1459,13 @@
  "Volume introuvable dans cette bibliothèque": "Volume not found in this library",
  "{width} px, moins de {min} px": "{width} px, less than {min} px",
  "team {team} hors des teams préférées": "team {team} not among the preferred teams",
- "team inconnue": "unknown team"
+ "team inconnue": "unknown team",
+ "{count} analysé(s)": "{count} measured",
+ "{count} illisible(s)": "{count} unreadable",
+ "{count} avec des pages abîmées": "{count} with damaged pages",
+ "{count} non analysable(s) (PDF, EPUB…)": "{count} not measurable (PDF, EPUB…)",
+ "{count} absent(s) du disque": "{count} missing from the disk",
+ "Scan approfondi terminé : {details}": "Deep scan done: {details}",
+ "Mesure de nouveau la largeur des pages de chaque fichier de la série et liste les pages abîmées": "Measures again the page width of every file of the series and lists the damaged pages",
+ "Scan approfondi de « {title} »": "Deep scan of “{title}”"
 }

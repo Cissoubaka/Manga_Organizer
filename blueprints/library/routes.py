@@ -1569,11 +1569,27 @@ def deep_scan_report():
 @login_required
 @admin_required
 def deep_scan_start():
-    """Starts the deep scan of one library (library_id) or of all of them"""
+    """Starts the deep scan of one series (series_id), one library
+    (library_id) or all of them. A series is measured again entirely."""
     data = request.get_json(silent=True) or {}
     library_id = data.get('library_id') or None
+    series_id = data.get('series_id') or None
+    force = bool(data.get('force'))
     label = _('Scan approfondi de toutes les bibliothèques')
-    if library_id is not None:
+    if series_id is not None:
+        try:
+            series_id = int(series_id)
+        except (TypeError, ValueError):
+            return jsonify({'success': False, 'error': _('Série introuvable')}), 404
+        conn = get_db_connection()
+        row = conn.execute('SELECT title FROM series WHERE id = ?', (series_id,)).fetchone()
+        conn.close()
+        if not row:
+            return jsonify({'success': False, 'error': _('Série introuvable')}), 404
+        label = _('Scan approfondi de « {title} »', title=row[0])
+        library_id = None
+        force = bool(data.get('force', True))
+    elif library_id is not None:
         try:
             library_id = int(library_id)
         except (TypeError, ValueError):
@@ -1587,9 +1603,9 @@ def deep_scan_start():
     pages = load_library_import_config().get('measure_pages') or 5
     try:
         tasks.run_in_background('deep_scan', label, deep_scan.run_deep_scan,
-                                current_app.config['DATABASE'], library_id, pages,
-                                bool(data.get('force')),
-                                task_context={'library_id': library_id, 'deep_scan': True})
+                                current_app.config['DATABASE'], library_id, pages, force, series_id,
+                                task_context={'library_id': library_id, 'series_id': series_id,
+                                              'deep_scan': True})
     except tasks.TaskBusy as e:
         return busy_response(e)
     log_audit('USER', f'Scan approfondi lancé ({label})')

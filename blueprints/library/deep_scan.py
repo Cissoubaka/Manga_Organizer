@@ -68,7 +68,9 @@ def store_width(cursor, filepath, width, pages, error=None, damaged=None):
             measured_at = excluded.measured_at, error = excluded.error,
             damaged_pages = excluded.damaged_pages
     ''', (filepath, state[0], state[1], width, pages, None if width else error,
-          json.dumps(damaged) if damaged else None))
+          # An unreadable file always gets its list (possibly empty): NULL with
+          # an error means measured before the damaged pages were listed
+          json.dumps(damaged or []) if damaged or (error and not width) else None))
 
 
 def page_width(cursor, filepath, pages=SAMPLE_PAGES):
@@ -85,19 +87,25 @@ def _is_done(cursor, filepath, pages):
     state = _file_state(filepath)
     if not state:
         return False
-    cursor.execute('SELECT file_size, mtime, sample_pages FROM file_measurements WHERE filepath = ?',
-                   (filepath,))
+    cursor.execute('SELECT file_size, mtime, sample_pages, error, damaged_pages FROM file_measurements '
+                   'WHERE filepath = ?', (filepath,))
     row = cursor.fetchone()
+    if row and row[3] and row[4] is None:
+        # Unreadable before 0.4.0: the readable pages were not tried
+        return False
     return bool(row) and row[0] == state[0] and row[1] == state[1] and row[2] == pages
 
 
-def run_deep_scan(db_path, library_id=None, pages=SAMPLE_PAGES, force=False):
-    """Measures the files of one library (or of all). Runs as a background task."""
+def run_deep_scan(db_path, library_id=None, pages=SAMPLE_PAGES, force=False, series_id=None):
+    """Measures the files of one series, one library or all of them.
+    Runs as a background task."""
     conn = database.connect(db_path, timeout=120.0)
     try:
         cursor = conn.cursor()
         where, params = '', ()
-        if library_id:
+        if series_id:
+            where, params = 'WHERE s.id = ?', (series_id,)
+        elif library_id:
             where, params = 'WHERE s.library_id = ?', (library_id,)
         cursor.execute(f'''
             SELECT v.filepath, v.format FROM volumes v JOIN series s ON v.series_id = s.id

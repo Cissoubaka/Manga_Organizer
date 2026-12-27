@@ -228,6 +228,7 @@
 }
 .series-card-meta { font-size: 0.78rem; color: var(--text-faint); margin-top: -4px; }
 .series-card-meta .warn { color: var(--warning); }
+.series-card-author { font-size: 0.78rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .series-card-release { font-size: 0.72rem; color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ==========================================================================
@@ -327,6 +328,9 @@
     font-size: 0.8rem;
     font-weight: 600;
 }
+.tag-badge a { color: inherit; text-decoration: none; }
+.tag-badge a:hover { text-decoration: underline; }
+.field-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
 .tag-badge button {
     width: 18px;
     height: 18px;

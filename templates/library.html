@@ -14,7 +14,7 @@
         title="{{ _('Résultats du scan approfondi') }}" aria-label="{{ _('Résultats du scan approfondi') }}">{{ icon('logs') }}</button>
 {% endif %}
 <button class="btn btn-secondary" id="duplicates-btn" onclick="openDuplicates()"
-        title="{{ _('Volumes présents en plusieurs fichiers') }}">{{ icon('library') }}<span>{{ _('Doublons') }}</span></button>
+        title="{{ _('Volumes présents en plusieurs fichiers et séries présentes sous plusieurs titres') }}">{{ icon('library') }}<span>{{ _('Doublons') }}</span></button>
 <button class="btn" id="enrich-btn" onclick="enrichAllSeries()">{{ icon('sparkles') }}<span>{{ _('Enrichir') }}</span></button>
 {% endblock %}
 
@@ -41,7 +41,7 @@
 <div class="library-toolbar">
     <div class="search-field">
         {{ icon('search') }}
-        <input type="search" class="search-box" id="search" placeholder="{{ _('Filtrer les séries…') }}" oninput="filterSeries()" autocomplete="off">
+        <input type="search" class="search-box" id="search" placeholder="{{ _('Filtrer par titre ou auteur…') }}" oninput="filterSeries()" autocomplete="off">
     </div>
     <div class="segmented" id="status-filter" role="group" aria-label="{{ _('Statut') }}">
         <button type="button" data-status="all" class="active" onclick="setStatusFilter('all')">{{ _('Toutes') }}</button>

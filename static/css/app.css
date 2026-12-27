@@ -331,6 +331,10 @@ small, .text-muted { color: var(--text-muted); }
     color: var(--text-faint);
 }
 .meta-item dd { font-size: 0.92rem; color: var(--text); }
+.field-link { color: inherit; text-decoration: underline dotted var(--text-faint); text-underline-offset: 3px; }
+.field-link:hover { color: var(--accent-text); text-decoration-style: solid; }
+a.badge { text-decoration: none; }
+a.badge:hover { filter: brightness(1.25); }
 .meta-item.wide { grid-column: span 2; }
 
 
@@ -1044,11 +1048,24 @@ a.copy-button, a.add-button { display: inline-flex; align-items: center; text-de
 /* Duplicates window */
 .duplicates-window { max-width: 1040px; }
 .dup-intro { margin: 4px 0 14px; }
+.dup-tabs { margin-bottom: 14px; }
 .dup-group { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; }
 .dup-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 8px; }
 .dup-series { font-weight: 600; color: var(--text); }
 .dup-table td { vertical-align: top; }
 .dup-table td:first-child { width: 28px; }
+.dup-group .table-scroll { overflow-x: auto; }
+.dup-series-table { table-layout: fixed; min-width: 760px; }
+.dup-series-table td:first-child { width: 32%; }
+.dup-series-table.dup-editable td:first-child { width: 110px; }
+.dup-series-table.dup-editable td:nth-child(2) { width: 30%; }
+.dup-pick label { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.dup-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.dup-plan h3 { margin: 14px 0 8px; font-size: 1rem; }
+.dup-plan details { margin-bottom: 8px; }
+.dup-plan summary, .dup-hidden summary { cursor: pointer; }
+.dup-plan ul { margin: 6px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
+.dup-hidden .dup-list { margin-top: 12px; }
 .dup-file { max-width: 460px; overflow-wrap: anywhere; }
 .dup-reason { font-size: 0.78rem; margin-top: 2px; }
 .dup-keep td { background: var(--success-soft, transparent); }

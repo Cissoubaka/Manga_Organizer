@@ -414,6 +414,7 @@ class LibraryScanner:
                 cursor.execute('''
                     SELECT id, is_oneshot FROM series
                     WHERE library_id = ? AND title = ?
+                    ORDER BY id
                 ''', (library_id, series_title))
 
                 result = cursor.fetchone()
@@ -501,18 +502,18 @@ class LibraryScanner:
             SELECT id, title FROM series WHERE library_id = ?
         ''', (library_id,))
         
-        series_in_db = {row[1]: row[0] for row in cursor.fetchall()}  # {title: id}
-        series_on_disk = set(series_data.keys())  # Titles of the series found on disk
-        
-        # Find the series in the database that no longer exist on disk
-        orphaned_series = set(series_in_db.keys()) - series_on_disk
-        
-        # Delete the orphan series (volumes are deleted in cascade)
-        for orphaned_title in orphaned_series:
-            series_id = series_in_db[orphaned_title]
+        # Delete the series no longer on disk, and the extra records of a
+        # series recorded several times: only the first one is updated above
+        # (volumes are deleted in cascade)
+        kept = set()
+        for series_id, orphaned_title in sorted(cursor.fetchall()):
+            if orphaned_title in series_data and orphaned_title not in kept:
+                kept.add(orphaned_title)
+                continue
             try:
                 cursor.execute('DELETE FROM series WHERE id = ?', (series_id,))
-                logger.info(f"Série supprimée (répertoire absent): {orphaned_title}")
+                reason = 'fiche en double' if orphaned_title in kept else 'répertoire absent'
+                logger.info(f"Série supprimée ({reason}): {orphaned_title}")
             except Exception as e:
                 logger.exception(f"Erreur lors de la suppression de '{orphaned_title}': {e}")
         # ====================================================================

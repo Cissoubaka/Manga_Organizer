@@ -210,8 +210,31 @@ async function loadAllSeries() {
     return allSeriesCache;
 }
 
+// Series with the same author, genre, tag... as a sheet (/?field=...&value=...)
+async function showSeriesOfField() {
+    const params = new URLSearchParams(window.location.search);
+    const field = params.get('field'), value = params.get('value');
+    if (!value || !Object.hasOwn(SERIES_FIELDS, field)) return;
+    const container = document.getElementById('search-results-container');
+    const seq = ++globalSearchSeq;
+    container.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+    const results = (await loadAllSeries()).filter(s => SERIES_FIELDS[field].test(s, value));
+    if (seq !== globalSearchSeq) return;  // a search was typed meanwhile
+    container.innerHTML = `<div class="field-filter"><span class="badge badge-accent">${escapeHtml(SERIES_FIELDS[field].label())} :
+            ${escapeHtml(seriesFieldText(field, value))}</span>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="clearSeriesField()">${t('Effacer')}</button></div>`
+        + (results.length ? searchResultsHtml(results, Infinity) : '<div class="text-muted">' + t('Aucune série trouvée') + '</div>');
+}
+
+function clearSeriesField() {
+    globalSearchSeq++;
+    history.replaceState(null, '', '/');
+    document.getElementById('search-results-container').innerHTML = '';
+}
+
 async function runGlobalSearch() {
-    const query = document.getElementById('global-search').value.trim().toLowerCase();
+    if (window.location.search) history.replaceState(null, '', '/');  // the search replaces the field
+    const query = document.getElementById('global-search').value.trim();
     const resultsContainer = document.getElementById('search-results-container');
     const seq = ++globalSearchSeq;
 
@@ -221,7 +244,7 @@ async function runGlobalSearch() {
     }
 
     try {
-        const results = (await loadAllSeries()).filter(s => s.title.toLowerCase().includes(query));
+        const results = (await loadAllSeries()).filter(s => seriesSearchMatch(s, query));
         if (seq !== globalSearchSeq) return;  // a more recent keystroke took over
 
         if (results.length === 0) {
@@ -229,34 +252,40 @@ async function runGlobalSearch() {
             return;
         }
 
-        const grouped = {};
-        results.forEach(series => {
-            (grouped[series.library_name] = grouped[series.library_name] || []).push(series);
-        });
-
-        let html = `<h3>${results.length > 1 ? t('{count} séries trouvées', {count: results.length}) : t('{count} série trouvée', {count: results.length})}</h3>`;
-        for (const [libraryName, seriesList] of Object.entries(grouped)) {
-            html += `<h4>${escapeHtml(libraryName)}</h4><div class="search-hit-list">`;
-            seriesList.slice(0, 60).forEach(series => {
-                const cover = /^covers\/[^/]+$/.test(series.mangabaka_cover_path || '')
-                    ? `<img src="/${escapeHtml(series.mangabaka_cover_path)}" alt="" loading="lazy">`
-                    : '<span class="thumb-empty"></span>';
-                html += `
-                    <button type="button" class="search-hit" onclick="viewSeries(${series.id})">
-                        ${cover}
-                        <span>
-                            <div class="search-hit-title">${escapeHtml(series.title)}</div>
-                            <div class="search-hit-meta">${series.total_volumes > 1 ? t('{count} volumes', {count: series.total_volumes}) : t('{count} volume', {count: series.total_volumes})}</div>
-                        </span>
-                    </button>`;
-            });
-            html += '</div>';
-        }
-        resultsContainer.innerHTML = html;
+        resultsContainer.innerHTML = searchResultsHtml(results, 60);
     } catch (error) {
         console.error('Erreur recherche:', error);
         resultsContainer.innerHTML = '<div class="error-message">' + t('Erreur lors de la recherche') + '</div>';
     }
+}
+
+// Series grouped by library, at most limit per library
+function searchResultsHtml(results, limit) {
+    const grouped = {};
+    results.forEach(series => {
+        (grouped[series.library_name] = grouped[series.library_name] || []).push(series);
+    });
+
+    let html = `<h3>${results.length > 1 ? t('{count} séries trouvées', {count: results.length}) : t('{count} série trouvée', {count: results.length})}</h3>`;
+    for (const [libraryName, seriesList] of Object.entries(grouped)) {
+        html += `<h4>${escapeHtml(libraryName)}</h4><div class="search-hit-list">`;
+        seriesList.slice(0, limit).forEach(series => {
+            const cover = /^covers\/[^/]+$/.test(series.mangabaka_cover_path || '')
+                ? `<img src="/${escapeHtml(series.mangabaka_cover_path)}" alt="" loading="lazy">`
+                : '<span class="thumb-empty"></span>';
+            html += `
+                <button type="button" class="search-hit" onclick="viewSeries(${series.id})">
+                    ${cover}
+                    <span>
+                        <div class="search-hit-title">${escapeHtml(series.title)}</div>
+                        ${series.authors ? `<div class="search-hit-meta">${escapeHtml(series.authors)}</div>` : ''}
+                        <div class="search-hit-meta">${series.total_volumes > 1 ? t('{count} volumes', {count: series.total_volumes}) : t('{count} volume', {count: series.total_volumes})}</div>
+                    </span>
+                </button>`;
+        });
+        html += '</div>';
+    }
+    return html;
 }
 
 function escapeHtml(text) {
@@ -284,4 +313,4 @@ window.onclick = function(event) {
     }
 }
 
-window.addEventListener('load', loadLibraries);
+window.addEventListener('load', () => loadLibraries().then(showSeriesOfField));

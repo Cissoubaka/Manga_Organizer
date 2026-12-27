@@ -5,15 +5,18 @@
   better copies of them on Prowlarr.
 - Duplicates: several files for the same volume of a series, with the copy
   to keep chosen by the import rule (team and resolution, never the size).
+- Duplicate series: the same work in several folders under different names
+  (French title, Japanese title, dots instead of spaces...).
 """
 import logging
 import os
 import re
 import shutil
 import unicodedata
+from itertools import combinations
 
 from i18n import _
-from .release_tags import compare_releases, parse_release, team_rank
+from .release_tags import compare_releases, parse_release, summarize_series, team_rank
 
 logger = logging.getLogger(__name__)
 
@@ -186,6 +189,101 @@ def find_duplicates(cursor, library_id, teams):
                 group['decided'] = group['decided'] or better
         result.append(group)
     return result
+
+
+def _title_key(title):
+    """Comparable form of a series title: without case, accents, punctuation,
+    leading article, text in brackets or edition mention"""
+    from blueprints.mangabaka.client import MIN_VARIANT_LENGTH, _simplify, title_variants
+    variants = title_variants(title or '')
+    key = _simplify(variants[-1]) if variants else ''
+    # Too short to be compared that way ("And (&)"): the title as it is
+    return key if len(key) >= MIN_VARIANT_LENGTH else ' '.join((title or '').casefold().split())
+
+
+def _volume_ranges(numbers):
+    """[1, 2, 3, 5] -> "1-3, 5\""""
+    ranges = []
+    for number in sorted(numbers):
+        if ranges and number == ranges[-1][1] + 1:
+            ranges[-1][1] = number
+        else:
+            ranges.append([number, number])
+    return ', '.join(str(a) if a == b else f'{a}-{b}' for a, b in ranges)
+
+
+def find_duplicate_series(cursor, library_id):
+    """Series of the library that are the same work as another series, of this
+    library or of another one.
+
+    Two series are the same work when they were matched with the same
+    MangaBaka series, whatever their folder names. A series without a
+    MangaBaka match is compared by its title. Two series matched with
+    different MangaBaka series are never grouped, even with the same title.
+
+    A group is 'ignored' when the user said that its series are not
+    duplicates; a series added to the group later brings it back.
+
+    Returns {'groups': [{'ignored', 'same_mangabaka', 'mangabaka_url', 'common_volumes',
+    'series': [{id, title, library_id, library_name, matched, files, volumes,
+    size, release}]}], 'unmatched': series of the library without a match}.
+    """
+    cursor.execute('''
+        SELECT s.id, s.title, s.path, s.library_id, l.name, s.mangabaka_id, s.mangabaka_url
+        FROM series s JOIN libraries l ON l.id = s.library_id
+        ORDER BY s.id
+    ''')
+    rows, seen, unmatched = [], set(), 0
+    for row in cursor.fetchall():
+        # Two records of one folder are not two copies of the work
+        folder = (row[3], row[2], row[1])
+        if folder in seen:
+            continue
+        seen.add(folder)
+        rows.append(row)
+        unmatched += row[3] == library_id and not row[5]
+
+    groups, by_title = {}, {}
+    for row in rows:
+        if row[5]:
+            groups.setdefault(('id', row[5]), []).append(row)
+            by_title.setdefault(_title_key(row[1]), ('id', row[5]))
+    for row in rows:
+        if not row[5]:
+            title_key = _title_key(row[1])
+            groups.setdefault(by_title.get(title_key, ('title', title_key)), []).append(row)
+    groups = [g for g in groups.values() if len(g) > 1 and any(row[3] == library_id for row in g)]
+
+    not_duplicates = set(cursor.execute('SELECT series_a, series_b FROM series_not_duplicates').fetchall())
+
+    result = []
+    for group in groups:
+        items, counts = [], {}
+        for series_id, title, _path, lib_id, lib_name, mangabaka_id, _url in group:
+            files = cursor.execute('''
+                SELECT v.filename, m.page_width, v.volume_number, v.part_number, v.file_size
+                FROM volumes v LEFT JOIN file_measurements m ON m.filepath = v.filepath
+                WHERE v.series_id = ?''', (series_id,)).fetchall()
+            for volume in {(f[3], f[2]) for f in files if f[2] is not None}:
+                counts[volume] = counts.get(volume, 0) + 1
+            items.append({
+                'id': series_id, 'title': title, 'library_id': lib_id, 'library_name': lib_name,
+                'matched': bool(mangabaka_id), 'files': len(files),
+                'volumes': _volume_ranges({f[2] for f in files if f[2] is not None}),
+                'size': sum(f[4] or 0 for f in files),
+                'release': summarize_series([(f[0], f[1]) for f in files]),
+            })
+        items.sort(key=lambda item: (-item['files'], item['title'].casefold()))
+        result.append({
+            'ignored': all(pair in not_duplicates
+                           for pair in combinations(sorted(row[0] for row in group), 2)),
+            'same_mangabaka': all(item['matched'] for item in items),
+            'mangabaka_url': next((row[6] for row in group if row[6]), None),
+            'common_volumes': sum(1 for n in counts.values() if n > 1),
+            'series': items,
+        })
+    result.sort(key=lambda g: g['series'][0]['title'].casefold())
+    return {'groups': result, 'unmatched': unmatched}
 
 
 def remove_duplicates(db_path, keep_ids, old_files_dir):

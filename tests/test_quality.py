@@ -181,3 +181,61 @@ def test_chapitres_pas_des_doublons(admin, library, db, cutoff_settings):
                                          'WHERE s.library_id = ?', (lib_id,))]
     assert numbers == [1, 1]  # same volume number for both chapters
     assert admin.get(f'/api/library/{lib_id}/duplicates').get_json()['groups'] == []
+
+
+def test_series_en_double(admin, reader, library, db):
+    lib_id, lib_path = library
+    for name, volumes in {'Trefle': (1, 2), 'Clover.Edition.X': (2, 3), 'Capetan': (1,), 'Capétan (Soda)': (1,),
+                          'Homonyme': (1,), 'Homonyme (Autre)': (1,), 'Unique': (1,)}.items():
+        for volume in volumes:
+            make_cbz(f'{lib_path}/{name}/{name} T{volume:02}.cbz', 2)
+    scan(admin, lib_id, deep=False)
+    # Same MangaBaka series / one of the two matched / same title but different works
+    for name, mangabaka_id in {'Trefle': 990001, 'Clover.Edition.X': 990001, 'Capetan': 990002,
+                               'Homonyme': 990003, 'Homonyme (Autre)': 990004}.items():
+        db.execute('UPDATE series SET mangabaka_id = ? WHERE library_id = ? AND title = ?',
+                   (mangabaka_id, lib_id, name))
+    # Second record of the same folder: not a duplicate
+    db.execute('INSERT INTO series (library_id, title, path, mangabaka_id) '
+               "SELECT library_id, title, path, 990005 FROM series WHERE library_id = ? AND title = 'Unique'", (lib_id,))
+    db.commit()
+
+    data = reader.get(f'/api/library/{lib_id}/duplicate-series').get_json()
+    assert [{s['title'] for s in g['series']} for g in data['groups']] == [
+        {'Capetan', 'Capétan (Soda)'}, {'Trefle', 'Clover.Edition.X'}]
+    by_title, by_id = data['groups']
+    assert by_id['same_mangabaka'] and not by_title['same_mangabaka']
+    assert by_id['common_volumes'] == 1
+    assert {s['title']: s['volumes'] for s in by_id['series']} == {'Trefle': '1-2', 'Clover.Edition.X': '2-3'}
+    assert data['unmatched'] == 2  # Capétan (Soda), Unique
+    assert 'path' not in by_id['series'][0]
+    assert reader.get('/api/library/999999/duplicate-series').status_code == 404
+
+
+def test_series_en_double_autre_bibliotheque(admin, library, db, tmp_path):
+    lib_id, lib_path = library
+    other_path = tmp_path / 'other'
+    other_path.mkdir()
+    other_id = admin.post('/api/libraries', {'name': f'Autre {tmp_path.name}', 'path': str(other_path)}).get_json()['id']
+    make_cbz(f'{lib_path}/Leviatan/Leviatan T01.cbz', 2)
+    make_cbz(f'{other_path}/Léviatan/Léviatan T02.cbz', 2)
+    scan(admin, lib_id, deep=False)
+    scan(admin, other_id, deep=False)
+    for library_id in (lib_id, other_id):
+        groups = admin.get(f'/api/library/{library_id}/duplicate-series').get_json()['groups']
+        assert len(groups) == 1 and groups[0]['common_volumes'] == 0
+        assert {s['library_id'] for s in groups[0]['series']} == {lib_id, other_id}
+
+
+def test_scan_retire_les_fiches_en_double(admin, library, db):
+    """Several records with one title: the scan used to remove only one"""
+    lib_id, lib_path = library
+    make_cbz(f'{lib_path}/Present/Present T01.cbz', 2)
+    scan(admin, lib_id, deep=False)
+    first = db.execute('SELECT id FROM series WHERE library_id = ?', (lib_id,)).fetchone()[0]
+    for title in ('Present', 'Present', 'Absent', 'Absent', 'Absent'):
+        db.execute('INSERT INTO series (library_id, title, path) VALUES (?, ?, ?)',
+                   (lib_id, title, f'{lib_path}/{title}'))
+    db.commit()
+    scan(admin, lib_id, deep=False)
+    assert db.execute('SELECT id, title FROM series WHERE library_id = ?', (lib_id,)).fetchall() == [(first, 'Present')]

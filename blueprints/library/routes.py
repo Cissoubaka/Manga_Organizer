@@ -11,6 +11,7 @@ from . import importer
 from . import deep_scan
 from . import comicinfo
 from . import quality
+from . import series_merge
 from .release_tags import clean_team_list, parse_release, summarize_series
 from paths import atomic_write_json
 from security_utils import is_within, is_safe_component
@@ -20,6 +21,8 @@ import json
 import os
 import re
 import shutil
+from collections import Counter
+from itertools import combinations
 
 import tasks
 from blueprints.mangabaka.client import NOT_FOUND_RETRY_DAYS
@@ -384,6 +387,17 @@ def _json_list(value):
     return result if isinstance(result, list) else []
 
 
+def _series_authors(mangabaka_authors, file_authors):
+    """{'authors': shown, 'author_aliases': only searched}. MangaBaka is the
+    reference; the names read in the file names ("Itô-Dazai") are often spelled
+    another way, or are not names at all ("Les", "Perfect Edition")."""
+    names = [a for a in file_authors if len(a) > 1 and not re.search(
+        r'^(?:les?|la|the)$|\d|\b(?:[ée]dition|int[ée]grale|digital|scans?|tome|vol)\b', a, re.IGNORECASE)]
+    if mangabaka_authors:
+        return {'authors': mangabaka_authors, 'author_aliases': names}
+    return {'authors': names[0] if names else '', 'author_aliases': names[1:]}
+
+
 @library_bp.route('/api/library/<int:library_id>/series')
 @login_required
 def get_library_series(library_id):
@@ -396,7 +410,9 @@ def get_library_series(library_id):
             SELECT id, title, path, total_volumes, missing_volumes, has_parts, last_scanned,
                    mangabaka_status, mangabaka_total_volumes, mangabaka_url, mangabaka_cover_path,
                    mangabaka_not_found_at >= datetime('now', ?),
-                   mangabaka_genres, mangabaka_demographic, mangabaka_type
+                   mangabaka_genres, mangabaka_demographic, mangabaka_type, mangabaka_mangaka,
+                   mangabaka_themes, mangabaka_editor, mangabaka_year_start, mangabaka_has_anime,
+                   mangabaka_content_rating, tags
             FROM series
             WHERE library_id = ?
             ORDER BY title
@@ -416,6 +432,16 @@ def get_library_series(library_id):
             files_by_series.setdefault(series_id, []).append((filename, width))
             numbered_by_series.setdefault(series_id, []).append((number, filename, width))
         cutoff = quality.load_cutoff()
+
+        # Authors read in the file names, most frequent first
+        cursor.execute('''
+            SELECT v.series_id, TRIM(v.author) FROM volumes v JOIN series s ON v.series_id = s.id
+            WHERE s.library_id = ? AND TRIM(COALESCE(v.author, '')) != ''
+            GROUP BY v.series_id, TRIM(v.author) ORDER BY COUNT(*) DESC, TRIM(v.author)
+        ''', (library_id,))
+        authors_by_series = {}
+        for series_id, author in cursor.fetchall():
+            authors_by_series.setdefault(series_id, []).append(author)
 
         series_list = []
         for row in series_rows:
@@ -438,6 +464,13 @@ def get_library_series(library_id):
                 'mangabaka_genres': _json_list(row[12]),
                 'mangabaka_demographic': row[13],
                 'mangabaka_type': row[14],
+                **_series_authors(row[15], authors_by_series.get(row[0], [])),
+                'mangabaka_themes': _json_list(row[16]),
+                'mangabaka_editor': row[17],
+                'mangabaka_year_start': row[18],
+                'mangabaka_has_anime': bool(row[19]),
+                'mangabaka_content_rating': row[20],
+                'tags': _json_list(row[21]),
                 'release': summarize_series(files_by_series.get(row[0], [])),
                 'upgrade_count': len(quality.files_to_upgrade(numbered_by_series.get(row[0], []), cutoff)),
             })
@@ -511,6 +544,8 @@ def get_series_details(series_id):
                 'damaged_pages': deep_scan._json_list(vol[15]),
             })
         release = summarize_series([(v['filename'], v['page_width']) for v in volumes])
+        author_counts = Counter(v['author'].strip() for v in volumes if (v['author'] or '').strip())
+        file_authors = sorted(author_counts, key=lambda a: (-author_counts[a], a))  # most frequent first
         # Below the quality cutoff (import settings): reasons per file
         cutoff = quality.load_cutoff()
         to_upgrade = {item['volume_number'] for item in quality.volumes_to_upgrade(cursor, series_id, cutoff)}
@@ -560,6 +595,7 @@ def get_series_details(series_id):
             },
             'ebdz': ebdz_links(series_row[1], series_row[26]),
             'volumes': volumes,
+            **_series_authors(series_row[14], file_authors),
             'release': release,
         })
 
@@ -1711,6 +1747,103 @@ def library_duplicates(library_id):
         for item in group['files']:
             item.pop('filepath', None)  # server paths stay on the server
     return jsonify({'groups': groups, 'import_path_set': bool(load_library_import_config().get('import_path'))})
+
+
+@library_bp.route('/api/library/<int:library_id>/duplicate-series')
+@login_required
+def library_duplicate_series(library_id):
+    """Series present several times under different names (same MangaBaka series)"""
+    conn = database.connect(current_app.config['DATABASE'])
+    try:
+        cursor = conn.cursor()
+        if not cursor.execute('SELECT 1 FROM libraries WHERE id = ?', (library_id,)).fetchone():
+            return jsonify({'error': _('Bibliothèque introuvable')}), 404
+        result = quality.find_duplicate_series(cursor, library_id)
+    finally:
+        conn.close()
+    import_path = load_library_import_config().get('import_path')
+    return jsonify({**result, 'import_path_set': bool(import_path)})
+
+
+def _duplicate_series_ids(cursor, library_id, values):
+    """Series ids sent by the client: at least two series of one group of
+    duplicates. Returns None otherwise."""
+    if not isinstance(values, list) or not 2 <= len(values) <= 100:
+        return None
+    try:
+        ids = [int(value) for value in values]
+    except (TypeError, ValueError):
+        return None
+    groups = quality.find_duplicate_series(cursor, library_id)['groups']
+    known = any(set(ids) <= {s['id'] for s in group['series']} for group in groups)
+    return ids if known and len(set(ids)) == len(ids) else None
+
+
+@library_bp.route('/api/library/<int:library_id>/duplicate-series/ignore', methods=['POST'])
+@login_required
+@admin_required
+def ignore_duplicate_series(library_id):
+    """Says that series are not duplicates ({series: [ids]}), or with
+    {ignored: false} brings the group back"""
+    data = request.get_json(silent=True) or {}
+    conn = database.connect(current_app.config['DATABASE'])
+    try:
+        ids = _duplicate_series_ids(conn.cursor(), library_id, data.get('series'))
+        if not ids:
+            return jsonify({'error': _('Ces séries ne sont plus en double : rechargez la liste')}), 400
+        pairs = list(combinations(sorted(ids), 2))
+        if data.get('ignored', True):
+            conn.executemany('INSERT OR IGNORE INTO series_not_duplicates (series_a, series_b) VALUES (?, ?)', pairs)
+        else:
+            conn.executemany('DELETE FROM series_not_duplicates WHERE series_a = ? AND series_b = ?', pairs)
+        conn.commit()
+    finally:
+        conn.close()
+    return jsonify({'success': True})
+
+
+@library_bp.route('/api/library/<int:library_id>/duplicate-series/merge', methods=['POST'])
+@login_required
+@admin_required
+def merge_duplicate_series(library_id):
+    """Merges series of a group into the one kept ({keep: id, series: [ids]}).
+    With {preview: true}, only returns what would be done."""
+    data = request.get_json(silent=True) or {}
+    config = load_library_import_config()
+    import_path = config.get('import_path')
+    teams = config.get('preferred_teams') or []
+    if not import_path or not os.path.isdir(import_path):
+        return jsonify({'error': _("Indiquez d'abord un répertoire d'import (page Import) : les fichiers retirés vont dans son dossier _old_files")}), 400
+    conn = database.connect(current_app.config['DATABASE'])
+    try:
+        cursor = conn.cursor()
+        ids = _duplicate_series_ids(cursor, library_id, data.get('series'))
+        if not ids:
+            return jsonify({'error': _('Ces séries ne sont plus en double : rechargez la liste')}), 400
+        keep = data.get('keep')
+        if keep not in ids:
+            return jsonify({'error': _('Requête invalide')}), 400
+        sources = [series_id for series_id in ids if series_id != keep]
+        try:
+            plan = series_merge.plan_merge(cursor, keep, sources, teams)
+        except series_merge.MergeError as e:
+            return jsonify({'error': str(e)}), 400
+    finally:
+        conn.close()
+    if data.get('preview'):
+        return jsonify(series_merge.public_plan(plan))
+
+    title = plan['target']['title']
+    try:
+        tasks.run_in_background('series_merge', _('Fusion de séries dans « {title} »', title=title),
+                                series_merge.run_merge, current_app.config['DATABASE'], keep, sources, teams,
+                                os.path.join(import_path, importer.OLD_FILES_DIR),
+                                task_context={'library_id': library_id, 'series_id': keep})
+    except tasks.TaskBusy as e:
+        return busy_response(e)
+    names = ', '.join(f"« {s['title']} »" for s in plan['sources'])
+    log_audit('USER', f"Fusion de séries : {names} dans « {title} »")
+    return jsonify({'success': True, 'started': True}), 202
 
 
 @library_bp.route('/api/library/<int:library_id>/duplicates/resolve', methods=['POST'])

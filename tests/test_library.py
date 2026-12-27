@@ -343,3 +343,43 @@ def test_remplacement_team_et_resolution(admin, imported, db):
         assert (release['resolution'], release['measured'], release['team']) == (1500, True, 'Best')
     finally:
         admin.post('/api/import/config', {'preferred_teams': []})
+
+
+def test_auteurs_des_series(admin, library, db):
+    """Authors for the search: MangaBaka first, else the file names"""
+    lib_id, lib_path = library
+    make_cbz(f'{lib_path}/Tomie/Tomie T01 (Ito).cbz', 2)
+    make_cbz(f'{lib_path}/Capeta/Capeta T01 (Soda).cbz', 2)
+    make_cbz(f'{lib_path}/Rien/Rien T01.cbz', 2)
+    admin.post(f'/api/scan/{lib_id}')
+    admin.wait_task()
+    db.execute("UPDATE series SET mangabaka_mangaka = 'Junji Itou' WHERE library_id = ? AND title = 'Tomie'", (lib_id,))
+    db.commit()
+    series = {s['title']: (s['authors'], s['author_aliases'])
+              for s in admin.get(f'/api/library/{lib_id}/series').get_json()}
+    assert series == {'Tomie': ('Junji Itou', ['Ito']), 'Capeta': ('Soda', []), 'Rien': ('', [])}
+
+
+def test_noms_de_fichiers_sans_auteur():
+    from blueprints.library.routes import _series_authors
+    assert _series_authors(None, ['Les', 'Perfect Edition', 'Toriyama'])['authors'] == 'Toriyama'
+    assert _series_authors('Akira Toriyama', ['Les'])['author_aliases'] == []
+
+
+def test_champs_pour_retrouver_les_series(admin, library, db):
+    """The list has every field a sheet links to"""
+    lib_id, lib_path = library
+    make_cbz(f'{lib_path}/Tomie/Tomie T01 (Ito).cbz', 2)
+    admin.post(f'/api/scan/{lib_id}')
+    admin.wait_task()
+    series_id = db.execute('SELECT id FROM series WHERE library_id = ?', (lib_id,)).fetchone()[0]
+    assert admin.get(f'/api/series/{series_id}').get_json()['authors'] == 'Ito'  # no MangaBaka match yet
+    db.execute('''UPDATE series SET mangabaka_mangaka = 'Junji Itou', mangabaka_themes = '["Demons"]',
+                  mangabaka_editor = 'Asahi', mangabaka_year_start = 1987, mangabaka_has_anime = 1,
+                  mangabaka_content_rating = 'suggestive', tags = '["lu"]' WHERE id = ?''', (series_id,))
+    db.commit()
+    assert admin.get(f'/api/series/{series_id}').get_json()['authors'] == 'Junji Itou'
+    series = admin.get(f'/api/library/{lib_id}/series').get_json()[0]
+    assert (series['mangabaka_themes'], series['mangabaka_editor'], series['mangabaka_year_start'],
+            series['mangabaka_has_anime'], series['mangabaka_content_rating'], series['tags']) \
+        == (['Demons'], 'Asahi', 1987, True, 'suggestive', ['lu'])

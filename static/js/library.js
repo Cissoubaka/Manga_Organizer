@@ -180,6 +180,7 @@ function displaySeries(series) {
                 ${readingBadge(s.reading)}
             </div>
             <div class="series-card-title" title="${escapeHtml(s.title)}">${escapeHtml(s.title)}</div>
+            ${s.authors ? `<div class="series-card-author" title="${escapeHtml(s.authors)}">${escapeHtml(s.authors)}</div>` : ''}
             <div class="series-card-meta">${meta}</div>
             ${releaseCardLine(s.release)}
         </button>`;
@@ -312,20 +313,86 @@ function releaseCardLine(release) {
 function releaseTagsHtml(release) {
     if (!release) return '';
     const types = (release.types || []).map(k =>
-        `<span class="badge badge-release-type" title="${t('Type des fichiers')}">${escapeHtml(RELEASE_TYPE_LABELS[k]())}</span>`);
+        seriesFieldLink('release', k, 'badge badge-release-type'));
     const width = releaseWidthText(release);
     const teams = (release.teams || []).map(team =>
-        `<span class="badge badge-team" title="${t('Team')}">👥 ${escapeHtml(team)}</span>`);
+        seriesFieldLink('team', team, 'badge badge-team', `👥 ${escapeHtml(team)}`));
+    const widthClass = Object.keys(RESOLUTION_CLASSES).find(k => release.width_max && RESOLUTION_CLASSES[k].test(release.width_max));
     return [...types,
-        width ? `<span class="badge badge-resolution" title="${t('Largeur des pages')}">🖼 ${escapeHtml(width)}</span>` : '',
+        width ? seriesFieldLink('width', widthClass, 'badge badge-resolution', `🖼 ${escapeHtml(width)}`) : '',
         ...teams].join('');
 }
 
+// Text without case or accents ("Hôzuki" = "hozuki")
+function foldText(text) {
+    return String(text || '').normalize('NFKD').replace(/\p{M}/gu, '').replace(/[’`]/g, "'").toLowerCase();
+}
+
+// Words of an author name; the long vowels are written in several ways
+// ("Junji Itou", "Itō", "Ito")
+function authorWords(text) {
+    return foldText(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+        .map(word => word.replace(/o[ou]+/g, 'o').replace(/uu+/g, 'u'));
+}
+
+// How a series answers a search: 'title', 'author' (every word typed starts a
+// word of the authors, in any order) or null
+function seriesSearchMatch(series, query) {
+    const term = foldText(query).trim();
+    if (!term || foldText(series.title).includes(term)) return 'title';
+    const words = authorWords(query);
+    const known = authorWords([series.authors, ...(series.author_aliases || [])].join(' '));
+    return words.length && words.every(word => known.some(name => name.startsWith(word))) ? 'author' : null;
+}
+
+// Fields of the series sheet that lead to the series with the same value
+// (home page, every library): label, text of a value, and its test on a series
+const SERIES_FIELDS = {
+    author: { label: () => t('Auteur'), test: (s, value) => {
+        const known = authorWords([s.authors, ...(s.author_aliases || [])].join(' '));
+        const words = authorWords(value);
+        return words.length > 0 && words.every(word => known.includes(word));
+    } },
+    editor: { label: () => t('Éditeur'), test: (s, value) => s.mangabaka_editor === value },
+    demographic: { label: () => t('Démographie'), test: (s, value) => s.mangabaka_demographic === value },
+    genre: { label: () => t('Genre'), text: value => t(value), test: (s, value) => (s.mangabaka_genres || []).includes(value) },
+    theme: { label: () => t('Thème'), test: (s, value) => (s.mangabaka_themes || []).includes(value) },
+    type: { label: () => t('Type'), text: value => mangaBakaTypeLabel(value), test: (s, value) => s.mangabaka_type === value },
+    status: { label: () => t('Statut'), text: value => t(value), test: (s, value) => s.mangabaka_status === value },
+    year: { label: () => t('Année de début'), test: (s, value) => String(s.mangabaka_year_start) === value },
+    anime: { label: () => t('Anime'), text: () => t('Adapté en anime'), test: s => s.mangabaka_has_anime },
+    content: { label: () => t('Contenu'), text: value => MANGABAKA_CONTENT_LABELS[value] || value,
+               test: (s, value) => s.mangabaka_content_rating === value },
+    release: { label: () => t('Type des fichiers'), text: value => RELEASE_TYPE_LABELS[value] ? RELEASE_TYPE_LABELS[value]() : value,
+               test: (s, value) => ((s.release || {}).types || []).includes(value) },
+    width: { label: () => t('Largeur des pages'), text: value => RESOLUTION_CLASSES[value] ? RESOLUTION_CLASSES[value].label() : value,
+             test: (s, value) => Boolean(RESOLUTION_CLASSES[value] && (s.release || {}).width_max
+                 && RESOLUTION_CLASSES[value].test(s.release.width_max)) },
+    team: { label: () => t('Team'), test: (s, value) => ((s.release || {}).teams || [])
+        .some(team => foldText(team) === foldText(value)) },
+    tag: { label: () => t('Tag'), test: (s, value) => (s.tags || []).includes(value) },
+};
+
+function seriesFieldText(field, value) {
+    const definition = SERIES_FIELDS[field];
+    return definition.text ? definition.text(value) : value;
+}
+
+function seriesFieldUrl(field, value) {
+    return `/?${new URLSearchParams({ field, value })}`;
+}
+
+// Value of a sheet as a link; className: look of a badge, content: HTML shown
+// in place of the value
+function seriesFieldLink(field, value, className = 'field-link', content = null) {
+    const text = seriesFieldText(field, String(value));
+    return `<a href="${escapeHtml(seriesFieldUrl(field, value))}" class="${className}"
+        title="${escapeHtml(t('Voir les séries avec la même valeur : {value}', {value: text}))}">${content ?? escapeHtml(text)}</a>`;
+}
+
 function filterSeries() {
-    const searchTerm = document.getElementById('search').value.toLowerCase();
-    let filtered = seriesData.filter(s => 
-        s.title.toLowerCase().includes(searchTerm)
-    );
+    const searchTerm = document.getElementById('search').value;
+    let filtered = seriesData.filter(s => seriesSearchMatch(s, searchTerm));
     
     if (showOnlyMissing) {
         filtered = filtered.filter(s => s.missing_volumes.length > 0);
@@ -928,25 +995,26 @@ async function viewSeries(seriesId) {
         const missing = data.is_oneshot ? [] : (data.missing_volumes || []);
 
         // ----- Header: cover and info -----
-        const metaItems = [
+        const authors = String(data.authors || '').split(',').map(a => a.trim()).filter(Boolean);
+        const metaItems = [  // label, HTML, wide
             [t('Volumes'), data.is_oneshot ? t('One-shot')
                 : (mb.total_volumes ? t('{count} dans la collection sur {total}', {count: data.total_volumes, total: mb.total_volumes})
                     : t('{count} dans la collection', {count: data.total_volumes}))],
-            [t('Statut'), mb.status ? t(mb.status) : ''],
-            [t('Années'), mb.year_start ? `${mb.year_start}${mb.year_end ? ` – ${mb.year_end}` : ''}` : ''],
-            [t('Type'), mb.type ? mangaBakaTypeLabel(mb.type) : ''],
+            [t('Statut'), mb.status ? seriesFieldLink('status', mb.status) : ''],
+            [t('Années'), mb.year_start ? `${seriesFieldLink('year', mb.year_start)}${mb.year_end ? ` – ${escapeHtml(mb.year_end)}` : ''}` : ''],
+            [t('Type'), mb.type ? seriesFieldLink('type', mb.type) : ''],
             [t('Note MangaBaka'), mb.rating ? t('{rating} / 100', {rating: mb.rating}) : ''],
-            [t('Mangaka'), mb.mangaka, true],
-            [t('Éditeur'), mb.editor, true],
-            [t('Thèmes'), (mb.themes || []).join(' · '), true],
+            [t('Mangaka'), authors.map(a => seriesFieldLink('author', a)).join(', '), true],
+            [t('Éditeur'), mb.editor ? seriesFieldLink('editor', mb.editor) : '', true],
+            [t('Thèmes'), (mb.themes || []).map(theme => seriesFieldLink('theme', theme)).join(' · '), true],
         ].filter(([, value]) => value);
 
         const contentLabel = MANGABAKA_CONTENT_LABELS[mb.content_rating];
         const genreTags = [
-            mb.demographic ? `<span class="badge badge-accent">${escapeHtml(mb.demographic)}</span>` : '',
-            ...(mb.genres || []).map(g => `<span class="badge badge-genre">${escapeHtml(t(g))}</span>`),
-            mb.has_anime ? `<span class="badge badge-info">${t('Adapté en anime')}</span>` : '',
-            contentLabel ? `<span class="badge badge-warning">${escapeHtml(contentLabel)}</span>` : '',
+            mb.demographic ? seriesFieldLink('demographic', mb.demographic, 'badge badge-accent') : '',
+            ...(mb.genres || []).map(g => seriesFieldLink('genre', g, 'badge badge-genre')),
+            mb.has_anime ? seriesFieldLink('anime', '1', 'badge badge-info') : '',
+            contentLabel ? seriesFieldLink('content', mb.content_rating, 'badge badge-warning') : '',
         ].join('');
 
         const tags = [
@@ -997,7 +1065,7 @@ async function viewSeries(seriesId) {
                     ${releaseTagsHtml(data.release) ? `<div class="series-detail-tags">${releaseTagsHtml(data.release)}</div>` : ''}
                     <dl class="meta-grid">
                         ${metaItems.map(([label, value, wide]) => `
-                            <div class="meta-item${wide ? ' wide' : ''}"><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>
+                            <div class="meta-item${wide ? ' wide' : ''}"><dt>${label}</dt><dd>${value}</dd></div>
                         `).join('')}
                     </dl>
                     <div class="series-detail-actions" id="series-actions-${seriesId}">${actions}</div>
@@ -1527,7 +1595,11 @@ async function loadAndDisplayTags(seriesId) {
                 const tagElement = document.createElement('span');
                 tagElement.className = 'tag-badge';
                 // DOM building: the tag is never interpreted as HTML/JS
-                tagElement.appendChild(document.createTextNode(tag));
+                const link = document.createElement('a');
+                link.href = seriesFieldUrl('tag', tag);
+                link.title = t('Voir les séries avec la même valeur : {value}', {value: tag});
+                link.textContent = tag;
+                tagElement.appendChild(link);
                 const removeBtn = document.createElement('button');
                 removeBtn.type = 'button';
                 removeBtn.textContent = '×';

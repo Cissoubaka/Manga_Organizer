@@ -226,6 +226,15 @@ class Config:
             except sqlite3.OperationalError:
                 pass
 
+        # Pairs of series the user said are not duplicates (series_a < series_b)
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS series_not_duplicates (
+                series_a INTEGER NOT NULL REFERENCES series(id) ON DELETE CASCADE,
+                series_b INTEGER NOT NULL REFERENCES series(id) ON DELETE CASCADE,
+                PRIMARY KEY (series_a, series_b)
+            )
+        ''')
+
         conn.commit()
         
         # MangaBaka metadata columns (migrates the old Nautiljon columns)

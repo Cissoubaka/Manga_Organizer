@@ -22,12 +22,13 @@ Web application to manage a digital manga collection: library inventory, metadat
 **Libraries**
 - Several libraries, each pointing to a folder on disk
 - Scan of series and volumes: numbers, missing volumes, page count
-- Filters and search in series, tags, one-shot marking
+- Filters and search in series by title or author (accents and Japanese spelling variants such as Ito/Itou ignored), tags, one-shot marking
+- On a series sheet, a click on an author, publisher, genre, theme, team, tag, year... lists the series with the same value in all the libraries
 - Series tags read from the files: release teams, type (digital, scan, scan SP, scan DP) and page resolution, with filters
 - Deep scan: measures the page width of every file on its first images (number of images set in the settings), for one series (button on its sheet), a whole library or all of them, with a results window: counts by file format and the files that could not be measured, with the reason
 - Damaged files: a page that cannot be read is skipped and the next ones are measured; damaged and unreadable files are listed, in the results window and on the series sheet, with the pages concerned and a button to search a replacement on Prowlarr
 - Volumes to improve: a quality threshold (minimum page width, preferred team required) marks the volumes below it on the series sheets, with a filter in the library; monitoring can look for better copies of them on Prowlarr and keeps only the results the import would take in place of the file
-- Duplicates: a window lists the volumes present in several files in a library (chapters, spin-offs and half volumes are not mistaken for copies), suggests the copy to keep by the import rule, and moves the others to the _old_files folder of the import folder, never deleting them
+- Duplicates: a window lists the volumes present in several files in a library (chapters, spin-offs and half volumes are not mistaken for copies), suggests the copy to keep by the import rule, and moves the others to the _old_files folder of the import folder, never deleting them. A second tab lists the series present several times under different names (French or Japanese title, dots instead of spaces), in one library or several, thanks to their MangaBaka match; they can be merged into one folder after reviewing the plan (the best copy of each volume stays, the others go to _old_files) or marked as not duplicates
 - ComicInfo.xml: writes the series metadata (title, number, authors, publisher, genres, themes, MangaBaka link, reading direction, team) into the CBZ files, for one series or a whole library, read by Komga, Kavita and most readers. An existing ComicInfo.xml keeps its other fields
 - Renaming of a series' files from a pattern, with a preview before applying
 - Renaming of a series (its folder) from its sheet, with its MangaBaka titles to choose from

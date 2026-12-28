@@ -7,6 +7,7 @@ from audit_log import log_audit
 from auth import admin_required
 from . import settings_bp
 from i18n import _
+import credits
 import notifications
 
 
@@ -15,7 +16,9 @@ import notifications
 @admin_required
 def settings_page():
     """Settings page"""
-    return render_template('settings.html')
+    return render_template('settings.html', repository=credits.REPOSITORY,
+                           libraries=credits.libraries(), tools=credits.tools(),
+                           services=credits.services())
 
 
 @settings_bp.route('/users')

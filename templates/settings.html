@@ -23,10 +23,11 @@
     <button class="tab-button" data-tab="badges" onclick="switchTab('badges')">{{ _('Badges') }}</button>
     <button class="tab-button" data-tab="notifications" onclick="switchTab('notifications')">{{ _('Notifications') }}</button>
     <button class="tab-button" data-tab="logging" onclick="switchTab('logging')">{{ _('Journalisation') }}</button>
+    <button class="tab-button" data-tab="about" onclick="switchTab('about')">{{ _('À propos') }}</button>
     <div class="app-version">
         <span>Manga Organizer</span>
         <span class="mono" id="app-version">{{ app_version }}</span>
-        <a href="https://github.com/Cissoubaka/Manga_Organizer/releases" target="_blank" rel="noopener">{{ _('Nouveautés') }}</a>
+        <a href="{{ repository }}/releases" target="_blank" rel="noopener">{{ _('Nouveautés') }}</a>
     </div>
 </nav>
 
@@ -1058,6 +1059,73 @@
             </div>
 
             <div id="monitoringMessage" class="message"></div>
+        </div>
+    </div>
+
+    <!-- About tab -->
+    <div class="tab-content" id="tab-about">
+        <div class="settings-section">
+            <div class="section-header">
+                <h2>{{ _('À propos') }}</h2>
+                <p class="section-description">{{ _("Le projet, sa licence et les logiciels qu'il utilise") }}</p>
+            </div>
+
+            <div class="settings-card">
+                <div class="about-head">
+                    <img src="{{ url_for('static', filename='icons/favicon.svg') }}" alt="">
+                    <div>
+                        <h3>Manga Organizer</h3>
+                        <span class="text-muted">{{ _('Version {version}', version=app_version) }}</span>
+                    </div>
+                </div>
+                <p>{{ _('Gestion de bibliothèques de mangas : scan, import, volumes manquants et métadonnées.') }}</p>
+                <p class="hint">{{ _("Logiciel libre sous licence GNU AGPL-3.0 : vous pouvez l'utiliser, le modifier et le redistribuer. Le code source d'une version modifiée que vous distribuez ou proposez en ligne doit être publié sous la même licence.") }}</p>
+                <div class="about-links">
+                    <a class="btn" href="{{ repository }}" target="_blank" rel="noopener">{{ _('Projet sur GitHub ↗') }}</a>
+                    <a class="btn btn-secondary" href="{{ repository }}/releases" target="_blank" rel="noopener">{{ _('Nouveautés') }}</a>
+                    <a class="btn btn-secondary" href="{{ repository }}/issues" target="_blank" rel="noopener">{{ _('Signaler un problème') }}</a>
+                    <a class="btn btn-secondary" href="{{ repository }}/blob/main/LICENSE" target="_blank" rel="noopener">{{ _('Licence') }}</a>
+                </div>
+            </div>
+
+            <div class="settings-card">
+                <div class="card-title"><h3>{{ _('Données') }}</h3></div>
+                <p>{{ _('Titres, couvertures et métadonnées des séries :') }}
+                    <a href="https://mangabaka.org" target="_blank" rel="noopener">MangaBaka</a>
+                    (<a href="https://mangabaka.org/about/data-license" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>)</p>
+                <p class="hint">{{ _('Usage personnel et non commercial, avec attribution.') }}</p>
+            </div>
+
+            {% macro credit_table(items, with_version) %}
+            <div class="about-table"><table class="table">
+                <thead><tr><th>{{ _('Nom') }}</th><th>{{ _('Utilisation') }}</th>{% if with_version %}<th>{{ _('Version') }}</th>{% endif %}<th>{{ _('Licence') }}</th></tr></thead>
+                <tbody>
+                {% for item in items %}
+                    <tr>
+                        <td><a href="{{ item.url }}" target="_blank" rel="noopener">{{ item.name }}</a></td>
+                        <td class="text-muted">{{ item.role }}</td>
+                        {% if with_version %}<td class="mono">{{ item.version }}</td>{% endif %}
+                        <td>{{ item.license }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table></div>
+            {% endmacro %}
+            <div class="settings-card">
+                <div class="card-title"><h3>{{ _('Bibliothèques logicielles') }}</h3></div>
+                {{ credit_table(libraries, true) }}
+            </div>
+
+            <div class="settings-card">
+                <div class="card-title"><h3>{{ _('Outils') }}</h3></div>
+                {{ credit_table(tools, false) }}
+            </div>
+
+            <div class="settings-card">
+                <div class="card-title"><h3>{{ _('Applications compatibles') }}</h3></div>
+                <p>{% for name, url in services %}<a href="{{ url }}" target="_blank" rel="noopener">{{ name }}</a>{{ ' · ' if not loop.last }}{% endfor %}</p>
+                <p class="hint">{{ _('Projets indépendants, sans lien avec Manga Organizer. Merci à leurs auteurs et à tous les contributeurs des logiciels libres cités ici.') }}</p>
+            </div>
         </div>
     </div>
 </div>

@@ -139,7 +139,7 @@ Les logs techniques sont écrits dans `data/logs/app.log` (5 Mo par fichier, 5 a
 
 ## Technologies
 
-Flask, SQLite, APScheduler, Waitress, JavaScript sans framework.
+Flask, SQLite, APScheduler, Waitress, JavaScript sans framework. Les crédits complets, avec les licences, sont dans l'application : page Configuration, onglet À propos.
 
 ## Licence
 

@@ -163,6 +163,14 @@
 }
 .color-text { width: 92px !important; font-family: var(--mono); font-size: 0.82rem !important; }
 
+/* About */
+.about-head { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.about-head img { width: 56px; height: 56px; }
+.about-head h3 { font-size: 1.15rem; font-weight: 650; }
+.about-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.about-table { overflow-x: auto; }
+.about-table table { min-width: 520px; }
+
 /* Application version, under the section menu */
 .app-version {
     display: flex;
